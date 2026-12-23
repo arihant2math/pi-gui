@@ -1,8 +1,10 @@
 // The rail's rules, as pure functions of plain inputs: sessions are grouped into projects (a project is a session's
 // folder), projects stand by their latest activity, a project's sessions newest first with each fork under the
-// session it came from, and a project shows its newest few until the person asks for more.
+// session it came from, and a project shows its newest few until the person asks for more. Above them stands Recent:
+// the newest sessions of every project, and any other that is working or wants the person.
 
 import type { SessionSummary } from "../../protocol/methods.ts";
+import { messages } from "./messages.ts";
 
 /** What a session row's end shows in the time's place; `idle` shows the time. */
 export type RailMark = "idle" | "working" | "waiting" | "unread" | "failed";
@@ -10,6 +12,10 @@ export type RailMark = "idle" | "working" | "waiting" | "unread" | "failed";
 /** One session row. */
 export interface RailSession {
 	id: string;
+	/** The row's own key in the rail: a session may stand both in Recent and in its project. */
+	key: string;
+	/** In Recent, the name of its project, which its place there does not say. */
+	project: string | undefined;
 	/** Its name, else its first message, on one line; `undefined` for a session with neither yet. */
 	name: string | undefined;
 	file: string;
@@ -19,6 +25,10 @@ export interface RailSession {
 	/** How many sessions it was forked through: 0 for one that is no fork. */
 	depth: number;
 	selected: boolean;
+	/** Whether it was forked from another, said on its card in the thread list. */
+	fork: boolean;
+	/** In the thread list, which way it can go: settled, or back. Never in a project. */
+	settle: "settle" | "unsettle" | undefined;
 }
 
 /** One project: a folder and its sessions. */
@@ -46,11 +56,10 @@ export interface RailInput {
 	unread: ReadonlySet<string>;
 	/** The session the main area shows. */
 	selected: string | undefined;
-	/** Folds the person set, by folder: true folded, false open. A folder without one folds by `foldedByDefault`. */
+	/** Folds the person set, by folder: true folded, false open. Without one a project is folded, Recent open. */
 	folds: Readonly<Record<string, boolean>>;
 	/** How many rows each project shows, by folder, where the person asked for more. */
 	shown: Readonly<Record<string, number>>;
-	now: number;
 }
 
 /** How many of a project's sessions show at first. */
@@ -59,8 +68,11 @@ export const FIRST_PAGE = 5;
 /** How many more "Show more" adds. */
 export const NEXT_PAGE = 10;
 
-/** A project nobody worked in for this long starts folded. */
-const QUIET_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+/** Recent's key among the folds, where a project has its folder: no path, so never a project's. */
+export const RECENT = "recent";
+
+/** How many of the newest sessions Recent shows, whatever their status. */
+export const RECENT_COUNT = 5;
 
 /** The rail's projects, in order (see the file's head). */
 export function railProjects(input: RailInput): RailProject[] {
@@ -70,8 +82,8 @@ export function railProjects(input: RailInput): RailProject[] {
 		const latest = Math.max(...sessions.map((session) => session.modifiedAt));
 		const all = ordered(sessions).map(({ session, depth }) => row(session, depth, input));
 		const holdsSelected = all.findIndex((each) => each.selected);
-		const folded = input.folds[cwd] ?? (holdsSelected === -1 && input.now - latest > QUIET_AFTER_MS);
-		// The selected session always shows: its page is reached without asking.
+		const folded = input.folds[cwd] ?? true;
+		// In an open project the selected session always shows: its page is reached without asking.
 		const limit = Math.max(input.shown[cwd] ?? FIRST_PAGE, holdsSelected + 1);
 		const project: RailProject = {
 			cwd,
@@ -86,6 +98,24 @@ export function railProjects(input: RailInput): RailProject[] {
 	return projects.sort((a, b) => b.latest - a.latest).map(({ project }) => project);
 }
 
+/**
+ * Recent, in a project's shape: the newest sessions of all, and every other one with a mark (working, waiting, unread,
+ * failed), newest first. A fork stands by itself here.
+ */
+export function railRecent(input: RailInput): RailProject {
+	const names = folderNames([...new Set(input.sessions.map((session) => session.cwd))]);
+	const rows = input.sessions
+		.toSorted((a, b) => b.modifiedAt - a.modifiedAt)
+		.map((session) => ({
+			...row(session, 0, input),
+			key: `${RECENT}:${session.id}`,
+			project: names.get(session.cwd) ?? session.cwd,
+		}))
+		.filter((each, at) => at < RECENT_COUNT || each.mark !== "idle");
+	const folded = input.folds[RECENT] ?? false;
+	return { cwd: RECENT, name: messages.recent, folded, rows: folded ? [] : rows, more: 0, mark: projectMark(rows) };
+}
+
 /** The mark a folded project carries for its sessions: the one that most wants the person. */
 function projectMark(rows: RailSession[]): RailMark {
 	for (const mark of ["failed", "waiting", "unread", "working"] as const)
@@ -93,7 +123,8 @@ function projectMark(rows: RailSession[]): RailMark {
 	return "idle";
 }
 
-function row(session: SessionSummary, depth: number, input: RailInput): RailSession {
+/** A session as a row of the rail. */
+export function row(session: SessionSummary, depth: number, input: RailInput): RailSession {
 	const live = input.live.get(session.id);
 	const status = live?.status ?? session.status;
 	const selected = session.id === input.selected;
@@ -105,12 +136,16 @@ function row(session: SessionSummary, depth: number, input: RailInput): RailSess
 				: "idle";
 	return {
 		id: session.id,
+		key: session.id,
+		project: undefined,
 		name: oneLine(session.name) ?? oneLine(session.firstMessage),
 		file: session.file,
 		at: session.modifiedAt,
 		mark,
 		depth,
 		selected,
+		fork: depth > 0,
+		settle: undefined,
 	};
 }
 

@@ -5,6 +5,7 @@
 
 import { closeSync, createReadStream, openSync, readSync, statSync } from "node:fs";
 import type { SessionInfo } from "@earendil-works/pi-coding-agent";
+import { SETTLE_AFTER_MS } from "../protocol/settled.ts";
 
 /** One session file in the index. */
 export interface SessionRow {
@@ -13,6 +14,8 @@ export interface SessionRow {
 	read: number;
 	/** When the person or the model last wrote, which is how pi orders sessions. */
 	lastActivity: number | undefined;
+	/** When somebody last wrote after so long a silence that the session had settled by itself. */
+	resumedAt: number | undefined;
 }
 
 function firstLine(file: string, bytes: number): string {
@@ -53,6 +56,7 @@ export function readHeader(file: string): SessionRow | undefined {
 			},
 			read: 0,
 			lastActivity: undefined,
+			resumedAt: undefined,
 		};
 	} catch {
 		return undefined;
@@ -82,7 +86,10 @@ function addLine(row: SessionRow, line: string): void {
 	const message = entry.message;
 	if (message?.role !== "user" && message?.role !== "assistant") return;
 	const at = typeof message.timestamp === "number" ? message.timestamp : Date.parse(String(entry.timestamp));
-	if (!Number.isNaN(at)) row.lastActivity = Math.max(row.lastActivity ?? 0, at);
+	if (!Number.isNaN(at)) {
+		if (row.lastActivity !== undefined && at - row.lastActivity > SETTLE_AFTER_MS) row.resumedAt = at;
+		row.lastActivity = Math.max(row.lastActivity ?? 0, at);
+	}
 	const text = textOf(message.content);
 	if (!text) return;
 	info.allMessagesText = info.allMessagesText ? `${info.allMessagesText} ${text}` : text;

@@ -89,12 +89,17 @@ export function handlers({ agentDir, index, hosts, runtime, logins, trust, ptys,
 			await index.refresh(row.file);
 			return null;
 		},
+		"sessions.settle": ({ session, settled }) => {
+			index.settle(text(session, "session"), settled === true);
+			return null;
+		},
 		"sessions.delete": async ({ session }) => {
 			const row = index.get(text(session, "session"));
 			await hosts.stop(session);
 			ptys.closeOf(session);
 			if (!row) return null;
 			await discard(row.file);
+			index.unmark(session);
 			await index.refresh(row.file);
 			return null;
 		},

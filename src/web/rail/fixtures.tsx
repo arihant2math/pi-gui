@@ -3,10 +3,14 @@
 
 import type { SessionSummary } from "../../protocol/methods.ts";
 import { App } from "../app/app.tsx";
-import { type Answers, fails } from "../fixtures/fake-server.ts";
+import { AppFrame } from "../app/frame.tsx";
+import { type Answers, type FakeServer, fails } from "../fixtures/fake-server.ts";
 import { defineFixture } from "../fixtures/fixtures.ts";
 import { fewProjects, longNames, manySessions } from "../fixtures/sessions.ts";
 import { FixtureWorld } from "../fixtures/world.tsx";
+import { RailView } from "./rail.tsx";
+import { RailCompact } from "./rail-compact.tsx";
+import { RailFoot } from "./rail-foot.tsx";
 
 /** What every fixture's server knows besides its sessions. */
 export const BASE: Answers = {
@@ -56,3 +60,46 @@ rail("few projects", list(fewProjects()), "/s/s-checkout");
 rail("many projects", list(manySessions()));
 rail("long names", list(longNames()), "/s/l-2");
 rail("failed load", fails("The session folder couldn't be read."));
+
+/** The thread list over `sessions`, whatever form this device's rail has; settling works. */
+function threads(id: string, sessions: SessionSummary[], href = "/") {
+	defineFixture({
+		id: `rail/threads, ${id}`,
+		render: () => {
+			let server: FakeServer | undefined;
+			const answers: Answers = {
+				...BASE,
+				"sessions.list": () => sessions,
+				"sessions.settle": ({ session, settled }) => {
+					const now = Date.now();
+					const mark = settled ? { settledAt: now } : { settledAt: undefined, activeAt: now };
+					const upserts = sessions.filter((each) => each.id === session).map((each) => ({ ...each, ...mark }));
+					server?.push("sessions.changed", { upserts, removed: [] });
+					return null;
+				},
+			};
+			return (
+				<FixtureWorld answers={answers} href={href}>
+					{(fake) => {
+						server = fake;
+						return (
+							<AppFrame
+								compact={<RailCompact />}
+								foot={(form) => <RailFoot form={form} />}
+								rail={<RailView form="threads" />}
+								title={undefined}
+							>
+								{null}
+							</AppFrame>
+						);
+					}}
+				</FixtureWorld>
+			);
+		},
+	});
+}
+
+threads("few", fewProjects(), "/s/s-checkout");
+threads("many", manySessions());
+threads("long names", longNames(), "/s/l-2");
+threads("empty", []);

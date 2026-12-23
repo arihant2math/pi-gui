@@ -20,6 +20,7 @@ import { defaultAfterSignIn } from "./models.ts";
 import { type Page, pageOf, push } from "./page.ts";
 import { Ptys } from "./ptys.ts";
 import { SessionIndex } from "./session-index.ts";
+import { SettledMarks } from "./settled-marks.ts";
 import { Trust } from "./trust.ts";
 
 /** How to start the server. */
@@ -81,7 +82,8 @@ export async function startServer({ port, webDir, hostEntry }: ServerOptions): P
 	const broadcast = (message: ServerMessage) => {
 		for (const page of pages) page.send(message);
 	};
-	const index = new SessionIndex(sessionsRoot(agentDir), (upserts, removed) =>
+	const marks = new SettledMarks(join(agentDir, "pi-gui", "settled.json"));
+	const index = new SessionIndex(sessionsRoot(agentDir), marks, (upserts, removed) =>
 		broadcast(push("sessions.changed", { upserts, removed })),
 	);
 	// pi's shared state changed, here or in the host `from`: every page and every other host hears of it.

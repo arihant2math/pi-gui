@@ -3,9 +3,11 @@
 // place, and on a desktop ⋯ in the same cell while the line is hovered or focused. The row's menu is the rail's one
 // menu, opened for this row; what the menu starts (a rename, an export, a delete) happens in place here.
 
+import { CheckIcon } from "@earendil-works/elanor-icons-react/check";
 import { MoreHorizIcon } from "@earendil-works/elanor-icons-react/more-horiz";
+import { UndoIcon } from "@earendil-works/elanor-icons-react/undo";
 import { IconButton, SideNavigation } from "@earendil-works/elanor-react";
-import { type CSSProperties, type MouseEvent, memo, useRef } from "react";
+import { type CSSProperties, type MouseEvent, memo, type RefObject, useRef } from "react";
 import { hrefOf } from "../app/router.ts";
 import { ConfirmPopover } from "../kit/confirm-popover.tsx";
 import { Menu } from "../kit/overlays.ts";
@@ -14,12 +16,19 @@ import { messages } from "./messages.ts";
 import styles from "./rail.module.css";
 import type { RailSession } from "./rail-model.ts";
 import { RenameField } from "./rail-rename.tsx";
-import type { SessionActions } from "./session-actions.ts";
+import { orNotice, type SessionActions } from "./session-actions.ts";
 import { SessionExport } from "./session-export.tsx";
 import { SessionMark } from "./session-mark.tsx";
 
 /** What a row's menu started and the row now shows in place. */
 export type RowAct = "rename" | "export" | "delete";
+
+/** What the rail's rows share: its one menu, and the act in progress at one of them. */
+export interface RowsShared {
+	menu: ReturnType<typeof Menu.createHandle>;
+	acting: { row: string; act: RowAct } | undefined;
+	onActEnd: () => void;
+}
 
 /** A session's line. `act` is what its menu started, `onActEnd` leaves it; `menu` is the rail's row menu. */
 export const SessionRow = memo(function SessionRow({
@@ -41,6 +50,7 @@ export const SessionRow = memo(function SessionRow({
 		<li>
 			<div
 				className={styles.line}
+				data-rail-row={row.key}
 				data-rail-session={row.id}
 				ref={line}
 				style={{ "--rail-depth": row.depth + 1 } as CSSProperties}
@@ -53,7 +63,7 @@ export const SessionRow = memo(function SessionRow({
 					className={styles.link}
 					hidden={act === "rename"}
 					href={hrefOf({ screen: "session", session: row.id })}
-					onMouseEnter={(event) => titleClipped(event, name)}
+					onMouseEnter={(event) => titleRow(event, name, row.project)}
 				>
 					<span className={styles.name} data-rail-name="">
 						{name}
@@ -66,9 +76,10 @@ export const SessionRow = memo(function SessionRow({
 						</span>
 						<TimeAgo at={row.at} className={`${styles.meta} ${styles.sessionTime}`} />
 						<span className={styles.reveal}>
+							<SettleButton actions={actions} row={row} />
 							<Menu.Trigger
 								handle={menu}
-								payload={row.id}
+								payload={row.key}
 								render={
 									<IconButton aria-label={messages.more(name)} className={styles.more} density="compact" />
 								}
@@ -79,34 +90,82 @@ export const SessionRow = memo(function SessionRow({
 					</span>
 				</span>
 			</div>
-			{act === "delete" ? (
-				<ConfirmPopover
-					act={messages.deleteAct}
-					anchor={line.current}
-					onConfirm={() => actions.remove(row.id)}
-					onOpenChange={(open) => (open ? undefined : onActEnd())}
-					open
-					text={messages.deleteText}
-					title={messages.deleteTitle(name)}
-				/>
-			) : null}
-			{act === "export" ? (
-				<SessionExport
-					anchor={line.current}
-					exportTo={(format) => actions.exportTo(row.id, format)}
-					name={name}
-					onClose={onActEnd}
-				/>
-			) : null}
+			<RowActPopovers act={act} actions={actions} anchor={line} onActEnd={onActEnd} row={row} />
 		</li>
 	);
 });
 
+/** What a row's Delete… and Export… open at it. */
+export function RowActPopovers({
+	row,
+	act,
+	onActEnd,
+	actions,
+	anchor,
+}: {
+	row: RailSession;
+	act: RowAct | undefined;
+	onActEnd: () => void;
+	actions: SessionActions;
+	/** The row's line. */
+	anchor: RefObject<HTMLDivElement | null>;
+}) {
+	const name = row.name ?? messages.untitled;
+	if (act === "delete")
+		return (
+			<ConfirmPopover
+				act={messages.deleteAct}
+				anchor={anchor.current}
+				onConfirm={() => actions.remove(row.id)}
+				onOpenChange={(open) => (open ? undefined : onActEnd())}
+				open
+				text={messages.deleteText}
+				title={messages.deleteTitle(name)}
+			/>
+		);
+	if (act === "export")
+		return (
+			<SessionExport
+				anchor={anchor.current}
+				exportTo={(format) => actions.exportTo(row.id, format)}
+				name={name}
+				onClose={onActEnd}
+			/>
+		);
+	return null;
+}
+
+/** Settle, or its way back, beside a row's ⋯ on a desktop; a phone has it in the menu. Nothing where neither can be. */
+export function SettleButton({ row, actions }: { row: RailSession; actions: SessionActions }) {
+	const { settle } = row;
+	if (settle === undefined) return null;
+	const title = messages[settle];
+	return (
+		<IconButton
+			aria-label={messages.settleNamed(title, row.name ?? messages.untitled)}
+			className={styles.settle}
+			density="compact"
+			onClick={() => orNotice(title, () => actions.settle(row.id, settle === "settle"))}
+			title={title}
+		>
+			{settle === "settle" ? <CheckIcon /> : <UndoIcon />}
+		</IconButton>
+	);
+}
+
 /**
- * Gives a hovered row's link its full `name` as its tooltip while the row ends it in an ellipsis. Measured on each
- * hover, as the rail's width and the row's end change the name's room.
+ * Gives a hovered row's link its full `name` as its tooltip while the row ends it in an ellipsis, and in Recent always,
+ * with its `project`. Measured on each hover, as the rail's width and the row's end change the name's room.
  */
-function titleClipped({ currentTarget: link }: MouseEvent<HTMLAnchorElement>, name: string): void {
+function titleRow(
+	{ currentTarget: link }: MouseEvent<HTMLAnchorElement>,
+	name: string,
+	project: string | undefined,
+): void {
+	if (project !== undefined) {
+		link.title = `${name}\n${project}`;
+		return;
+	}
 	const shown = link.querySelector("[data-rail-name]");
 	if (shown !== null && shown.scrollWidth > shown.clientWidth) link.title = name;
 	else link.removeAttribute("title");

@@ -45,6 +45,13 @@
 	inset-inline: calc(-1 * min(var(--semantic-dimension-space-padding-x-large), var(--line-reach)));
 }
 
+/* With a mouse a line is as tall as its fill (32px); a touch screen keeps Elanor's 40px target. */
+@media not (pointer: coarse) {
+	.line {
+		--semantic-dimension-size-large: var(--semantic-dimension-size-medium);
+	}
+}
+
 /* A dot before each extra of a run's summary; screen readers skip it and read the hidden comma instead. */
 .extra::before {
 	content: " · " / "";

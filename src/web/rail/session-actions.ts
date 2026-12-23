@@ -3,6 +3,8 @@
 
 import { useMemo } from "react";
 import { hrefOf, useRouter } from "../app/router.ts";
+import { messages as noticeMessages } from "../notices/messages.ts";
+import { errorText, notify } from "../notices/notices.ts";
 import { useOpenSessions } from "../stores/open-sessions.ts";
 import { type Server, useServer } from "../transport/server.ts";
 import { messages } from "./messages.ts";
@@ -14,6 +16,8 @@ export interface SessionActions {
 	fork(session: string): Promise<void>;
 	/** Writes the session to a file; answers the file's path. */
 	exportTo(session: string, format: "html" | "jsonl"): Promise<string>;
+	/** Puts the session away as done for now, or brings it back. */
+	settle(session: string, settled: boolean): Promise<void>;
 	/** Deletes the session; the start screen shows if it was the one showing. */
 	remove(session: string): Promise<void>;
 }
@@ -46,6 +50,9 @@ export function useSessionActions(): SessionActions {
 				}),
 			exportTo: (session, format) =>
 				withHost(session, async () => (await server.call("session.export", { session, format })).path),
+			settle: async (session, settled) => {
+				await server.call("sessions.settle", { session, settled });
+			},
 			remove: async (session) => {
 				await server.call("sessions.delete", { session });
 				const { route } = router.place();
@@ -53,6 +60,11 @@ export function useSessionActions(): SessionActions {
 			},
 		};
 	}, [server, open, router]);
+}
+
+/** Runs an act that has no place of its own to say a failure: it is said as a notice under `title`. */
+export function orNotice(title: string, act: () => Promise<unknown>): void {
+	act().catch((error: unknown) => notify("error", noticeMessages.failed(title, errorText(error))));
 }
 
 /** Stops following a session opened for one act; a failure to say so changes nothing the page shows. */

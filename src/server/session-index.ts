@@ -6,8 +6,10 @@
 import { type FSWatcher, mkdirSync, readdirSync, watch } from "node:fs";
 import { join } from "node:path";
 import type { SessionMatch, SessionSummary } from "../protocol/methods.ts";
+import { canSettle } from "../protocol/settled.ts";
 import { matchSession, type ParsedSearch, parseSearchQuery } from "./pi-internal.ts";
 import { readHeader, readMore, type SessionRow } from "./session-file.ts";
+import type { SettledMark, SettledMarks } from "./settled-marks.ts";
 
 /** What a host says of its session while it has it open. */
 export type LiveSummary = Partial<SessionSummary> & { id: string };
@@ -18,8 +20,9 @@ const mostMatches = 50;
 /** How much of a first message a row carries: enough for one line of the rail. */
 const firstWords = 200;
 
-function summaryOf(row: SessionRow): SessionSummary {
+function summaryOf(row: SessionRow, mark: SettledMark | undefined): SessionSummary {
 	const { info } = row;
+	const back = Math.max(row.resumedAt ?? 0, mark !== undefined && "activeAt" in mark ? mark.activeAt : 0);
 	return {
 		id: info.id,
 		file: info.path,
@@ -30,6 +33,8 @@ function summaryOf(row: SessionRow): SessionSummary {
 		modifiedAt: info.modified.getTime(),
 		messageCount: row.read > 0 ? info.messageCount : undefined,
 		parentFile: info.parentSessionPath,
+		settledAt: mark !== undefined && "settledAt" in mark ? mark.settledAt : undefined,
+		activeAt: back || undefined,
 		status: undefined,
 	};
 }
@@ -55,6 +60,7 @@ function excerptOf(text: string, parsed: ParsedSearch): string | undefined {
 /** Every session file under one sessions directory, kept current. */
 export class SessionIndex {
 	private readonly changed: (upserts: SessionSummary[], removed: string[]) => void;
+	private readonly marks: SettledMarks;
 	private readonly rows = new Map<string, SessionRow>();
 	private readonly live = new Map<string, LiveSummary>();
 	private readonly unread = new Set<string>();
@@ -64,7 +70,8 @@ export class SessionIndex {
 	/** Settles once every file found at the start was read whole. */
 	readonly complete: Promise<void>;
 
-	constructor(root: string, changed: (upserts: SessionSummary[], removed: string[]) => void) {
+	constructor(root: string, marks: SettledMarks, changed: (upserts: SessionSummary[], removed: string[]) => void) {
+		this.marks = marks;
 		this.changed = changed;
 		mkdirSync(root, { recursive: true });
 		// pi keeps one folder of sessions per project; a custom session directory holds the files themselves.
@@ -134,6 +141,21 @@ export class SessionIndex {
 		if (session) this.changed([session], []);
 	}
 
+	/** Settle a session, or bring it back. */
+	settle(id: string, settled: boolean): void {
+		const session = this.get(id);
+		if (!session) throw new Error("That session isn't here any more.");
+		if (settled && !canSettle(session.status)) throw new Error("It is still at work.");
+		this.marks.set(id, settled ? { settledAt: Date.now() } : { activeAt: Date.now() });
+		const after = this.get(id);
+		if (after) this.changed([after], []);
+	}
+
+	/** Forget whether a session was settled: it is deleted. */
+	unmark(id: string): void {
+		this.marks.set(id, undefined);
+	}
+
 	/** Look at a file again now, and wait until the index shows it as it is. */
 	async refresh(file: string): Promise<void> {
 		clearTimeout(this.settling.get(file));
@@ -154,7 +176,9 @@ export class SessionIndex {
 	}
 
 	private summary(row: SessionRow): SessionSummary {
-		return { ...summaryOf(row), ...this.live.get(row.info.id) };
+		// Before a file's first read its times are the file system's, which a rename moves too: they bring nothing back.
+		const mark = this.marks.of(row.info.id, row.lastActivity);
+		return { ...summaryOf(row, mark), ...this.live.get(row.info.id) };
 	}
 
 	private addHeader(file: string): SessionRow | undefined {

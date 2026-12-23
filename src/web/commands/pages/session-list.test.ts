@@ -14,6 +14,8 @@ function session(id: string, modifiedAt: number, more: Partial<SessionSummary> =
 		modifiedAt,
 		messageCount: 1,
 		parentFile: undefined,
+		settledAt: undefined,
+		activeAt: undefined,
 		status: undefined,
 		...more,
 	};

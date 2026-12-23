@@ -7,7 +7,9 @@ import { stored, useStored } from "../kit/stored.ts";
 import { useOpenSessions } from "../stores/open-sessions.ts";
 import { useSessionIndex, useSessionIndexStore } from "../stores/session-index.ts";
 import { nextUnread, unread as unreadStore } from "../stores/unread.ts";
-import { FIRST_PAGE, NEXT_PAGE, type RailProject, railProjects } from "./rail-model.ts";
+import { FIRST_PAGE, NEXT_PAGE, type RailProject, railProjects, railRecent } from "./rail-model.ts";
+import { threadList, threadScope } from "./thread-list.ts";
+import { railThreads, SETTLED, SETTLED_PAGE, type Threads } from "./threads-model.ts";
 
 /** The rail as its view draws it. */
 export type Rail =
@@ -15,11 +17,22 @@ export type Rail =
 	| { kind: "failed"; retry(): void }
 	| {
 			kind: "ready";
+			/** The newest sessions of all, and those that are working or want the person. */
+			recent: RailProject;
 			projects: RailProject[];
 			/** Fold or open a project. */
 			fold(cwd: string, folded: boolean): void;
 			/** Show a project's next page of sessions. */
 			showMore(cwd: string): void;
+	  }
+	| {
+			/** The other form: one list of every project's sessions (threads.tsx). */
+			kind: "threads";
+			threads: Threads;
+			/** Show one project's sessions, by its folder, or everyone's (`null`). */
+			setScope(cwd: string | null): void;
+			fold(key: string, folded: boolean): void;
+			showMore(key: string): void;
 	  };
 
 /** The folds the person set, by folder. */
@@ -29,8 +42,11 @@ const foldsStore = stored<Record<string, boolean>>("pi-gui.rail-folds", {}, (raw
 		: undefined,
 );
 
-/** The rail over the page's stores. */
-export function useRail(): Rail {
+/** The rail over the page's stores, in the form the person chose; `form` asks for one whatever they chose. */
+export function useRail(form?: "projects" | "threads"): Rail {
+	const [chosen] = useStored(threadList);
+	const asThreads = form === undefined ? chosen : form === "threads";
+	const [scope, setScope] = useStored(threadScope);
 	const index = useSessionIndex();
 	const indexStore = useSessionIndexStore();
 	const open = useOpenSessions();
@@ -38,29 +54,34 @@ export function useRail(): Rail {
 	const [unreadIds] = useStored(unreadStore);
 	const [folds, setFolds] = useStored(foldsStore);
 	const [shown, setShown] = useState<Record<string, number>>({});
-	// Read once: a project never folds itself while the person looks at it.
-	const [now] = useState(() => Date.now());
 	const { route } = usePlace();
 	const selected = route.screen === "session" ? route.session : undefined;
 	const unread = useMemo(() => new Set(unreadIds), [unreadIds]);
-	const projects = useMemo(
-		() =>
-			index.kind === "ready"
-				? railProjects({ sessions: index.sessions, live, unread, selected, folds, shown, now })
-				: [],
-		[index, live, unread, selected, folds, shown, now],
-	);
+	const model = useMemo(() => {
+		if (index.kind !== "ready") return undefined;
+		const input = { sessions: index.sessions, live, unread, selected, folds, shown };
+		if (asThreads) {
+			// The clock is read whenever anything moves: a session settles by itself after days, not to the minute.
+			const threads = railThreads({ ...input, scope: scope ?? undefined, now: Date.now() });
+			return { kind: "threads" as const, threads };
+		}
+		return { kind: "ready" as const, recent: railRecent(input), projects: railProjects(input) };
+	}, [index, live, unread, selected, folds, shown, asThreads, scope]);
 	const fold = useCallback(
 		(cwd: string, folded: boolean) => setFolds({ ...foldsStore.read(), [cwd]: folded }),
 		[setFolds],
 	);
 	const showMore = useCallback(
-		(cwd: string) => setShown((counts) => ({ ...counts, [cwd]: (counts[cwd] ?? FIRST_PAGE) + NEXT_PAGE })),
+		(cwd: string) =>
+			setShown((counts) => ({
+				...counts,
+				[cwd]: (counts[cwd] ?? (cwd === SETTLED ? SETTLED_PAGE : FIRST_PAGE)) + NEXT_PAGE,
+			})),
 		[],
 	);
-	if (index.kind === "loading") return { kind: "loading" };
 	if (index.kind === "failed") return { kind: "failed", retry: indexStore.load };
-	return { kind: "ready", projects, fold, showMore };
+	if (model === undefined) return { kind: "loading" };
+	return model.kind === "threads" ? { ...model, setScope, fold, showMore } : { ...model, fold, showMore };
 }
 
 /** Keeps the unread marks current for the page's life: mount it once. */

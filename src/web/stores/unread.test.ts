@@ -19,6 +19,8 @@ function index(...sessions: [string, SessionSummary["status"]][]): SessionIndex 
 			modifiedAt: 0,
 			messageCount: undefined,
 			parentFile: undefined,
+			settledAt: undefined,
+			activeAt: undefined,
 			status,
 		})),
 	};

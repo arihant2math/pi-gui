@@ -1,6 +1,6 @@
-// The Appearance section of the settings modal: the theme and the text size, which are this device's alone, and
-// pi's own theme. pi's `theme` setting names a terminal theme; here it colors what extensions show (statuses,
-// widgets) and exported sessions, never the app. "App colors" is pi's `system` theme, whose colors the page
+// The Appearance section of the settings modal: the theme, the text size and the sidebar's form, which are this
+// device's alone, and pi's own theme. pi's `theme` setting names a terminal theme; here it colors what extensions show
+// (statuses, widgets) and exported sessions, never the app. "App colors" is pi's `system` theme, whose colors the page
 // draws as its own in light and dark; Dark and Light are pi's built-in themes; the rest are the themes pi loads from
 // the person's folder, the project's and packages. Each row is saved at once.
 
@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { TEXT_SIZES, textSize } from "../app/text-size.tsx";
 import { THEMES, theme } from "../app/theme.ts";
 import { useStored } from "../kit/stored.ts";
+import { threadList } from "../rail/thread-list.ts";
 import { useInfo } from "../stores/info.ts";
 import { useServer } from "../transport/server.ts";
 import styles from "./appearance.module.css";
@@ -19,11 +20,12 @@ import { useSettingsFolder } from "./folder.ts";
 import { messages } from "./messages.ts";
 import { rereadPiSettings, usePiSettings } from "./pi/pi-setting.ts";
 import { saveSetting } from "./pi/use-settings.ts";
-import { ChoiceRow, PickRow, RowList, ValueRow } from "./rows.tsx";
+import { ChoiceRow, PickRow, RowList, SwitchRow, ValueRow } from "./rows.tsx";
 import { defineSettingsSection } from "./sections.ts";
 
 function Appearance() {
 	const [chosen, setTheme] = useStored(theme);
+	const [threads, setThreads] = useStored(threadList);
 	return (
 		<RowList>
 			<ChoiceRow
@@ -33,6 +35,12 @@ function Appearance() {
 				value={chosen}
 			/>
 			<TextSizeRow />
+			<SwitchRow
+				checked={threads}
+				description={messages.threadListMeans}
+				label={messages.threadList}
+				onChange={setThreads}
+			/>
 			<PiThemeRow />
 		</RowList>
 	);

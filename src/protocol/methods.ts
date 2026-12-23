@@ -38,6 +38,10 @@ export interface SessionSummary {
 	messageCount: number | undefined;
 	/** The file this session was forked from. */
 	parentFile: string | undefined;
+	/** When the person settled it, while nothing was said in it since. */
+	settledAt: number | undefined;
+	/** When it last came back from being settled (protocol/settled.ts). */
+	activeAt: number | undefined;
 	/** Set only while a host has the session open. */
 	status: "idle" | "working" | "waiting" | "failed" | undefined;
 }
@@ -324,6 +328,8 @@ export interface ServerMethods {
 	/** Stop following a session's events. */
 	"sessions.close": { params: { session: string }; result: null };
 	"sessions.rename": { params: { session: string; name: string }; result: null };
+	/** Put a session away as done for now, or bring it back. */
+	"sessions.settle": { params: { session: string; settled: boolean }; result: null };
 	"sessions.delete": { params: { session: string }; result: null };
 	"sessions.import": { params: { path: string; cwd?: string }; result: { session: string } };
 	/** End a session's host now, as pi's `/quit` ends pi; the session's file stays. */

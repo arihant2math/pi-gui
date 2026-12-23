@@ -72,6 +72,20 @@
 }
 
 /*
+ * The agent's work reads as one list: between two one-line rows (a run, a thought, a step) no room but the lines' own.
+ * An open thought keeps the room below its text.
+ */
+.row:is([data-row-key^="run:"], [data-row-key^="th:"], [data-row-key^="s:"]) {
+	& + .row:is([data-row-key^="run:"], [data-row-key^="th:"], [data-row-key^="s:"]) {
+		padding-block-start: 0;
+	}
+
+	&:not(:has([data-panel-open])):has(+ .row:is([data-row-key^="run:"], [data-row-key^="th:"], [data-row-key^="s:"])) {
+		padding-block-end: 0;
+	}
+}
+
+/*
  * Skipped only where the browser keeps the reader's row by itself and can widen a row's clip: skipping contains a row's
  * paint, which clips a button's finger target hanging past the row (an answer's Copy and Quote on a touch screen) unless
  * the clip stands out past the row (`overflow-clip-margin`, not in Safari). Safari before 27 has no anchoring, and
