@@ -3,7 +3,14 @@
 /** Every string of this area, by key. */
 export const messages = {
 	pi: "Pi",
-	titled: (title: string) => `${title} · Pi`,
+	/** The tab's title: the screen's name, then the session's folder (the app's name where there is none). */
+	titled: (title: string, folder: string | undefined) => `${title} · ${folder ?? "Pi"}`,
+	/** Before the tab's title while a session wants the person. */
+	titleMark: "● ",
+	attention: { waiting: "Waiting for you", finished: "Finished", failed: "Stopped with an error" },
+	finishedAway: "A run ended while you were away.",
+	notifyMe: "Notify me next time",
+	startupProblems: (count: number) => `${count} things went wrong as the session started`,
 	rail: "Projects and sessions",
 	openRail: "Open sidebar",
 	resizeRail: "Resize sidebar",

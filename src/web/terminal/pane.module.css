@@ -1,0 +1,302 @@
+/*
+ * From Pi Roam (apps/roam/plugins/terminals/pane.module.css), without its footer and its list's splitter; the list
+ * narrows to its buttons while it has one terminal, and an ended terminal's line stands under it.
+ *
+ * The Terminals pane (terminals-pane.tsx), as an editor's terminal panel: the shown terminal filling it, and on a
+ * desktop the narrow list of terminals on its end edge behind a hairline (a phone: the switcher at its top); with no
+ * terminal the empty state in the terminal's place. The pane fills its view's box and never scrolls itself: the
+ * terminal scrolls its own rows, the list its own, the empty state its own. Elanor's tokens only; a phone's touch
+ * targets are full size (`data-narrow`).
+ */
+
+.pane {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	block-size: 100%;
+	min-inline-size: 0;
+	padding: var(--semantic-dimension-space-padding-x-small);
+	/* Its own size is the box's it is given, never its content's: the terminal is sized to it. */
+	contain: size;
+}
+
+/* The terminal and, on a desktop, the list beside it. */
+.work {
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+/* The terminal, taking all the room the list leaves, over an ended one's line. */
+.main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.body {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+}
+
+/* One of the session's terminals in the body: the shown one fills it, the others are not drawn. */
+.terminal {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+}
+
+.terminal[hidden] {
+	display: none;
+}
+
+/* The desktop's list: narrow, behind a hairline; with one terminal as narrow as its buttons. */
+.list {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	inline-size: var(--semantic-dimension-size-min-width-dropdown);
+	max-inline-size: 50%;
+	min-block-size: 0;
+	margin-inline-start: var(--semantic-dimension-space-gap-x-small);
+	padding-inline-start: var(--semantic-dimension-space-padding-xx-small);
+	border-inline-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.list[data-single] {
+	inline-size: auto;
+}
+
+/* New: a small icon row at the list's top, at its end; over the one terminal's × while there is one. */
+.listHead {
+	display: flex;
+	flex: none;
+	justify-content: flex-end;
+}
+
+.list[data-single] .listHead {
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+}
+
+/* A gutter at its end for macOS's overlay scrollbar, so it never draws over a row's ×. */
+.rows {
+	gap: 0;
+	min-block-size: 0;
+	padding-inline-end: var(--semantic-dimension-space-padding-x-small);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+/* A row: compact, in the rail's small size, its name giving way to its ×, which shows on hover, on the selected row
+   and with the focus. An ended terminal's row is muted. */
+.row {
+	min-inline-size: 0;
+	padding-block: 0;
+	font-size: var(--semantic-typography-ui-secondary-font-size);
+}
+
+.row[data-terminals-ended] {
+	color: var(--semantic-color-text-secondary);
+}
+
+/* Its icon in a slot of one icon (the tree's has room for a folder's chevron too). */
+.row .rowIcon {
+	inline-size: var(--semantic-dimension-size-x-small);
+	color: var(--semantic-color-icon-secondary);
+}
+
+.rowIcon svg {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.rowLabel {
+	flex: 1;
+}
+
+.rowClose {
+	display: inline-flex;
+	flex: none;
+	visibility: hidden;
+}
+
+.row:hover .rowClose,
+.row[data-current] .rowClose,
+.row:focus-within .rowClose,
+.rowClose:has([data-popup-open]) {
+	visibility: visible;
+}
+
+/* A phone's switcher: the pane's own title, a full touch target, shrinking with an ellipsis. */
+.switcher {
+	flex: none;
+	align-self: flex-start;
+	max-inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-x-large);
+}
+
+/* What the switcher shows: the icon and the name, in a line. */
+.shown {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	max-inline-size: 100%;
+	vertical-align: middle;
+}
+
+.label {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.shownIcon {
+	display: inline-flex;
+	flex: none;
+	inline-size: var(--semantic-dimension-size-icon-small);
+	block-size: var(--semantic-dimension-size-icon-small);
+	color: var(--semantic-color-icon-secondary);
+}
+
+.shownIcon svg {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.chevron {
+	color: var(--semantic-color-icon-secondary);
+}
+
+/* The switcher's menu: at most a popover's width, an item's end cut with an ellipsis. */
+.menu {
+	min-inline-size: var(--semantic-dimension-size-min-width-dropdown);
+	max-inline-size: min(var(--semantic-dimension-size-max-width-popover), var(--available-width));
+}
+
+/* An item's words: its name whole, then how it ended, muted, giving way first. */
+.itemText {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-inline-size: 0;
+}
+
+.itemLabel {
+	flex: 0 1 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.sub {
+	flex: 1 1 0;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: end;
+	text-overflow: ellipsis;
+}
+
+/* An ended terminal's line: how it ended and Start again here, small and muted, under a hairline. */
+.ended {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	padding-block-start: var(--semantic-dimension-space-padding-xx-small);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-secondary);
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
+}
+
+.ended .state {
+	flex: none;
+	color: inherit;
+	font-size: inherit;
+	white-space: nowrap;
+}
+
+/* Start again here: text-sized, as the line around it; a full touch target on a phone. */
+.ended .action {
+	flex: none;
+	min-block-size: 0;
+	padding-block: 0;
+	font-size: inherit;
+}
+
+.pane[data-narrow] .ended .action {
+	min-block-size: var(--semantic-dimension-size-x-large);
+}
+
+/* The empty state: Elanor's, centred in the terminal's place instead of at a page's top (none of its top padding),
+   its words centred under the icon; it scrolls in a pane shorter than it, and a short pane drops the icon. */
+.empty {
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	container-type: size;
+}
+
+/* Auto margins centre it and, unlike centring the flex line, never push it past the scroller's start. */
+.empty .emptyState {
+	margin: auto;
+	padding-block: var(--semantic-dimension-space-padding-small);
+	text-align: center;
+}
+
+.emptyIcon {
+	color: var(--semantic-color-icon-secondary);
+}
+
+/* Quieter than Elanor's own: the pane is empty, nothing is wrong. */
+.emptyWords {
+	color: var(--semantic-color-text-secondary);
+}
+
+.emptyIcon svg {
+	inline-size: var(--semantic-dimension-size-large);
+	block-size: var(--semantic-dimension-size-large);
+}
+
+.empty .emptyActions {
+	justify-content: center;
+}
+
+@container (max-block-size: 10rem) {
+	.emptyIcon {
+		display: none;
+	}
+}
+
+/* While the terminals are listed, and when they couldn't be: on the pane's keylines. */
+.faded,
+.failed {
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-medium);
+}
+
+.faded {
+	color: var(--semantic-color-text-secondary);
+}
+
+.failed {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+}

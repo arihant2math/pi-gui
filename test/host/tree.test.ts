@@ -64,7 +64,7 @@ test("navigating moves the leaf, with or without a summary of the branch left be
 
 		// Onto a message of the person's: the leaf goes to its parent and the text comes back to be edited.
 		const moved = await host.request("session.navigate", { entryId: second.entryId, summarize: false });
-		assert.deepEqual(moved, { cancelled: false, editorText: "second" });
+		assert.deepEqual(moved, { cancelled: false, aborted: false, editorText: "second" });
 		const afterMove = await nextSnapshot(host);
 		assert.equal(afterMove.leafId, before.entries.find((entry) => entry.id === second.entryId)?.parentId);
 		assert.deepEqual(afterMove.entries, before.entries, "moving writes nothing");
@@ -95,6 +95,57 @@ test("navigating moves the leaf, with or without a summary of the branch left be
 			host.events.some((event) => event.type === "state" && event.patch.activity?.summarizingBranch === true),
 			"the page was told while the summary was written",
 		);
+	} finally {
+		await host.stop();
+	}
+});
+
+test("a branch summary the person stops answers as stopped, and nothing moves", async () => {
+	const host = await startHost({
+		tokensPerSecond: 50,
+		replies: [says("One."), says("Two."), says("A summary far too long to finish in time. ".repeat(200))],
+	});
+	try {
+		await ask(host, "first");
+		await ask(host, "second");
+		const before = await host.request("session.snapshot", {});
+		const [first] = await host.request("session.forkPoints", {});
+
+		const moving = host.request("session.navigate", { entryId: first.entryId, summarize: true });
+		await host.until((event) => event.type === "state" && event.patch.activity?.summarizingBranch === true);
+		// While the summary is written, another move is refused and the first keeps its mark.
+		await assert.rejects(host.request("session.navigate", { entryId: first.entryId, summarize: false }), /Wait/);
+		assert.equal((await host.request("session.snapshot", {})).state.activity.summarizingBranch, true);
+
+		await host.request("session.abortWork", { what: "branchSummary" });
+		assert.deepEqual(await moving, { cancelled: true, aborted: true, editorText: undefined });
+		const after = await host.request("session.snapshot", {});
+		assert.equal(after.leafId, before.leafId);
+		assert.deepEqual(after.entries, before.entries);
+		assert.equal(after.state.activity.summarizingBranch, false);
+	} finally {
+		await host.stop();
+	}
+});
+
+test("moving during a run stops the run and hands back what was queued", async () => {
+	const host = await startHost({
+		tokensPerSecond: 20,
+		replies: [says("One."), says("An answer far too long to finish in time. ".repeat(100))],
+	});
+	try {
+		await ask(host, "first");
+		const [first] = await host.request("session.forkPoints", {});
+		await host.request("session.prompt", { text: "second" });
+		await host.agent("message_update");
+		await host.request("session.prompt", { text: "and then this", behavior: "followUp" });
+
+		const moved = await host.request("session.navigate", { entryId: first.entryId, summarize: false });
+		assert.deepEqual(moved, { cancelled: false, aborted: false, editorText: "first" });
+		const put = host.events.find((event) => event.type === "editor");
+		assert.deepEqual(put?.type === "editor" && [put.op, put.text], ["paste", "and then this"]);
+		const after = await nextSnapshot(host);
+		assert.deepEqual([after.state.activity.running, after.state.queue], [false, { steering: [], followUp: [] }]);
 	} finally {
 		await host.stop();
 	}

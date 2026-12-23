@@ -20,19 +20,25 @@ export class Hosts {
 	private readonly env: NodeJS.ProcessEnv;
 	private readonly index: SessionIndex;
 	private readonly changedByHost: (what: Changed, host: Host) => void;
+	private readonly toAll: (message: Push) => void;
 	private readonly hosts = new Set<Host>();
 
-	/** `entry` is the host's program, `env` what it starts with; `changedByHost` hears of pi's state a host changed. */
+	/**
+	 * `entry` is the host's program, `env` what it starts with; `changedByHost` hears of pi's state a host changed,
+	 * and `toAll` sends every page a message.
+	 */
 	constructor(
 		entry: string,
 		env: NodeJS.ProcessEnv,
 		index: SessionIndex,
 		changedByHost: (what: Changed, host: Host) => void,
+		toAll: (message: Push) => void,
 	) {
 		this.entry = entry;
 		this.env = env;
 		this.index = index;
 		this.changedByHost = changedByHost;
+		this.toAll = toAll;
 	}
 
 	/** The host that has a session open. */
@@ -150,7 +156,10 @@ export class Hosts {
 	private message(host: Host, message: HostMessage): void {
 		switch (message.type) {
 			case "push": {
-				this.tell(host, message.push);
+				// What an agent tells the person is for every page, whichever session it shows.
+				const told = (message.push.data as { type?: unknown }).type === "notification";
+				if (told) this.toAll(message.push);
+				else this.tell(host, message.push);
 				if (message.push.event !== "session.replaced") break;
 				const { to } = message.push.data as Events["session.replaced"];
 				if (typeof to !== "string") break;

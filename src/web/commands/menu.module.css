@@ -78,3 +78,22 @@
 	border-radius: var(--semantic-dimension-radius-small);
 	background: var(--semantic-color-border-primary);
 }
+
+/* A page's own controls (a session list's scope and order): a row under the field that wraps, and a row of the
+ * menu's grid, which Elanor lays out for a field, results and a foot. */
+.tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-gap-large);
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-medium);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.popup:has(> .tools) {
+	grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.drawer:has(.tools) {
+	grid-template-rows: auto auto auto minmax(0, 1fr);
+}

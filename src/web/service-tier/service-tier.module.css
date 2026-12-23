@@ -1,0 +1,30 @@
+/*
+ * The footer's service tier picker (`service-tier-item.tsx`): a trigger in the look of the thinking level's beside
+ * it (conversation/composer/footer/model-item.module.css). Elanor's tokens only.
+ */
+
+/* As wide as its value; it gives way only after the model's name, with the thinking level. */
+.tier {
+	flex: 0 1 auto;
+	min-inline-size: 0;
+	font: var(--semantic-typography-ui-secondary);
+	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
+}
+
+/* The lower tier the last answer was served at, after the chosen one, and a tier's cost in the list: quieter. */
+.served,
+.note {
+	color: var(--semantic-color-text-secondary);
+}
+
+/* Elanor starts the check on the first text line. Centre it with the note. */
+.option > :last-child {
+	align-self: center;
+}
+
+/* A narrow composer has room for the tier's name alone; the list says what the last answer was served at. */
+@container (inline-size <= 40rem) {
+	.served {
+		display: none;
+	}
+}

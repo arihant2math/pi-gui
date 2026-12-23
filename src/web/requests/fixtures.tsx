@@ -14,14 +14,17 @@ const TRUST: UiRequest = {
 	id: "trust",
 	timeoutAt: undefined,
 	kind: "select",
-	title: "Trust project folder?\n/Users/ada/work/api\n\nThis allows pi to load the folder's .pi settings and resources.",
-	options: [
-		"Trust",
-		"Trust parent folder (/Users/ada/work)",
-		"Trust (this session only)",
-		"Do not trust",
-		"Do not trust (this session only)",
-	],
+	title: "Trust this folder?",
+	options: ["trust", "trustParent", "trustOnce", "distrust", "distrustOnce"],
+	trust: { folder: "/Users/ada/work/api", parent: "/Users/ada/work" },
+};
+
+const MERGE: UiRequest = {
+	id: "merge",
+	timeoutAt: undefined,
+	kind: "select",
+	title: "Merge ada/parser-recovery how?",
+	options: ["Squash and merge", "Rebase and merge", "Merge commit"],
 };
 
 const BRANCH: UiRequest = {
@@ -151,7 +154,8 @@ function Session({ waiting, refusal }: { waiting: readonly UiRequest[]; refusal?
 	);
 }
 
-defineFixture({ id: "requests/select", render: () => <Session waiting={[TRUST]} /> });
+defineFixture({ id: "requests/select", render: () => <Session waiting={[MERGE]} /> });
+defineFixture({ id: "requests/trust", render: () => <Session waiting={[TRUST]} /> });
 defineFixture({ id: "requests/select many options", render: () => <Session waiting={[BRANCH]} /> });
 defineFixture({ id: "requests/confirm", render: () => <Session waiting={[REMOVE]} /> });
 defineFixture({ id: "requests/input", render: () => <Session waiting={[TAG]} /> });

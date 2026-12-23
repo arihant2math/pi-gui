@@ -1,0 +1,16 @@
+/*
+ * Background tasks in the composer's footer (`tasks-item.tsx`). Its look is the figures' own (conversation/composer/
+ * footer/figures.module.css); this only joins it to them, as the item before theirs.
+ */
+
+/* Elanor's footer keeps its items a small gap apart; the figures stand fill to fill. */
+.tasks {
+	margin-inline-end: calc(-1 * var(--semantic-dimension-space-gap-small));
+}
+
+/* A narrow composer (the figures' own measure) has no room for it beside the pickers and the figures. */
+@container (inline-size <= 40rem) {
+	.tasks {
+		display: none;
+	}
+}

@@ -1,7 +1,7 @@
 // Parts of pi its package does not export, loaded from its files. pi is pinned, so they stay where they are. Each is
 // typed here by what the server uses of it, because the package's export map hides their declarations too.
 
-import type { KeybindingsManager, LoadedMcpConfig, SessionInfo } from "@earendil-works/pi-coding-agent";
+import type { KeybindingsManager, SessionInfo } from "@earendil-works/pi-coding-agent";
 
 const index = import.meta.resolve("@earendil-works/pi-coding-agent");
 
@@ -29,13 +29,29 @@ export const { FileSettingsStorage } = await load<{
 	) => { withLock(scope: "global" | "project", change: (current: string | undefined) => string | undefined): void };
 }>("./core/settings-manager.js");
 
-/** The MCP servers of `mcp.json`, the person's and a trusted project's, merged as pi merges them. */
-export const { loadMcpConfig } = await load<{
-	loadMcpConfig(options: { agentDir: string; cwd: string; projectTrusted: boolean }): LoadedMcpConfig;
-}>("./extensions/mcp/config.js");
+/** The model pi starts each provider with, by the provider's id. */
+export const { defaultModelPerProvider } = await load<{
+	defaultModelPerProvider: Partial<Record<string, string>>;
+}>("./core/model-resolver.js");
 
 /** The search of pi's session picker: tokens, `"phrases"` and `re:` patterns over name, id, folder and messages. */
 export const { parseSearchQuery, matchSession } = await load<{
 	parseSearchQuery(query: string): ParsedSearch;
 	matchSession(session: SessionInfo, parsed: ParsedSearch): { matches: boolean; score: number };
 }>("./modes/interactive/components/session-selector-search.js");
+
+/** One version's notes in pi's changelog. */
+export interface ChangelogEntry {
+	major: number;
+	minor: number;
+	patch: number;
+	content: string;
+}
+
+/** pi's changelog, read as pi's `/changelog` and its "What's New" read it. */
+export const { parseChangelog, getNewEntries, normalizeChangelogLinks } = await load<{
+	parseChangelog(path: string): ChangelogEntry[];
+	/** The entries above `lastVersion`; nothing when it names no version. */
+	getNewEntries(entries: ChangelogEntry[], lastVersion: string): ChangelogEntry[] | undefined;
+	normalizeChangelogLinks(markdown: string, version: ChangelogEntry): string;
+}>("./utils/changelog.js");

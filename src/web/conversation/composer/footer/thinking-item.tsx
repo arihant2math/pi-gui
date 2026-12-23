@@ -5,6 +5,7 @@
 import { Dropdown } from "@earendil-works/elanor-react";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { memo } from "react";
+import type { ConversationId } from "../../../../protocol/session.ts";
 import { errorText } from "../../../notices/notices.ts";
 import { useServer } from "../../../transport/server.ts";
 import { useFooterHost } from "../footer-host.ts";
@@ -13,11 +14,11 @@ import { messages } from "../messages.ts";
 import styles from "./model-item.module.css";
 import { useReturnFocus } from "./return-focus.ts";
 
-function ThinkingItem({ session, state }: FooterItemProps) {
+function ThinkingItem({ session, conversation, state }: FooterItemProps) {
 	const { thinkingLevel, thinkingLevels } = state.session;
 	// A model that doesn't think has "off" alone; before the session's host is up, none.
 	if (thinkingLevels.length < 2) return null;
-	return <PickLevel level={thinkingLevel} levels={thinkingLevels} session={session} />;
+	return <PickLevel conversation={conversation} level={thinkingLevel} levels={thinkingLevels} session={session} />;
 }
 
 /**
@@ -38,10 +39,12 @@ function LevelText({ level }: { level: ThinkingLevel }) {
 /** The level's trigger and list. The level shown, picked again, changes nothing. */
 const PickLevel = memo(function PickLevel({
 	session,
+	conversation,
 	level,
 	levels,
 }: {
 	session: string;
+	conversation: ConversationId;
 	level: ThinkingLevel;
 	levels: readonly ThinkingLevel[];
 }) {
@@ -55,7 +58,7 @@ const PickLevel = memo(function PickLevel({
 			}}
 			onValueChange={(next: ThinkingLevel | null) => {
 				if (next === null || next === level) return;
-				server.call("session.setThinkingLevel", { session, level: next, persist: false }).then(
+				server.call("session.setThinkingLevel", { session, conversation, level: next, persist: false }).then(
 					() => focus.picked(messages.pickedLevel(next)),
 					(error) => host.fail(messages.levelRefused(next, errorText(error))),
 				);

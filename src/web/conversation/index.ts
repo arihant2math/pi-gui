@@ -1,22 +1,43 @@
 // The conversation view: a conversation's state in the page, the transcript over the composer, and the Steps pane.
 // What other areas use is exported here; the rest of this folder is its own.
 
+export { toText } from "./composer/chips.tsx";
+export { isKeyOf } from "./composer/composer-keys.ts";
+export { conversationDraft } from "./composer/draft.ts";
 export type { FooterItem } from "./composer/footer-items.ts";
 export { defineFooterItem } from "./composer/footer-items.ts";
 export type { SlashCommand } from "./composer/slash-commands.ts";
-export { defineSlashCommand } from "./composer/slash-commands.ts";
+export { defineSlashCommand, slashCommands } from "./composer/slash-commands.ts";
 export { StartComposer } from "./composer/start-composer.tsx";
+export type { ComposerHandle, ConversationPlace } from "./conversation-place.ts";
+export { ConversationPlaceContext, useConversationPlace } from "./conversation-place.ts";
 export { ConversationView } from "./conversation-view.tsx";
 export type { ConversationFixture } from "./fixtures/fixture.ts";
 export { ConversationFixtureView } from "./fixtures/fixture-view.tsx";
 export { conversationFixtures } from "./fixtures/index.ts";
+export type { ConversationHandlersProps } from "./handlers.ts";
+export { defineConversationHandlers } from "./handlers.ts";
+export { branchOf } from "./model/branch.ts";
 export { applyEvent } from "./model/events.ts";
+export type { Call, Detail, RowOf } from "./model/rows.ts";
 export type { ConversationState } from "./model/state.ts";
 export { createConversation } from "./model/state.ts";
 export { conversationSummary } from "./model/summary.ts";
 export { conversationPanes } from "./steps/steps-pane.tsx";
+export { CallIcon, CallWords } from "./tools/call-words.tsx";
 export type { Label, ToolCard, ToolCardCall } from "./tools/card.ts";
 export { defineToolCard } from "./tools/card.ts";
+export { CodeBlock } from "./tools/code-block.tsx";
+export { FailureLine, Part } from "./tools/detail-parts.tsx";
+export { callLabel } from "./tools/words.ts";
+export { AnswerMarkdown } from "./transcript/answer-markdown.tsx";
 export { InColumn } from "./transcript/column.tsx";
-export { DETAIL_LEVELS, detailPreference } from "./transcript/detail.ts";
+export { DETAIL_LEVELS, detailPreference, useDetail } from "./transcript/detail.ts";
+export type { MessageActions } from "./transcript/message-actions.ts";
+export { defineMessageActions } from "./transcript/message-actions.ts";
+export { defineMessageCard } from "./transcript/message-cards.ts";
+export { PictureViewer } from "./transcript/pictures.tsx";
+export type { MessageAction } from "./transcript/rows/user-row.tsx";
 export { ConversationFailed, ConversationLoading } from "./transcript/states.tsx";
+export { Transcript } from "./transcript/transcript.tsx";
+export { WorkingMark } from "./transcript/working-mark.tsx";

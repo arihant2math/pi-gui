@@ -1,5 +1,5 @@
 // The frame's fixtures: the page over a session (its panes, a request from its agent, a host that stopped, an open
-// that failed), an address with nothing at it, and the connection's states.
+// that failed, problems as it started), an address with nothing at it, and the connection's states.
 
 import type { SessionSnapshot } from "../../protocol/session.ts";
 import { conversationFixtures } from "../conversation/index.ts";
@@ -72,6 +72,32 @@ frame("session, a notice", {}, (server) =>
 			type: "notify",
 			level: "warning",
 			message: "The project isn't trusted: its extensions didn't load.",
+		},
+		ID,
+	),
+);
+frame("session, startup problems", {}, (server) =>
+	server.push(
+		"session.event",
+		{
+			conversation: "main",
+			seq: 1_000_000,
+			type: "state",
+			cleared: [],
+			patch: {
+				diagnostics: [
+					{
+						level: "warning",
+						message: "The model claude-opus-5-5 isn't available any more. Continuing with claude-sonnet-5.",
+						detail: undefined,
+					},
+					{
+						level: "error",
+						message: 'Failed to load extension "/Users/ann/.pi/agent/extensions/notes.ts": Unexpected token',
+						detail: "SyntaxError: Unexpected token '}'\n    at compile (node:internal/modules:412:18)",
+					},
+				],
+			},
 		},
 		ID,
 	),

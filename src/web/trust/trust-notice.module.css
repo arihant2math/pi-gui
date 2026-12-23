@@ -1,0 +1,31 @@
+/* The footer's word for a folder that isn't trusted (commands.tsx) and the popover it opens: the word in the
+ * footer's own muted text, the popover a title, a sentence and the act. Elanor's tokens only. */
+
+/* Doubled: Elanor's button sets its own colour at one class's weight. */
+.word.word {
+	color: var(--semantic-color-text-tertiary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.popup {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+	max-inline-size: 20rem;
+}
+
+.title,
+.text {
+	margin: 0;
+}
+
+.title {
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.text {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

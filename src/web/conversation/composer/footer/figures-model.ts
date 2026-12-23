@@ -32,6 +32,8 @@ export interface Figures {
 	readonly last: Usage | undefined;
 	/** What the session cost: the answers' cost by kind, and pi's total, which also counts what no answer shows. */
 	readonly spent: Cost;
+	/** How many times the session's context was compacted, on every branch, as pi counts them. */
+	readonly compactions: number;
 }
 
 /** The figures of `state`. */
@@ -39,7 +41,9 @@ export function figuresOf(
 	state: Pick<ConversationState, "entries" | "leafId"> & { session: Pick<SessionState, "stats"> },
 ): Figures {
 	const spent = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: state.session.stats.cost };
+	let compactions = 0;
 	for (const entry of state.entries) {
+		if (entry.type === "compaction") compactions++;
 		if (entry.type !== "message" || entry.message.role !== "assistant") continue;
 		const { cost } = entry.message.usage;
 		spent.input += cost.input;
@@ -54,7 +58,7 @@ export function figuresOf(
 		last = entry.message.usage;
 		break;
 	}
-	return { context: contextOf(state.session.stats.contextUsage), last, spent };
+	return { context: contextOf(state.session.stats.contextUsage), last, spent, compactions };
 }
 
 function contextOf(usage: SessionState["stats"]["contextUsage"]): ContextFigure | undefined {

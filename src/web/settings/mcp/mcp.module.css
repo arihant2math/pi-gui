@@ -1,0 +1,37 @@
+/* The MCP servers section (mcp-view.tsx): a path with its Copy at a row's end, a tool's name in the code face, and
+ * the line of a sign-in that goes on. Elanor's tokens only. */
+
+.path {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.path > span {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	direction: rtl;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.tool {
+	font: var(--semantic-typography-code-secondary);
+}
+
+.acts {
+	display: inline-flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+/* What a server said as it failed: its own line breaks kept. */
+.reason > p {
+	white-space: pre-line;
+}

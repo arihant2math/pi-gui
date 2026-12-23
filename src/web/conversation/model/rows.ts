@@ -9,7 +9,7 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, ImageContent, TextContent, ToolCall, ToolResultMessage } from "@earendil-works/pi-ai";
 import type { Activity, SessionEntry } from "../../../protocol/session.ts";
 import { branchOf } from "./branch.ts";
-import { answerOf, imagesOf, skillOf, textOf } from "./content.ts";
+import { answerOf, branchSummaryText, imagesOf, skillOf, textOf } from "./content.ts";
 import type { KeptValues } from "./kept.ts";
 import { parsePartialJson } from "./partial-json.ts";
 import type { ConversationState, ToolRun } from "./state.ts";
@@ -69,8 +69,16 @@ export type Step = Call | Thought | Note;
 
 /** What a marker row marks. */
 export type Marker =
-	| { readonly type: "compacted"; readonly summary: string; readonly tokensBefore: number }
+	| {
+			readonly type: "compacted";
+			readonly summary: string;
+			readonly tokensBefore: number;
+			/** How many messages before it stayed in the context as they were. */
+			readonly kept: number;
+	  }
 	| { readonly type: "branch"; readonly summary: string }
+	/** A compaction the person stopped; `auto` when pi had started it. */
+	| { readonly type: "uncompacted"; readonly auto: boolean }
 	| { readonly type: "model"; readonly provider: string; readonly modelId: string }
 	| { readonly type: "thinking"; readonly level: string }
 	| { readonly type: "stopped" };
@@ -147,7 +155,13 @@ export type Row =
 			readonly reason: "error" | "length" | "compaction";
 			readonly message: string | undefined;
 	  }
-	| { readonly kind: "retry"; readonly key: string; readonly retry: NonNullable<Activity["retry"]> }
+	| {
+			readonly kind: "retry";
+			readonly key: string;
+			readonly retry: NonNullable<Activity["retry"]>;
+			/** What failed and is tried again: an answer, or the summary of a compaction or of a branch. */
+			readonly of: "answer" | "summary";
+	  }
 	| {
 			readonly kind: "queued";
 			readonly key: string;
@@ -202,6 +216,9 @@ class Pass {
 	#levelChange: Extract<SessionEntry, { type: "thinking_level_change" }> | undefined;
 	/** Whether a message of the person's or the agent's stands above: a change before any is the session's start. */
 	#spoken = false;
+	/** The messages of the person and the agent so far, and how many stood above each entry: what a compaction kept. */
+	#said = 0;
+	readonly #saidAt = new Map<string, number>();
 
 	constructor(state: ConversationState, detail: Detail, kept: KeptValues) {
 		this.#state = state;
@@ -260,8 +277,20 @@ class Pass {
 				what: compacting,
 			}));
 		}
+		const cancelled = state.cancelled;
+		if (cancelled !== undefined && compacting === undefined) {
+			// Keyed as the live marker was: the marker says its end where it said its start.
+			this.#push(`cmp:${this.#rows.at(-1)!.key}`, ["cancelled", cancelled], (key) => ({
+				kind: "marker",
+				key,
+				marker: { type: "uncompacted", auto: cancelled !== "manual" },
+			}));
+		}
 		const retry = activity.retry;
-		if (retry !== undefined) this.#push("retry", [retry], (key) => ({ kind: "retry", key, retry }));
+		if (retry !== undefined) {
+			const of = compacting === undefined ? "answer" : "summary";
+			this.#push("retry", [retry, of], (key) => ({ kind: "retry", key, retry, of }));
+		}
 		const output = state.bashOutput;
 		if (output !== undefined) {
 			this.#push("b:live", [output, activity.bash], (key) => ({
@@ -306,27 +335,31 @@ class Pass {
 	}
 
 	#entry(entry: SessionEntry, next: SessionEntry | undefined): void {
+		this.#saidAt.set(entry.id, this.#said);
 		switch (entry.type) {
 			case "message":
+				if (entry.message.role === "user" || entry.message.role === "assistant") this.#said++;
 				this.#message(entry.message, entry, next);
 				break;
 			case "custom_message":
 				if (entry.display) this.#custom(`c:${entry.id}`, entry, entry.customType, entry.content, entry.details);
 				break;
-			case "compaction":
+			case "compaction": {
 				this.#flush(false);
-				this.#push(`cmp:${this.#rows.at(-1)!.key}`, [entry], (key) => ({
+				const kept = this.#said - (this.#saidAt.get(entry.firstKeptEntryId) ?? this.#said);
+				this.#push(`cmp:${this.#rows.at(-1)!.key}`, [entry, kept], (key) => ({
 					kind: "marker",
 					key,
-					marker: { type: "compacted", summary: entry.summary, tokensBefore: entry.tokensBefore },
+					marker: { type: "compacted", summary: entry.summary, tokensBefore: entry.tokensBefore, kept },
 				}));
 				break;
+			}
 			case "branch_summary":
 				this.#flush(false);
 				this.#push(`m:${entry.id}`, [entry], (key) => ({
 					kind: "marker",
 					key,
-					marker: { type: "branch", summary: entry.summary },
+					marker: { type: "branch", summary: branchSummaryText(entry.summary) },
 				}));
 				break;
 			case "model_change":

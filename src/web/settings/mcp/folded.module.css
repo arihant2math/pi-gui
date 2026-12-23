@@ -1,0 +1,10 @@
+/* The rows a fold opens (folded.tsx): set in by an icon's column, their own separators kept, the list's top line
+ * left out (the fold's row draws the line above them). Elanor's tokens only. */
+
+.folded {
+	padding-inline-start: var(--semantic-dimension-space-padding-xx-large);
+}
+
+.folded > ul {
+	border-block-start: 0;
+}

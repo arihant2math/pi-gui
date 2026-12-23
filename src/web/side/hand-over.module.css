@@ -1,0 +1,25 @@
+/*
+ * The Hand over… popover (hand-over.tsx), after the page's confirmation (kit/confirm-popover.module.css): Elanor's
+ * popover, as wide as a small content column where the pane has the room; its title and what happens close together,
+ * the instructions' field across it, then the two ways to send side by side at its end. Elanor's tokens only.
+ */
+.popup.popup {
+	gap: var(--semantic-dimension-space-gap-x-small);
+	inline-size: min(var(--semantic-dimension-size-max-width-content-small), var(--available-width));
+}
+
+.instructions {
+	margin-block-start: var(--semantic-dimension-space-gap-x-small);
+}
+
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-control-gap-medium);
+	margin-block-start: var(--semantic-dimension-space-gap-small);
+}
+
+.popup [data-error-line] {
+	padding-inline: 0;
+}

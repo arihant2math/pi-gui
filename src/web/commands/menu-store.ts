@@ -13,6 +13,8 @@ export interface MenuPage {
 	placeholder: string;
 	/** Keys the page takes besides Enter, said at the menu's foot: Tab "to go into the folder". */
 	hints?: { key: string; does: string }[];
+	/** Controls of the page's own between the field and the results: how a list is narrowed and ordered. */
+	tools?: ComponentType;
 	/** Draws the page's results (`MenuResult` rows and `MenuMessage`) for what is typed. */
 	component: ComponentType<MenuPageProps>;
 }

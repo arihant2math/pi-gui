@@ -4,12 +4,16 @@
 // therefore implements `SessionMethods` and the server implements the rest.
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
+import type { CacheWarmingStatus } from "@earendil-works/pi-coding-agent";
 import type {
 	ConversationId,
+	McpExposure,
+	McpServers,
 	ModelRef,
 	QueueMode,
 	SessionEvent,
 	SessionSnapshot,
+	SideMode,
 	UiRequest,
 	UiResponse,
 } from "./session.ts";
@@ -60,6 +64,31 @@ export interface ProviderInfo {
 	methods: ("oauth" | "api_key")[];
 	/** How it is signed in now: a stored sign-in, a key in the environment or `models.json`, or not at all. */
 	auth: "oauth" | "api_key" | "environment" | "none";
+	/** The provider's own words for signing in with an account ("Sign in with ChatGPT"), where it has them. */
+	accountLabel: string | undefined;
+	/** Whether an account of it is a subscription. */
+	subscription: boolean;
+	/** For `environment`: where the key comes from, as pi names it (a variable's name), or `models.json`. */
+	source: string | undefined;
+	/** A stored sign-in that no longer gives a key. */
+	stale: boolean;
+}
+
+/** What pi starts a session with: the models model cycling goes through, the default model, the levels models think at. */
+export interface ModelDefaults {
+	/** The models in the cycle, in its order, each with the thinking level its entry pins; `undefined`: every model. */
+	enabled: { provider: string; id: string; thinkingLevel: ThinkingLevel | undefined }[] | undefined;
+	/** Entries of `enabledModels` that name no model a signed-in provider offers, as they are written. */
+	unmatched: string[];
+	model: { provider: string; id: string } | undefined;
+	/** The saved level models start thinking at; none: pi's own, medium. */
+	thinkingLevel: ThinkingLevel | undefined;
+	/** The level a model starts at where it has one of its own, by `provider/id`. */
+	thinkingLevels: Record<string, ThinkingLevel>;
+	/** The person's `models.json`, whether or not it exists. */
+	modelsFile: string;
+	/** What is wrong with that file, when pi couldn't read it. */
+	error: string | undefined;
 }
 
 /** A step of a sign-in the page shows while it goes on. */
@@ -70,32 +99,52 @@ export type LoginEvent =
 	| { type: "progress"; message: string }
 	| { type: "prompt"; request: UiRequest }
 	| { type: "prompt_dismiss"; id: string }
-	| { type: "done"; error: string | undefined };
-
-/** One MCP server as pi knows it. */
-export interface McpServerInfo {
-	name: string;
-	scope: "user" | "project" | "extension";
-	transport: "stdio" | "http";
-	enabled: boolean;
-	state: "connected" | "connecting" | "failed" | "needs-auth" | "disabled" | "unknown";
-	error: string | undefined;
-	exposure: "codemode" | "direct" | "deferred" | "hidden";
-	tools: { name: string; description: string }[];
-}
+	/** Over. After a sign-in that left no usable default model, `model` is the provider's that became the default. */
+	| { type: "done"; error: string | undefined; model?: ModelRef };
 
 /** A resource pi loaded for a folder, as the Resources section lists it. */
 export interface ResourceInfo {
-	kind: "context" | "skill" | "prompt" | "theme" | "extension" | "system-prompt";
+	/** `system-prompt` replaces the system prompt, `append-system-prompt` adds to it. */
+	kind: "context" | "system-prompt" | "append-system-prompt" | "skill" | "prompt" | "theme" | "extension";
 	name: string;
 	path: string | undefined;
 	description: string | undefined;
-	source: string;
+	/** None: a context file of a folder above the project's. */
+	source: ResourceSource | undefined;
+}
+
+/**
+ * Where a resource comes from: the person's own pi folder or `~/.agents`, the project's folder, a package named in
+ * pi's settings (`name` as the settings write it: "npm:pi-btw"), or the app itself.
+ */
+export type ResourceSource =
+	| { from: "person" }
+	| { from: "project" }
+	| { from: "package"; name: string }
+	| { from: "builtin"; app: "pi" | "pi-gui" };
+
+/** What pi's loader said about a resource it skipped or doubted. */
+export interface ResourceWarning {
+	kind: "skill" | "prompt" | "theme";
+	path: string | undefined;
+	/** pi's words: "description is required". */
+	message: string;
+	/** The file of the same name that was loaded in its place. */
+	shadowedBy: string | undefined;
+}
+
+/** What pi loads for a folder: the resources in load order, and the loader's warnings. */
+export interface FolderResources {
+	resources: ResourceInfo[];
+	warnings: ResourceWarning[];
 }
 
 /** A node of a session's tree is pi's entry; this is what navigating to one answers. */
 export interface NavigateResult {
+	/** Nothing moved: an extension refused, or the person stopped the summary (`aborted`). */
 	cancelled: boolean;
+	/** The person stopped the summary of the branch being left. */
+	aborted: boolean;
 	/** The text of the message the person went back to, to put into the composer. */
 	editorText: string | undefined;
 }
@@ -119,20 +168,59 @@ export interface SessionMethods {
 		params: { session: string; conversation?: ConversationId };
 		result: { steering: string[]; followUp: string[] };
 	};
-	"session.clearQueue": { params: { session: string }; result: { steering: string[]; followUp: string[] } };
+	"session.clearQueue": {
+		params: { session: string; conversation?: ConversationId };
+		result: { steering: string[]; followUp: string[] };
+	};
+	/**
+	 * Take one queued message out and answer its text. `index` is its place in `state.queue` and `text` what the page
+	 * shows there: if the queue moved on since, the message is found by its text, and it fails when it is gone.
+	 */
+	"session.removeQueued": {
+		params: {
+			session: string;
+			conversation?: ConversationId;
+			kind: "steering" | "followUp";
+			index: number;
+			text: string;
+		};
+		result: { text: string };
+	};
 	/** Run a `!` command of the person's. Its output arrives as `bash_execution_update` events. */
 	"session.bash": {
-		params: { session: string; command: string; excludeFromContext: boolean };
+		params: { session: string; conversation?: ConversationId; command: string; excludeFromContext: boolean };
 		result: { exitCode: number | undefined; cancelled: boolean };
 	};
-	"session.abortBash": { params: { session: string }; result: null };
+	"session.abortBash": { params: { session: string; conversation?: ConversationId }; result: null };
+	/** Compact the context, stopping a run first. Answers once it is over; how it ended is in `compaction_end`. */
 	"session.compact": { params: { session: string; instructions?: string }; result: null };
 	/** Stop whichever of these goes on: a compaction, a branch summary, a retry's wait. */
-	"session.abortWork": { params: { session: string; what: "compaction" | "branchSummary" | "retry" }; result: null };
-	"session.setModel": { params: { session: string; provider: string; id: string; persist: boolean }; result: null };
-	"session.cycleModel": { params: { session: string; direction: "forward" | "backward" }; result: null };
-	"session.setThinkingLevel": { params: { session: string; level: ThinkingLevel; persist: boolean }; result: null };
-	"session.setScopedModels": { params: { session: string; models: { provider: string; id: string }[] }; result: null };
+	"session.abortWork": {
+		params: { session: string; conversation?: ConversationId; what: "compaction" | "branchSummary" | "retry" };
+		result: null;
+	};
+	"session.setModel": {
+		params: { session: string; conversation?: ConversationId; provider: string; id: string; persist: boolean };
+		result: null;
+	};
+	/** Go to the next or the previous model of the cycle. `changed` is false where there is no other; `scoped`: the cycle is a chosen list. */
+	"session.cycleModel": {
+		params: { session: string; direction: "forward" | "backward" };
+		result: { changed: boolean; scoped: boolean };
+	};
+	"session.setThinkingLevel": {
+		params: { session: string; conversation?: ConversationId; level: ThinkingLevel; persist: boolean };
+		result: null;
+	};
+	"session.setScopedModels": {
+		params: { session: string; models: { provider: string; id: string; thinkingLevel?: ThinkingLevel }[] };
+		result: null;
+	};
+	/** Act on one of the session's MCP servers. `signIn` answers once the sign-in is over; `cancelSignIn` ends one. */
+	"session.mcpAct": {
+		params: { session: string; server: string; act: "reconnect" | "signIn" | "cancelSignIn" | "signOut" };
+		result: null;
+	};
 	"session.setServiceTier": { params: { session: string; tier: string }; result: null };
 	"session.setName": { params: { session: string; name: string }; result: null };
 	"session.setQueueModes": { params: { session: string; steering?: QueueMode; followUp?: QueueMode }; result: null };
@@ -151,12 +239,23 @@ export interface SessionMethods {
 		params: { session: string; entryId: string; position: "before" | "at" };
 		result: { cancelled: boolean; session: string | undefined; editorText: string | undefined };
 	};
+	/**
+	 * Write the session to a file and answer its absolute path. `path` may start with `~` and counts from the session's
+	 * folder; without one the file goes into that folder under the name pi gives it.
+	 */
 	"session.export": { params: { session: string; format: "html" | "jsonl"; path?: string }; result: { path: string } };
 	"session.share": { params: { session: string }; result: { url: string } };
 	"session.lastAnswer": { params: { session: string }; result: { text: string | undefined } };
 	"session.systemPrompt": { params: { session: string }; result: { text: string } };
 	/** Reload settings, extensions, skills, prompts, themes and context files. */
 	"session.reload": { params: { session: string }; result: null };
+	/** Write the session's messages to pi's debug log, as its `/debug` does; answers the log's path. */
+	"session.debugLog": { params: { session: string }; result: { path: string } };
+	/** How pi keeps this session's prompt cache warm: the setting, and what its warmer does now. */
+	"session.cacheWarming": {
+		params: { session: string };
+		result: { mode: string; status: CacheWarmingStatus | undefined };
+	};
 	/** Completions for the arguments of an extension command. */
 	"session.completeCommand": {
 		params: { session: string; command: string; prefix: string };
@@ -165,17 +264,42 @@ export interface SessionMethods {
 	"session.uiRespond": { params: { session: string; id: string; response: UiResponse }; result: null };
 	/** Run the extension shortcut bound to a key, if there is one. `draft` is what the composer holds, for it to read. */
 	"session.shortcut": { params: { session: string; key: string; draft?: string }; result: { handled: boolean } };
+	/** What the kernel's terminal showed lately, for a page that starts watching; `end`: how much it ever showed. */
+	"session.kernelReplay": { params: { session: string }; result: { data: string; end: number } };
+	/** What the person typed into the kernel's terminal. */
 	"session.kernelInput": { params: { session: string; data: string }; result: null };
 	"session.kernelResize": { params: { session: string; cols: number; rows: number }; result: null };
+	/** Kill the kernel's process, and with it every global and background task; the next script starts a new one. */
 	"session.kernelReset": { params: { session: string }; result: null };
 	"session.cancelTask": { params: { session: string; name: string }; result: null };
+	/** Stop a running subagent. `agent` is its path: its id, or for one a subagent started the ids down to it, by "/". */
 	"session.stopSubagent": { params: { session: string; agent: string }; result: null };
-	/** Hand the side chat's thread over to the main conversation. */
-	"session.sideHandoff": { params: { session: string; instructions?: string }; result: null };
-	"session.sideReset": { params: { session: string }; result: null };
+	/**
+	 * Hand the side chat's thread, or a summary of it, to the main conversation as a message of the person's, with
+	 * what to do with it; the thread then starts over. Fails while the thread has no finished exchange.
+	 */
+	"session.sideHandoff": { params: { session: string; instructions?: string; summarize?: boolean }; result: null };
+	/** Start the side chat's thread over, as one that reads the main conversation unless `mode` says otherwise. */
+	"session.sideReset": { params: { session: string; mode?: SideMode }; result: null };
+	/** Remove a canvas from the session, as the agent's own close does. */
 	"session.closeCanvas": { params: { session: string; id: string }; result: null };
+	/** What an `html` canvas sent with `pi.send(value)`; the agent's `canvas_wait` answers it. */
+	"session.canvasEvent": { params: { session: string; id: string; value: unknown }; result: null };
+	/** The picture of an `image` canvas, read from its file when it was shown by path. */
+	"session.canvasImage": { params: { session: string; id: string }; result: { mimeType: string; data: string } };
 	/** The data of an image an entry refers to (`WireImage.blob`). The server serves it at `/blob/<session>/<blob>`. */
 	"session.blob": { params: { session: string; blob: string }; result: { mimeType: string; data: string } };
+}
+
+/** A terminal: a shell on a pty. */
+export interface PtyInfo {
+	id: string;
+	/** Its number among its session's terminals, the lowest free one when it opened. */
+	number: number;
+	/** The folder its shell started in. */
+	cwd: string;
+	/** Its shell's exit code, once it ended. */
+	exited: number | undefined;
 }
 
 /** Methods the server answers itself. */
@@ -202,6 +326,8 @@ export interface ServerMethods {
 	"sessions.rename": { params: { session: string; name: string }; result: null };
 	"sessions.delete": { params: { session: string }; result: null };
 	"sessions.import": { params: { path: string; cwd?: string }; result: { session: string } };
+	/** End a session's host now, as pi's `/quit` ends pi; the session's file stays. */
+	"sessions.stop": { params: { session: string }; result: null };
 
 	/** pi's settings: the merged values, and each scope's own. */
 	"global.settings": {
@@ -214,6 +340,9 @@ export interface ServerMethods {
 		result: null;
 	};
 	"global.models": { params: null; result: ModelInfo[] };
+	"global.modelDefaults": { params: null; result: ModelDefaults };
+	/** Save the model new sessions start on. While a list of cycled models exists, the model joins it, as in pi. */
+	"global.setDefaultModel": { params: { provider: string; id: string }; result: null };
 	"global.providers": { params: null; result: ProviderInfo[] };
 	/** Start a sign-in. Its steps arrive as `global.login` events with the same flow id. */
 	"global.login": { params: { provider: string; method: "oauth" | "api_key" }; result: { flow: string } };
@@ -221,11 +350,30 @@ export interface ServerMethods {
 	"global.loginCancel": { params: { flow: string }; result: null };
 	"global.logout": { params: { provider: string }; result: null };
 	"global.keybindings": { params: null; result: Record<string, string[]> };
-	"global.trust": { params: { cwd: string }; result: { trusted: boolean | undefined; needsDecision: boolean } };
+	"global.trust": {
+		params: { cwd: string };
+		result: {
+			trusted: boolean | undefined;
+			needsDecision: boolean;
+			/** Whether the folder has pi resources of its own, which is what trust is about. */
+			hasResources: boolean;
+			/** The saved decision that holds for it: the folder's `own`, or the nearest one of a folder above it. */
+			saved: { path: string; trusted: boolean; own: boolean } | undefined;
+		};
+	};
 	"global.setTrust": { params: { cwd: string; trusted: boolean; remember: boolean; parent: boolean }; result: null };
-	"global.mcpServers": { params: { cwd?: string }; result: McpServerInfo[] };
-	"global.resources": { params: { cwd: string }; result: ResourceInfo[] };
-	"global.changelog": { params: null; result: { markdown: string } };
+	"global.mcpServers": { params: { cwd?: string }; result: McpServers };
+	/** Switch a server of `mcp.json` on or off, or change its exposure: in the file that defines it, or with `inProject` in the project's as an override. */
+	"global.setMcpServer": {
+		params: { name: string; cwd?: string; enabled?: boolean; exposure?: McpExposure; inProject: boolean };
+		result: null;
+	};
+	"global.resources": { params: { cwd: string }; result: FolderResources };
+	/**
+	 * pi's changelog, newest first; `unseen` is the part above the version pi last showed (`lastChangelogVersion`),
+	 * and `recorded` is false when no such version is saved yet, where pi saves its own and shows nothing.
+	 */
+	"global.changelog": { params: null; result: { markdown: string; unseen: string | undefined; recorded: boolean } };
 
 	/** The names of the folders in a folder, hidden ones last, for the folder picker. `~` is the person's home. */
 	"fs.folders": { params: { path: string }; result: { path: string; parent: string | undefined; folders: string[] } };
@@ -233,9 +381,13 @@ export interface ServerMethods {
 	"fs.find": { params: { cwd: string; query: string }; result: { path: string; folder: boolean }[] };
 	/** Folders the person worked in lately, newest first. */
 	"fs.recentFolders": { params: null; result: string[] };
+	/** Open a file with the application this machine opens its kind with. */
+	"fs.open": { params: { path: string }; result: null };
 
-	/** Start a shell on a pty. */
-	"pty.open": { params: { cwd: string; cols: number; rows: number }; result: { id: string } };
+	/** Start a shell on a pty, as one of `session`'s terminals when it names one. */
+	"pty.open": { params: { cwd: string; cols: number; rows: number; session?: string }; result: PtyInfo };
+	/** A session's terminals, those that ended and weren't closed too, in the order they were opened. */
+	"pty.list": { params: { session: string }; result: PtyInfo[] };
 	/** Follow a pty's output; answers what it wrote so far. */
 	"pty.attach": { params: { id: string }; result: { data: string; exited: number | undefined } };
 	"pty.write": { params: { id: string; data: string }; result: null };

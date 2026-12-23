@@ -1,8 +1,13 @@
 // A session in the main area: its pane grid, the conversation first; over it whatever its agent asks the person;
-// and what stands in for it while it opens, when it couldn't be opened, or once its host stopped.
+// and what stands in for it while it opens, when it couldn't be opened, or once its host stopped. The session is a
+// command scope of its own: pi's built-in commands are handled in it, so they run from any of its panes and from
+// nothing that lies over it.
 
 import { Button, Notice } from "@earendil-works/elanor-react";
 import { useMemo } from "react";
+import { SessionBuiltins } from "../builtin/builtins.tsx";
+import { onFieldKey } from "../builtin/field-keys.ts";
+import { ScopeContext, useScope } from "../commands/scope.ts";
 import { ConversationView } from "../conversation/index.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
 import { SessionPanes } from "../panes/session-panes.tsx";
@@ -10,13 +15,31 @@ import { Requests } from "../requests/requests.tsx";
 import { useConversation, useOpenSession, useOpenSessions } from "../stores/open-sessions.ts";
 import { messages } from "./messages.ts";
 import styles from "./session-screen.module.css";
+import { useStartupNotice } from "./startup-notice.ts";
 
 /** The session's screen. */
 export function SessionScreen({ session }: { session: string }) {
 	const open = useOpenSession(session);
 	const store = useOpenSessions();
+	const { scope, ref } = useScope();
+	useStartupNotice(session);
 	// The same element while the session shows: a streaming answer redraws the conversation alone, not the grid.
-	const conversation = useMemo(() => <MainConversation session={session} />, [session]);
+	const conversation = useMemo(
+		() => (
+			<>
+				{/* Drawn in the grid, where a session's layout is reached from, but handled in the session's own scope. */}
+				<ScopeContext value={scope}>
+					<SessionBuiltins session={session} />
+				</ScopeContext>
+				{/* Keys bubble here from the message field: pi's editor keys are taken on their way (field-keys.ts). */}
+				{/* biome-ignore lint/a11y/noStaticElementInteractions: see above; the field inside is the control. */}
+				<div className={styles.conversation} onKeyDown={(event) => onFieldKey(event, session)}>
+					<MainConversation session={session} />
+				</div>
+			</>
+		),
+		[session, scope],
+	);
 	if (open.status === "failed")
 		return (
 			<div className={styles.failed} role="alert">
@@ -30,19 +53,21 @@ export function SessionScreen({ session }: { session: string }) {
 	// A short wait draws nothing; assistive technology is told what is coming.
 	if (!open.conversations.has("main")) return <output aria-busy="true" aria-label={messages.loadingSession} />;
 	return (
-		<div className={styles.session} data-session={session}>
-			{open.status === "stopped" && open.error !== undefined ? (
-				<Notice.Root className={styles.stopped} semantic="negative">
-					<Notice.Icon />
-					<Notice.Title>{messages.sessionStopped(open.error)}</Notice.Title>
-					<Notice.Actions>
-						<Notice.Action onClick={() => store.reopen(session)}>{messages.startAgain}</Notice.Action>
-					</Notice.Actions>
-				</Notice.Root>
-			) : null}
-			<SessionPanes conversation={conversation} session={session} />
-			<Requests requests={open.requests} session={session} />
-		</div>
+		<ScopeContext value={scope}>
+			<div className={styles.session} data-session={session} ref={ref}>
+				{open.status === "stopped" && open.error !== undefined ? (
+					<Notice.Root className={styles.stopped} semantic="negative">
+						<Notice.Icon />
+						<Notice.Title>{messages.sessionStopped(open.error)}</Notice.Title>
+						<Notice.Actions>
+							<Notice.Action onClick={() => store.reopen(session)}>{messages.startAgain}</Notice.Action>
+						</Notice.Actions>
+					</Notice.Root>
+				) : null}
+				<SessionPanes conversation={conversation} session={session} />
+				<Requests requests={open.requests} session={session} />
+			</div>
+		</ScopeContext>
 	);
 }
 

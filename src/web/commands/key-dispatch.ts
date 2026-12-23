@@ -7,7 +7,7 @@
 import { createElement, type ReactNode, useEffect, useSyncExternalStore } from "react";
 import { messages as noticeMessages } from "../notices/messages.ts";
 import { errorText, notify } from "../notices/notices.ts";
-import { type Command, type CommandHandler, declaredCommands, handlerOf, keyBindings } from "./commands.ts";
+import { type Command, type CommandHandler, declaredCommands, handledIn, handlerOf, keyBindings } from "./commands.ts";
 import { appleDevice, isModifierKey, keyLabel, pressedOf, stepMatches } from "./key-events.ts";
 import { isPlainStep, type KeyStep } from "./key-names.ts";
 import { messages } from "./messages.ts";
@@ -65,19 +65,26 @@ function onKeyDown(event: KeyboardEvent): void {
 	const bindings = keyBindings();
 	const seconds: Pending["seconds"] = [];
 	let first: KeyStep | undefined;
+	let nearest: { command: Command; run: CommandHandler; depth: number } | undefined;
 	for (const command of declaredCommands()) {
 		for (const steps of bindings.get(command.id) ?? []) {
 			if (!stepMatches(steps[0], pressed, apple) || (typing && isPlainStep(steps[0]))) continue;
-			const handler = handlerOf(command, chain);
-			if (handler === undefined) continue;
+			const handled = handledIn(command, chain);
+			if (handled === undefined) continue;
 			if (steps.length === 1) {
-				event.preventDefault();
-				runCommand(command, handler);
-				return;
+				// pi binds one key to several actions (Ctrl+P cycles the model and, in a list of sessions, shows their
+				// paths): the handler nearest the focus has the key.
+				if (nearest === undefined || handled.depth < nearest.depth) nearest = { command, ...handled };
+				continue;
 			}
 			first = steps[0];
 			seconds.push({ command, step: steps[1] });
 		}
+	}
+	if (nearest !== undefined) {
+		event.preventDefault();
+		runCommand(nearest.command, nearest.run);
+		return;
 	}
 	if (first === undefined) return;
 	event.preventDefault();

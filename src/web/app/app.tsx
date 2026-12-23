@@ -1,19 +1,27 @@
 // The page: the frame with the rail, the screen the address names, and what stands over them (the command menu, the
 // settings modal). Everything it reads comes from the world around it (world.tsx), so the fixture page draws the same
-// tree over a fake server.
+// tree over a fake server. The browser tab's title is the page's too: the session's name and its folder, as pi titles
+// its terminal, with a mark before them while a session wants the person (attention.ts). What an extension sets as
+// the terminal's title is the terminal's, and is not shown here.
 
 import { ButtonLink, EmptyState } from "@earendil-works/elanor-react";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { PageBuiltins } from "../builtin/builtins.tsx";
+import { turnOnNotifications } from "../builtin/notifications.ts";
+import { GuiHold } from "../canvas/gui-hold.tsx";
 import { CommandMenu } from "../commands/menu.tsx";
 import { RailView } from "../rail/rail.tsx";
 import { RailCompact } from "../rail/rail-compact.tsx";
 import { RailFoot } from "../rail/rail-foot.tsx";
 import { UnreadHold } from "../rail/use-rail.ts";
+import { ChangelogSheet } from "../settings/pi/changelog.tsx";
 import { SettingsModal } from "../settings/settings-modal.tsx";
 import { StartScreen } from "../start/start-screen.tsx";
+import { useOpenSessions } from "../stores/open-sessions.ts";
 import { useSessionIndex } from "../stores/session-index.ts";
 import styles from "./app.module.css";
 import { AppCommands } from "./app-commands.tsx";
+import { useAttention } from "./attention.ts";
 import { AppFrame } from "./frame.tsx";
 import { messages } from "./messages.ts";
 import { hrefOf, type Route, usePlace } from "./router.ts";
@@ -28,13 +36,18 @@ const foot = (form: Parameters<Parameters<typeof AppFrame>[0]["foot"]>[0]) => <R
 export function App() {
 	const { route } = usePlace();
 	const title = useScreenTitle(route);
+	const folder = useSessionFolder(route);
+	const marked = useAttention(turnOnNotifications);
 	useEffect(() => {
-		document.title = title === undefined ? messages.pi : messages.titled(title);
-	}, [title]);
+		const words = title === undefined ? messages.pi : messages.titled(title, folder);
+		document.title = marked ? messages.titleMark + words : words;
+	}, [title, folder, marked]);
 	return (
 		<>
 			<AppCommands />
+			<PageBuiltins />
 			<UnreadHold />
+			<GuiHold />
 			<AppFrame compact={compact} foot={foot} rail={rail} title={title}>
 				<ViewBoundary code={[route.screen, route.screen === "session" ? route.session : undefined]}>
 					<Screen route={route} />
@@ -42,6 +55,7 @@ export function App() {
 			</AppFrame>
 			<CommandMenu />
 			<SettingsModal />
+			<ChangelogSheet />
 		</>
 	);
 }
@@ -70,6 +84,19 @@ function Screen({ route }: { route: Route }) {
 				</div>
 			);
 	}
+}
+
+/** The name of the folder the session showing works in, as pi's terminal title has it. */
+function useSessionFolder(route: Route): string | undefined {
+	const index = useSessionIndex();
+	const open = useOpenSessions();
+	const session = route.screen === "session" ? route.session : undefined;
+	// A session without a file yet is in no list: the page's own open of it knows its folder.
+	const opened = useSyncExternalStore(open.subscribe, () =>
+		session === undefined ? undefined : open.read(session)?.cwd,
+	);
+	const listed = index.kind === "ready" ? index.sessions.find((each) => each.id === session)?.cwd : undefined;
+	return (listed ?? opened)?.split("/").findLast((part) => part !== "");
 }
 
 /** The screen's name: a session's name as the list has it, else its first message. */

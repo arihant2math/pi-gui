@@ -14,6 +14,7 @@ const { values } = parseArgs({
 		port: { type: "string", default: "4747" },
 		"no-open": { type: "boolean", default: false },
 		watch: { type: "boolean", default: false },
+		"until-stdin-closes": { type: "boolean", default: false },
 	},
 });
 const port = Number(values.port);
@@ -33,6 +34,7 @@ const server = await startServer({
 console.log(server.url);
 if (process.platform === "darwin" && !values["no-open"]) spawn("open", [server.url], { stdio: "ignore" }).unref();
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-	process.once(signal, () => void server.close().finally(() => process.exit(0)));
-}
+const stop = () => void server.close().finally(() => process.exit(0));
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, stop);
+// The Mac app holds the other end of standard input: it closes when the app is gone, however it went.
+if (values["until-stdin-closes"]) process.stdin.once("end", stop).resume();

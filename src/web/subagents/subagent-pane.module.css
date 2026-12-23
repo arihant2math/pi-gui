@@ -1,0 +1,36 @@
+/*
+ * The Subagent pane (`subagent-pane.tsx`): a column filling its pane, the transcript's list taking the room its foot
+ * leaves, as the conversation's own view (`conversation-view.module.css`). The foot stands in the conversation's
+ * column where a composer would: Stop at the column's start, not stretched, or why the subagent failed in the
+ * negative colour; empty, it is the room under the last row. Elanor's tokens only.
+ */
+
+.pane {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	block-size: 100%;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.foot {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-block-end: max(
+		var(--semantic-dimension-space-padding-large),
+		var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+	);
+}
+
+.failed {
+	margin: 0;
+	color: var(--semantic-color-text-negative);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}

@@ -29,7 +29,7 @@ export const MarkerRow = memo(function MarkerRow({ row }: { readonly row: RowOf<
 				<Marker.Root className={styles.marker} active>
 					<Marker.Label>
 						{row.what === "branch" ? <CallSplitIcon /> : <CompressIcon />}
-						{row.what === "branch" ? messages.summarizingBranch : messages.compacting}
+						{COMPACTING[row.what]}
 					</Marker.Label>
 					<Cancel what={row.what} />
 				</Marker.Root>
@@ -46,6 +46,11 @@ export const MarkerRow = memo(function MarkerRow({ row }: { readonly row: RowOf<
 						<StopCircleIcon />
 						{messages.stopped}
 					</>
+				) : marker.type === "uncompacted" ? (
+					<>
+						<CompressIcon />
+						{marker.auto ? messages.autoCompactionCancelled : messages.compactionCancelled}
+					</>
 				) : marker.type === "model" ? (
 					<>
 						<SwapHorizIcon />
@@ -61,6 +66,14 @@ export const MarkerRow = memo(function MarkerRow({ row }: { readonly row: RowOf<
 		</Marker.Root>
 	);
 });
+
+/** What a live marker says: pi's words for each reason it compacts, and for a branch's summary. */
+const COMPACTING: Record<Compacting, string> = {
+	manual: messages.compacting,
+	threshold: messages.autoCompacting,
+	overflow: messages.overflowCompacting,
+	branch: messages.summarizingBranch,
+};
 
 /** A compaction's or a branch summary's marker: its words a button, its summary below while open. */
 function SummaryMarker({ marker }: { readonly marker: Extract<Marks, { type: "compacted" | "branch" }> }) {
@@ -86,7 +99,7 @@ function SummaryMarker({ marker }: { readonly marker: Extract<Marks, { type: "co
 					<AnswerMarkdown
 						text={
 							compacted
-								? `${messages.compactedFrom(marker.tokensBefore)}\n\n${summaryMarkdown(marker.summary)}`
+								? `${messages.compactedFrom(marker.tokensBefore, marker.kept)}\n\n${summaryMarkdown(marker.summary)}`
 								: summaryMarkdown(marker.summary)
 						}
 					/>

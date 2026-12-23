@@ -1,0 +1,24 @@
+/* The fixture that lists the page's slash commands: a name and what it does per line. Elanor's tokens only. */
+
+.commands {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-large);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.commands > div {
+	display: grid;
+	grid-template-columns: 16rem minmax(0, 1fr);
+	gap: var(--semantic-dimension-space-gap-large);
+}
+
+.commands dt {
+	font: var(--semantic-typography-code-primary);
+}
+
+.commands dd {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+}

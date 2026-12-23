@@ -1,0 +1,7 @@
+/* The side chat's fixtures (fixtures.tsx): the window a session's grid fills. Elanor's tokens only. */
+
+.window {
+	display: flex;
+	flex-direction: column;
+	block-size: 100%;
+}

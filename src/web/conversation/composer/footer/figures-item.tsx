@@ -39,13 +39,13 @@ const ConversationFigures = memo(function ConversationFigures({
 	loading: boolean;
 	auto: boolean;
 }) {
-	const { context, last, spent } = figures;
+	const { context, last, spent, compactions } = figures;
 	const rate = last === undefined ? undefined : cacheHitRate(last);
 	const semantic = context?.semantic ?? "neutral";
 	return (
 		<div className={styles.figures} data-composer-figures="">
 			<Figure
-				detail={<ContextDetail auto={auto} context={context} />}
+				detail={<ContextDetail auto={auto} compactions={compactions} context={context} />}
 				kind="context"
 				name={
 					context === undefined
@@ -150,18 +150,40 @@ type Part = { readonly key: PartKey; readonly label: string; readonly value: num
 /** The parts' keys: the context used; the prompt from the cache, written to it and not cached; the output. */
 type PartKey = "used" | "read" | "written" | "input" | "output";
 
-/** The context in detail: the part used and the room left of the model's window, and whether pi compacts it itself. */
-function ContextDetail({ context, auto }: { context: ContextFigure | undefined; auto: boolean }) {
+/**
+ * The context in detail: the part used and the room left of the model's window, how often it was compacted, and
+ * whether pi compacts it itself.
+ */
+function ContextDetail({
+	context,
+	auto,
+	compactions,
+}: {
+	context: ContextFigure | undefined;
+	auto: boolean;
+	compactions: number;
+}) {
 	// Without a model there is no window; right after a compaction its tokens aren't known.
 	const unknown = context === undefined ? messages.noFigure : messages.unknownFigure;
 	return (
 		<Section
 			figure={context?.share === undefined ? unknown : messages.contextShare(context.share)}
 			foot={
-				<Foot label={messages.contextFree}>
-					{context?.used === undefined ? unknown : messages.tokenCount(Math.max(context.size - context.used, 0))}
-					{context === undefined ? null : <span className={styles.of}> {messages.contextOf(context.size)}</span>}
-				</Foot>
+				<>
+					<Foot label={messages.contextFree}>
+						{context?.used === undefined
+							? unknown
+							: messages.tokenCount(Math.max(context.size - context.used, 0))}
+						{context === undefined ? null : (
+							<span className={styles.of}> {messages.contextOf(context.size)}</span>
+						)}
+					</Foot>
+					{compactions === 0 ? null : (
+						<Foot label={messages.contextCompacted}>
+							<span data-figure-compactions="">{messages.times(compactions)}</span>
+						</Foot>
+					)}
+				</>
 			}
 			note={auto ? messages.compactsAutomatically : undefined}
 			parts={[

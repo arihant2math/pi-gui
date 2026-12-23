@@ -57,6 +57,7 @@ export const readOnly: ConversationFixture = {
 			tools: [],
 			commands: [],
 			projectTrusted: false,
+			mcp: { servers: [], userFile: "", projectFile: undefined, errors: [] },
 		},
 	},
 };

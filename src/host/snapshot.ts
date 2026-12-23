@@ -141,6 +141,7 @@ export function emptyState(): SessionState {
 		gitBranch: undefined,
 		tools: [],
 		commands: [],
+		shortcuts: [],
 		ui: {
 			statuses: {},
 			widgets: [],
@@ -153,9 +154,11 @@ export function emptyState(): SessionState {
 		speed: { live: undefined, last: undefined },
 		kernel: { running: false, tasks: [] },
 		subagents: [],
+		side: { mode: "contextual", exchanges: 0, busy: false },
 		canvases: [],
 		diagnostics: [],
 		projectTrusted: false,
+		mcp: { servers: [], userFile: "", projectFile: undefined, errors: [] },
 	};
 }
 
@@ -189,6 +192,7 @@ export async function readSnapshot(file: string): Promise<SessionSnapshot> {
 		leafId: manager.getLeafId(),
 		state,
 		streaming: undefined,
+		toolCalls: [],
 		requests: [],
 		seq: 0,
 		live: false,

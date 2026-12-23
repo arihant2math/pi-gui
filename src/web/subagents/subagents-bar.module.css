@@ -1,0 +1,126 @@
+/*
+ * From Pi Roam's plugins/subagents/subagents.module.css, the bar's and the popover's parts.
+ *
+ * The subagents' summary (`subagents-bar.tsx`): the bar, a line in the conversation's dock above the composer, hanging
+ * with the composer's field so it starts where the field starts, holding the summary chip (Elanor's soft chip with
+ * the composer's corners: its working mark, its title muted at rest, the counts in the secondary colour, a failed
+ * count in the negative one); the list in Elanor's popover over the conversation, as wide as the composer's field.
+ * Elanor's tokens only.
+ */
+
+/*
+ * The bar starts where the composer's field starts: it hangs out of the dock with the field, by the length the
+ * conversation's column gives in a wide view (`--transcript-composer-hang-inset`, `column.module.css`).
+ */
+.bar {
+	display: flex;
+	align-items: center;
+	min-inline-size: 0;
+	margin-inline: calc(-1 * var(--transcript-composer-hang-inset, 0px));
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.bar .summary {
+	max-inline-size: 100%;
+	/* Match the composer's corners instead of Elanor's soft pill. */
+	border-radius: var(--semantic-dimension-radius-small);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.summaryTitle {
+	overflow: hidden;
+	color: var(--semantic-color-text-primary);
+	text-overflow: ellipsis;
+	transition: color var(--semantic-transition-feedback);
+}
+
+/* At rest the title steps back: nothing works, nothing asks for the eye. */
+.summary[data-subagents-summary="resting"] .summaryTitle {
+	color: var(--semantic-color-text-secondary);
+}
+
+.count {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* The counts after the title, each after a middle dot, which a screen reader leaves out. */
+.summaryTitle + .count::before,
+.count + .count::before {
+	content: "·" / "";
+	padding-inline: var(--semantic-dimension-space-gap-x-small);
+	color: var(--semantic-color-text-secondary);
+}
+
+.count[data-subagents-count="failed"] {
+	color: var(--semantic-color-text-negative);
+}
+
+/*
+ * The popover's place above the chip: as far from it as the chip is from the composer's field (the dock's gap and
+ * the composer's own padding), a padding of the positioner, so the popover's room shrinks by it too.
+ */
+.trayPlace {
+	--subagents-tray-gap: calc(
+		var(--semantic-dimension-space-gap-small) +
+		var(--semantic-dimension-space-padding-small)
+	);
+
+	padding-block-end: var(--subagents-tray-gap);
+}
+
+/*
+ * Elanor's popover, as wide as the composer's column; its rows scroll under its title. Every line of it starts (and
+ * ends) where the composer's words do: the composer's text inset (Elanor's composer padding, its icon inset and
+ * indent), less the popover's own padding.
+ */
+.tray {
+	--subagents-line: calc(
+		var(--semantic-dimension-space-padding-small) +
+		(var(--semantic-dimension-size-medium) - var(--semantic-dimension-size-icon)) /
+		2 +
+		var(--semantic-dimension-size-icon) /
+		5 -
+		var(--semantic-dimension-space-padding-medium)
+	);
+
+	gap: var(--semantic-dimension-space-gap-medium);
+	inline-size: var(--anchor-width);
+	/* At most about nine of its rows, as Elanor's dropdowns stop at ten of theirs, and never more than the room above
+	 * the chip: past them it scrolls. */
+	max-block-size: min(
+		calc(var(--available-height) - var(--subagents-tray-gap)),
+		calc(var(--semantic-dimension-size-x-large) * 9)
+	);
+	max-inline-size: var(--available-width);
+	overflow: hidden;
+}
+
+/* The popup takes the focus as it opens: no ring of its own. */
+.tray:focus {
+	outline: none;
+}
+
+.trayTitle {
+	flex: none;
+	padding-inline: var(--subagents-line);
+	font: var(--semantic-typography-ui-label);
+	white-space: nowrap;
+}
+
+/* A touch's target at least a finger's size: the chip's hit area reaches beyond its edge. */
+@media (pointer: coarse) {
+	.bar .summary {
+		position: relative;
+	}
+
+	.bar .summary::after {
+		content: "";
+		position: absolute;
+		inset-block: calc((var(--semantic-dimension-size-x-large) - 100%) / -2);
+		inset-inline: 0;
+	}
+}

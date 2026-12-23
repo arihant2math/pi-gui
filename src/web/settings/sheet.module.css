@@ -1,0 +1,102 @@
+/*
+ * A sheet (sheet.tsx). On a desktop a modal as wide as a medium content column and its insets, as tall as its text
+ * wants and never more than the window less the viewport's margins; its title and the close button on one line, the
+ * text scrolling under them, its foot fading out as a settings section's does. On a phone a sheet at the window's
+ * height on the page's own colour, the title in its bar's middle and Close a touch target at the bar's end. Elanor's
+ * tokens only.
+ */
+.modal.modal {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	inline-size: min(
+		calc(
+			var(--semantic-dimension-size-max-width-content-medium) +
+			2 *
+			var(--semantic-dimension-space-padding-xxx-large)
+		),
+		100%
+	);
+	max-block-size: min(44rem, calc(100dvh - 2 * var(--semantic-dimension-space-padding-medium)));
+	padding: 0;
+	overflow: hidden;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding-block-start: var(--semantic-dimension-space-padding-large);
+	padding-inline: var(--semantic-dimension-space-padding-xxx-large) var(--semantic-dimension-space-padding-large);
+}
+
+.title.title {
+	flex: 1;
+	min-inline-size: 0;
+	margin: 0;
+	overflow: hidden;
+	font: var(--semantic-typography-heading-app-5);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.text {
+	flex: 1;
+	min-block-size: 0;
+	padding-block: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-size-scroll-area-fade);
+	padding-inline: var(--semantic-dimension-space-padding-xxx-large);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	mask-image: linear-gradient(
+		to bottom,
+		black calc(100% - var(--semantic-dimension-size-scroll-area-fade)),
+		transparent
+	);
+	user-select: text;
+}
+
+.drawer.drawer {
+	--drawer-top: max(
+		var(--safe-area-inset-top, 0px),
+		calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px))
+	);
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	inline-size: 100%;
+	block-size: calc(100dvh - var(--drawer-top));
+	border: none;
+	border-radius: 0;
+	background: var(--semantic-color-background-canvas);
+	overflow-x: clip;
+}
+
+.drawer .text {
+	padding-inline: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+}
+
+.bar {
+	display: grid;
+	flex: none;
+	grid-template-columns: var(--semantic-dimension-size-x-large) minmax(0, 1fr) var(--semantic-dimension-size-x-large);
+	align-items: center;
+	inline-size: 100%;
+}
+
+.barTitle.barTitle {
+	grid-column: 2;
+	overflow: hidden;
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+	text-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.touch {
+	grid-column: 3;
+	inline-size: var(--semantic-dimension-size-x-large);
+	block-size: var(--semantic-dimension-size-x-large);
+}

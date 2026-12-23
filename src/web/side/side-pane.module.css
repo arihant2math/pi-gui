@@ -1,0 +1,54 @@
+/*
+ * The Side chat pane (side-pane.tsx): a column filling its pane, one line at its top on the conversation's keylines,
+ * the conversation taking the rest. The line holds quiet words at its start (what a side chat is for while nothing
+ * was said, else a note on a thread of another kind) and the two quiet buttons at its end. Elanor's tokens only.
+ */
+
+.pane {
+	display: flex;
+	flex-direction: column;
+	block-size: 100%;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.conversation {
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.words,
+.unavailable {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* Starts where its tab's title does (`--pane-inset`, the group's; on a phone the inset of its own). */
+.unavailable {
+	padding-block: var(--semantic-dimension-space-padding-large);
+	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-large));
+}
+
+/*
+ * As tall as its buttons, with or without them, so the words stand on one line whatever follows them. Where the
+ * words and the buttons don't fit side by side (a phone, a narrow pane), the buttons go below.
+ */
+.head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-block-start: var(--semantic-dimension-space-padding-x-small);
+}
+
+/* The buttons' labels end on the column's end keyline: their own padding hangs past it. */
+.actions {
+	display: flex;
+	flex: none;
+	gap: var(--semantic-dimension-space-control-gap-small);
+	margin-inline-start: auto;
+}

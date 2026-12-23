@@ -3,10 +3,15 @@
 import { randomUUID } from "node:crypto";
 import { userInfo } from "node:os";
 import { type IPty, spawn } from "node-pty";
+import type { PtyInfo } from "../protocol/methods.ts";
 import { type Page, push } from "./page.ts";
 
 interface Terminal {
 	pty: IPty;
+	/** The session it was opened for, if any, and its number among that session's terminals. */
+	session: string | undefined;
+	number: number;
+	cwd: string;
 	/** The newest output, at most `keptOutput` characters of it. */
 	output: string;
 	exited: number | undefined;
@@ -25,12 +30,15 @@ export class Ptys {
 		this.env = { ...env, TERM: "xterm-256color" };
 	}
 
-	/** Start a login shell in a folder. */
-	open(cwd: string, cols: number, rows: number): string {
+	/** Start a login shell in a folder, as one of `session`'s terminals when it names one. */
+	open(cwd: string, cols: number, rows: number, session?: string): PtyInfo {
 		const shell = this.env.SHELL ?? userInfo().shell ?? "/bin/sh";
 		const pty = spawn(shell, ["-l"], { name: "xterm-256color", cwd, cols, rows, env: this.env });
 		const id = randomUUID();
-		const terminal: Terminal = { pty, output: "", exited: undefined, pages: new Set() };
+		const taken = new Set(this.list(session).map((each) => each.number));
+		let number = 1;
+		while (taken.has(number)) number++;
+		const terminal: Terminal = { pty, session, number, cwd, output: "", exited: undefined, pages: new Set() };
 		this.terminals.set(id, terminal);
 		pty.onData((data) => {
 			terminal.output = (terminal.output + data).slice(-keptOutput);
@@ -40,7 +48,14 @@ export class Ptys {
 			terminal.exited = exitCode;
 			for (const page of terminal.pages) page.send(push("pty.exit", { id, code: exitCode }));
 		});
-		return id;
+		return { id, number, cwd, exited: undefined };
+	}
+
+	/** A session's terminals, in the order they were opened. */
+	list(session: string | undefined): PtyInfo[] {
+		return [...this.terminals]
+			.filter(([, terminal]) => terminal.session === session)
+			.map(([id, { number, cwd, exited }]) => ({ id, number, cwd, exited }));
 	}
 
 	/** Follow a terminal's output for a page; answers what it wrote so far. */
@@ -72,6 +87,11 @@ export class Ptys {
 	/** A page is gone: it follows no terminal any more. */
 	drop(page: Page): void {
 		for (const terminal of this.terminals.values()) terminal.pages.delete(page);
+	}
+
+	/** End a session's terminals: the session is gone. */
+	closeOf(session: string): void {
+		for (const { id } of this.list(session)) this.close(id);
 	}
 
 	/** End every terminal. */

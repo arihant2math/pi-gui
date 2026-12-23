@@ -1,7 +1,8 @@
 // The parts of a conversation's state that are read off a live pi session.
 
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type { AgentSession, SourceInfo } from "@earendil-works/pi-coding-agent";
+import type { AgentSession, ExtensionShortcut, SourceInfo } from "@earendil-works/pi-coding-agent";
+import type { KeyId } from "@earendil-works/pi-tui";
 import type { CommandInfo, ModelRef, SessionState, ToolInfo } from "../protocol/session.ts";
 
 /** A model as the page describes it. */
@@ -62,6 +63,19 @@ export function readTools(session: AgentSession): ToolInfo[] {
 		active: active.has(tool.name),
 		source: origin(tool.sourceInfo),
 	}));
+}
+
+/**
+ * The keys extensions bound, each with the shortcut it runs. pi's terminal keeps some keys from extensions for its own
+ * editor; a page has no such keys, so none is held back.
+ */
+export function shortcutsOf(session: AgentSession): Map<KeyId, ExtensionShortcut> {
+	return session.extensionRunner.getShortcuts({});
+}
+
+/** The keys extensions bound, as the page lists them. */
+export function readShortcuts(session: AgentSession): SessionState["shortcuts"] {
+	return [...shortcutsOf(session)].map(([key, { description }]) => ({ key, description }));
 }
 
 /** What the composer offers after `/` besides the built-in commands, in pi's order: extensions, prompts, skills. */

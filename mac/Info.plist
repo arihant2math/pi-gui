@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The app's Info.plist. `build-app.sh` adds the version and `PiGuiCheckout`, the checkout the app runs its server
+     from. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Pi GUI</string>
+	<key>CFBundleIdentifier</key>
+	<string>dev.anaren.pi-gui</string>
+	<key>CFBundleExecutable</key>
+	<string>Pi GUI</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.2</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<!-- The agent's tools run under the app, so macOS asks in the app's name. -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>A program run by pi wants to control other apps.</string>
+</dict>
+</plist>

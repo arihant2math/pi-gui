@@ -54,3 +54,38 @@ test("a compaction pushes a snapshot, and a message sent during it is held and t
 		await host.stop();
 	}
 });
+
+test("a compaction that fails or is stopped answers all the same: how it ended is in its last event", async () => {
+	const host = await startHost({
+		tokensPerSecond: 4000,
+		replies: [says("One."), says(LONG), says(LONG), says("A summary too long to finish. ".repeat(2000))],
+		prepare: ({ agentDir }) =>
+			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ compaction: { keepRecentTokens: 100 } })),
+	});
+	try {
+		await host.request("session.prompt", { text: "one" });
+		await host.agent("agent_settled");
+		// Too little to compact: pi's failure comes as the event, once, and the call itself does not fail.
+		assert.equal(await host.request("session.compact", {}), null);
+		const failed = await host.agent("compaction_end");
+		assert.match(failed.errorMessage ?? "", /Nothing to compact/);
+
+		for (const text of ["two", "three"]) {
+			await host.request("session.prompt", { text });
+			await host.agent("agent_settled");
+		}
+		const compacting = host.request("session.compact", { instructions: "Keep it short." });
+		await host.agent("compaction_start");
+		await host.request("session.abortWork", { what: "compaction" });
+		assert.equal(await compacting, null);
+		const stopped = await host.agent("compaction_end");
+		assert.deepEqual([stopped.aborted, stopped.errorMessage], [true, undefined]);
+		const { entries } = await host.request("session.snapshot", {});
+		assert.equal(
+			entries.some((entry) => entry.type === "compaction"),
+			false,
+		);
+	} finally {
+		await host.stop();
+	}
+});

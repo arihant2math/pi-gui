@@ -1,0 +1,9 @@
+/* The Session info fixtures: the pane's rows in a scrolling column as wide as a pane beside a conversation. */
+
+.pane {
+	box-sizing: border-box;
+	block-size: 100dvh;
+	max-inline-size: 36rem;
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	overflow-y: auto;
+}

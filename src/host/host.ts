@@ -19,6 +19,7 @@ import type {
 	Activity,
 	ConversationId,
 	Diagnostic,
+	RunningToolCall,
 	SessionEvent,
 	SessionSnapshot,
 	SessionState,
@@ -26,7 +27,7 @@ import type {
 } from "../protocol/session.ts";
 import type { Request, Response } from "../protocol/wire.ts";
 import { equal } from "./equal.ts";
-import { toWireEvent } from "./events.ts";
+import { toStateEvent, toWireEvent } from "./events.ts";
 import { features } from "./extensions/index.ts";
 import type {
 	Conversation,
@@ -39,10 +40,12 @@ import type {
 import { watchBranch } from "./git.ts";
 import { Held, type HeldMessage } from "./held.ts";
 import { ownMethods } from "./methods.ts";
+import { type QueueKind, removeQueued } from "./queue.ts";
 import { Requests } from "./requests.ts";
 import { createRuntime } from "./runtime.ts";
 import { emptyState, toWireEntry } from "./snapshot.ts";
-import { readCommands, readModel, readScope, readSettings, readTools } from "./state.ts";
+import { readCommands, readModel, readScope, readSettings, readShortcuts, readTools } from "./state.ts";
+import { followTheme } from "./theme.ts";
 import { Trust } from "./trust.ts";
 import { createUi, type Ui } from "./ui.ts";
 
@@ -75,6 +78,8 @@ export class Host implements HostContext {
 	);
 	private readonly conversations = new Map<ConversationId, ConversationSource>();
 	private readonly held = new Held();
+	/** The tool calls running now, by call id. */
+	private readonly toolCalls = new Map<string, RunningToolCall>();
 	private readonly handlers: Partial<SessionHandlers>;
 	private started: AgentSessionRuntime | undefined;
 	private ready = false;
@@ -89,6 +94,8 @@ export class Host implements HostContext {
 	/** Whether the last run ended in an error. */
 	private failed = false;
 	private watched = true;
+	/** A subagent's host: nobody is there to answer it. */
+	private unattended = false;
 	private askingTrust = false;
 	private reported: Partial<SessionSummary> = {};
 	private idleTimer: NodeJS.Timeout | undefined;
@@ -104,6 +111,16 @@ export class Host implements HostContext {
 
 	/** Create the session `start` asks for, bind to it, and say that it is ready. */
 	async start(start: HostStart): Promise<void> {
+		if (start.kind === "subagent") {
+			this.unattended = true;
+			this.trust.assume(start.cwd, start.trusted);
+		}
+		// As under pi's subagents, extensions and the programs a session starts can tell how deep below the person's
+		// session they are. That is 0 here whatever the server itself was started from.
+		const depth = start.kind === "subagent" ? start.depth : 0;
+		process.env.PI_SUBAGENT_DEPTH = String(depth);
+		if (depth > 0) process.env.PI_SUBAGENT = "1";
+		else delete process.env.PI_SUBAGENT;
 		this.started = await createRuntime(start, {
 			agentDir: getAgentDir(),
 			trust: this.trust,
@@ -154,11 +171,13 @@ export class Host implements HostContext {
 		this.written = session.sessionFile !== undefined && existsSync(session.sessionFile);
 		this.failed = false;
 		this.held.clear();
+		this.toolCalls.clear();
+		followTheme(session);
 		// Subscribed first, so that what extensions do as the session starts reaches the page.
 		this.unsubscribe = session.subscribe((event) => this.onEvent(event));
 		await session.bindExtensions({
-			uiContext: this.ui.context,
-			mode: "rpc",
+			// Without a UI context extensions see no UI, as in pi's print mode: every question answers itself.
+			...(this.unattended ? { mode: "json" as const } : { uiContext: this.ui.context, mode: "rpc" as const }),
 			commandContextActions: {
 				waitForIdle: () => session.waitForIdle(),
 				newSession: (options) => this.runtime.newSession(options),
@@ -201,6 +220,7 @@ export class Host implements HostContext {
 			stats: session.getSessionStats(),
 			tools: readTools(session),
 			commands: readCommands(session),
+			shortcuts: readShortcuts(session),
 			ui: this.ui.read(),
 			projectTrusted: session.settingsManager.isProjectTrusted(),
 		});
@@ -232,7 +252,12 @@ export class Host implements HostContext {
 
 	/** Reload settings, extensions and resources, as pi's `/reload` does. */
 	async reload(): Promise<void> {
-		await this.session.reload({ beforeSessionStart: () => this.ui.reset() });
+		await this.session.reload({
+			beforeSessionStart: () => {
+				this.ui.reset();
+				followTheme(this.session);
+			},
+		});
 		this.diagnose(
 			this.session.resourceLoader.getExtensions().errors.map(({ path, error }) => ({
 				level: "error",
@@ -273,6 +298,19 @@ export class Host implements HostContext {
 		return queue;
 	}
 
+	/** Take one queued message out, found at `index` or else by its text: the queue may have moved on since. */
+	removeQueued(kind: QueueKind, index: number, text: string): void {
+		const queue = this.queue()[kind];
+		const at = queue[index] === text ? index : queue.indexOf(text);
+		if (at < 0) throw new Error("That message is no longer queued.");
+		// pi's own come first, then what the host holds for it.
+		const session = this.session;
+		const own = (kind === "steering" ? session.getSteeringMessages() : session.getFollowUpMessages()).length;
+		if (at < own) removeQueued(session, kind, at);
+		else this.held.remove(kind === "steering" ? "steer" : "followUp", at - own);
+		this.patchState({ queue: this.queue() });
+	}
+
 	/** Stop the run. What was queued is taken out first, or pi would go on to send it. */
 	async stop(): Promise<Queue> {
 		const queue = this.takeQueue();
@@ -292,7 +330,7 @@ export class Host implements HostContext {
 		);
 		if (Object.keys(changed).length === 0) return;
 		Object.assign(this.state, changed);
-		this.emit({ type: "state", patch: changed });
+		this.emit(toStateEvent(changed));
 		this.report();
 	}
 
@@ -339,6 +377,7 @@ export class Host implements HostContext {
 	}
 
 	ask(question: UiQuestion, options?: { signal?: AbortSignal; timeout?: number }): Promise<UiResponse> {
+		if (this.unattended) return Promise.resolve({ kind: "cancelled" });
 		return this.requests.ask(question, options);
 	}
 
@@ -369,6 +408,7 @@ export class Host implements HostContext {
 			leafId: manager.getLeafId(),
 			state: this.state,
 			streaming: streaming?.role === "assistant" ? streaming : undefined,
+			toolCalls: [...this.toolCalls.values()],
 			requests: this.requests.list(),
 			seq: this.seq,
 			live: true,
@@ -379,6 +419,13 @@ export class Host implements HostContext {
 	pushSnapshot(): void {
 		this.snapshotDue = true;
 		this.touch();
+	}
+
+	/** A subagent's whole run: its page starts from a snapshot, the prompt runs, and what it left is announced. */
+	async runOnce(prompt: string): Promise<void> {
+		this.pushSnapshot();
+		await this.session.prompt(prompt);
+		await new Promise((resolve) => setImmediate(resolve));
 	}
 
 	/** Answer one request of the page. */
@@ -400,13 +447,30 @@ export class Host implements HostContext {
 		switch (what) {
 			case "settings":
 				await session.settingsManager.reload();
-				this.patchState(readSettings(session));
+				followTheme(session);
+				// The agent keeps its own copy of these three; pi's `/settings` sets it along with the setting.
+				session.agent.steeringMode = session.settingsManager.getSteeringMode();
+				session.agent.followUpMode = session.settingsManager.getFollowUpMode();
+				session.agent.transport = session.settingsManager.getTransport();
+				// Skill commands are listed by a setting.
+				this.patchState({ ...readSettings(session), commands: readCommands(session) });
 				break;
 			case "auth":
-			case "models":
+			case "models": {
 				await session.modelRuntime.refresh({ allowNetwork: false });
+				// A session without a model takes the saved default once it can be used: after a sign-in, as in pi.
+				await session.settingsManager.reload();
+				const { settingsManager, modelRuntime } = session;
+				const saved = modelRuntime
+					.getAvailableSnapshot()
+					.find(
+						({ provider, id }) =>
+							provider === settingsManager.getDefaultProvider() && id === settingsManager.getDefaultModel(),
+					);
+				if (saved && (!session.model || session.model.provider === "unknown")) await session.setModel(saved);
 				this.patchState(readModel(session));
 				break;
+			}
 			case "keybindings":
 			case "mcp":
 				// Read when they are next needed.
@@ -455,6 +519,24 @@ export class Host implements HostContext {
 			case "message_end":
 				if (event.message.role === "assistant")
 					this.failed = (event.message as AssistantMessage).stopReason === "error";
+				break;
+			case "tool_execution_start":
+				this.toolCalls.set(event.toolCallId, {
+					toolCallId: event.toolCallId,
+					toolName: event.toolName,
+					args: event.args,
+					partialResult: undefined,
+					parentToolCallId: event.parentToolCallId,
+					startedAt: Date.now(),
+				});
+				break;
+			case "tool_execution_update": {
+				const call = this.toolCalls.get(event.toolCallId);
+				if (call) call.partialResult = event.partialResult;
+				break;
+			}
+			case "tool_execution_end":
+				this.toolCalls.delete(event.toolCallId);
 				break;
 			case "queue_update":
 				this.patchState({ queue: this.queue() });
@@ -557,7 +639,8 @@ export class Host implements HostContext {
 			status === "working" ||
 			status === "waiting" ||
 			this.state.kernel.tasks.length > 0 ||
-			this.state.subagents.some((agent) => agent.status === "running");
+			this.state.subagents.some((agent) => agent.status === "running") ||
+			this.state.side.busy;
 		if (this.watched || busy) {
 			clearTimeout(this.idleTimer);
 			this.idleTimer = undefined;

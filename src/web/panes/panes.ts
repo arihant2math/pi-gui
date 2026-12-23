@@ -11,6 +11,19 @@ export interface PaneView {
 	component: ComponentType<PaneProps>;
 	/** Hide the view instead of unmounting it while another tab of its group shows (a terminal's scrollback). */
 	keepMounted?: boolean;
+	/** Handles the view's commands while its session shows, the view open or not (New terminal opens it). */
+	commands?: ComponentType<{ session: string }>;
+	/**
+	 * For a view with one pane per target (a canvas): the hook answering the targets a session has, each with its
+	 * pane's title. The "+" offers them in place of the view itself.
+	 */
+	useTargets?: (session: string) => readonly PaneTarget[];
+}
+
+/** One target of a view with a pane per target, and what its pane is called. */
+export interface PaneTarget {
+	target: string;
+	title: string;
 }
 
 /** What a pane's view is given. */
@@ -36,6 +49,17 @@ export function paneView(kind: string): PaneView | undefined {
 /** Every registered view, in the order registered. */
 export function paneViews(): PaneView[] {
 	return [...views.values()];
+}
+
+/** The targets of every view that has them, by kind. */
+export function usePaneTargets(session: string): ReadonlyMap<string, readonly PaneTarget[]> {
+	const targets = new Map<string, readonly PaneTarget[]>();
+	for (const view of views.values()) {
+		if (view.useTargets === undefined) continue;
+		// biome-ignore lint/correctness/useHookAtTopLevel: every view is registered before the page first draws, so the same hooks run in the same order each time.
+		targets.set(view.kind, view.useTargets(session));
+	}
+	return targets;
 }
 
 /** How a session's layout is changed from inside it. */

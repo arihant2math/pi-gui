@@ -35,13 +35,25 @@ export const messages = {
 	compacted: "Context compacted",
 	/** A settled marker as a button: its words, then what it opens. */
 	compactedLabel: "Context compacted, show summary",
-	compactedFrom: (tokens: number) => `Compacted from ${NUMBER.format(tokens)} tokens.`,
+	/** What a compaction did, above its summary: the context's size before it, and what stayed as it was. */
+	compactedFrom: (tokens: number, kept: number) =>
+		`Compacted from ${NUMBER.format(tokens)} tokens. ${
+			kept === 0
+				? "Nothing before it was kept as it was."
+				: kept === 1
+					? "The last message before it was kept as it was."
+					: `The last ${NUMBER.format(kept)} messages before it were kept as they were.`
+		}`,
 	filesRead: "Files read",
 	filesChanged: "Files changed",
 	branchSummary: "Branch summary",
 	branchSummaryLabel: "Branch summary, show it",
 	compacting: "Compacting context…",
+	autoCompacting: "Compacting context automatically…",
+	overflowCompacting: "The context overflowed. Compacting it…",
 	summarizingBranch: "Summarizing the branch…",
+	compactionCancelled: "Compaction canceled",
+	autoCompactionCancelled: "Automatic compaction canceled",
 	cancel: "Cancel",
 	cancelCompaction: "Cancel compaction",
 	cancelSummary: "Cancel the summary",
@@ -51,6 +63,8 @@ export const messages = {
 	skill: (name: string) => `Skill: ${name}`,
 
 	answerFailed: "The answer failed",
+	signIn: "Sign in",
+	summaryFailed: "The summary failed",
 	answerCut: "The answer was cut off at the model's output limit",
 	compactionFailed: "Couldn't compact the context",
 	tryingAgain: (seconds: number, attempt: number, of: number) =>
@@ -62,7 +76,6 @@ export const messages = {
 	queuedHeld: "Queued (after compaction)",
 	editQueued: "Edit",
 	cancelQueued: "Cancel",
-	queuedGone: "That message was no longer queued.",
 
 	terminal: "Terminal",
 	running: "Running…",

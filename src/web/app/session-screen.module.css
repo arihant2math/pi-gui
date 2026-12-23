@@ -10,6 +10,11 @@
 	min-block-size: 0;
 }
 
+/* What takes the message field's keys on their way up: no box of its own. */
+.conversation {
+	display: contents;
+}
+
 .stopped {
 	flex: none;
 	margin: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-x-large);

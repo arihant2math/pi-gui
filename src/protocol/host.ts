@@ -3,6 +3,7 @@
 // The host answers `session.*` requests and pushes its conversation's events; the envelopes are the wire's own, so
 // the server relays both ways without looking inside.
 
+import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { Events, SessionMethods, SessionSummary } from "./methods.ts";
 import type { Push, Request, Response } from "./wire.ts";
 
@@ -10,7 +11,36 @@ import type { Push, Request, Response } from "./wire.ts";
 export type HostStart =
 	| { kind: "new"; cwd: string }
 	| { kind: "open"; file: string }
-	| { kind: "import"; path: string; cwd: string | undefined };
+	| { kind: "import"; path: string; cwd: string | undefined }
+	| SubagentStart;
+
+/**
+ * How the host of a subagent starts. Its parent is another host, which forks it for one run: the host takes `prompt`,
+ * says `idle` when the run is over, and is stopped. Nobody answers it, so it asks nobody.
+ */
+export interface SubagentStart {
+	kind: "subagent";
+	/** The agent's id, which is its session's id. */
+	id: string;
+	cwd: string;
+	/** The folder its session file is written to. */
+	sessionDir: string;
+	/** Its session file from an earlier run, to go on from. */
+	file: string | undefined;
+	/** A model as pi's `--model` takes it; the default one when absent. */
+	model: string | undefined;
+	thinking: ThinkingLevel | undefined;
+	/** The only tools it gets; all of them when absent. */
+	tools: string[] | undefined;
+	excludeTools: string[] | undefined;
+	/** Added to pi's system prompt, in order. */
+	appendSystemPrompt: string[];
+	/** How many agents stand between it and the person's session, itself included. */
+	depth: number;
+	/** Whether its folder's own pi resources load: its parent's decision. */
+	trusted: boolean;
+	prompt: string;
+}
 
 /**
  * What the server sends a host. `start` is the first message, exactly once. A host that cannot start says why on its

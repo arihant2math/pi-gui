@@ -1,17 +1,22 @@
 // The `session.*` methods the host answers itself. The rest belong to features.
 
 import { mkdir } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { KeyId } from "@earendil-works/pi-tui";
-import type { SessionHandlers } from "./feature.ts";
+import type { ConversationId } from "../protocol/session.ts";
+import { writeDebugLog } from "./debug-log.ts";
+import type { ConversationSource, SessionHandlers } from "./feature.ts";
 import type { Host } from "./host.ts";
 import { share } from "./share.ts";
 import { findBlob } from "./snapshot.ts";
-import { readModel, readScope, readSettings, readTools } from "./state.ts";
+import { readModel, readScope, readSettings, readTools, shortcutsOf } from "./state.ts";
 
 type FeatureMethod =
 	| "session.setServiceTier"
+	| "session.mcpAct"
+	| "session.kernelReplay"
 	| "session.kernelInput"
 	| "session.kernelResize"
 	| "session.kernelReset"
@@ -19,7 +24,9 @@ type FeatureMethod =
 	| "session.stopSubagent"
 	| "session.sideHandoff"
 	| "session.sideReset"
-	| "session.closeCanvas";
+	| "session.closeCanvas"
+	| "session.canvasEvent"
+	| "session.canvasImage";
 
 /** The handlers of the methods that need no feature. */
 export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
@@ -29,16 +36,19 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 		return model;
 	};
 
+	/** A conversation beside the main one, which has to supply `member`. */
+	const beside = <K extends keyof ConversationSource>(id: ConversationId, member: K) => {
+		const source = host.conversation(id);
+		if (!source[member]) throw new Error("Not available.");
+		return source as ConversationSource & Required<Pick<ConversationSource, K>>;
+	};
+
 	return {
 		"session.snapshot": ({ conversation = "main" }) =>
 			conversation === "main" ? host.snapshot() : host.conversation(conversation).snapshot(),
 
 		"session.prompt": ({ conversation = "main", text, images = [], behavior = "steer" }) => {
-			if (conversation !== "main") {
-				const source = host.conversation(conversation);
-				if (!source.prompt) throw new Error("Not available.");
-				return source.prompt(text, images);
-			}
+			if (conversation !== "main") return beside(conversation, "prompt").prompt(text, images);
 			const session = host.session;
 			const pictures = images.map((image) => ({ type: "image" as const, ...image }));
 			// pi takes no prompt while it compacts or summarizes a branch, only the commands of extensions.
@@ -72,9 +82,19 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			return { steering: [], followUp: [] };
 		},
 
-		"session.clearQueue": () => host.takeQueue(),
+		"session.clearQueue": ({ conversation = "main" }) =>
+			conversation === "main" ? host.takeQueue() : beside(conversation, "clearQueue").clearQueue(),
 
-		"session.bash": async ({ command, excludeFromContext }) => {
+		"session.removeQueued": async ({ conversation = "main", kind, index, text }) => {
+			if (conversation !== "main") {
+				return { text: await beside(conversation, "removeQueued").removeQueued(kind, index, text) };
+			}
+			host.removeQueued(kind, index, text);
+			return { text };
+		},
+
+		"session.bash": async ({ conversation = "main", command, excludeFromContext }) => {
+			if (conversation !== "main") return beside(conversation, "bash").bash(command, excludeFromContext);
 			const session = host.session;
 			if (session.isBashRunning) throw new Error("A command is already running.");
 			// Extensions get to run the command themselves, or to say how it runs.
@@ -98,17 +118,23 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			}
 		},
 
-		"session.abortBash": () => {
-			host.session.abortBash();
+		"session.abortBash": ({ conversation = "main" }) => {
+			if (conversation === "main") host.session.abortBash();
+			else beside(conversation, "abortBash").abortBash();
 			return null;
 		},
 
 		"session.compact": async ({ instructions }) => {
-			await host.session.compact(instructions);
+			// pi says how a compaction ended in `compaction_end`, a failure and a cancel too: the page reads it there.
+			await host.session.compact(instructions).catch(() => {});
 			return null;
 		},
 
-		"session.abortWork": ({ what }) => {
+		"session.abortWork": ({ conversation = "main", what }) => {
+			if (conversation !== "main") {
+				beside(conversation, "abortWork").abortWork(what);
+				return null;
+			}
 			switch (what) {
 				case "compaction":
 					host.session.abortCompaction();
@@ -123,29 +149,45 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			return null;
 		},
 
-		"session.setModel": async ({ provider, id, persist }) => {
-			await host.session.setModel(findModel(provider, id), { persist });
-			host.patchState(readModel(host.session));
+		"session.setModel": async ({ conversation = "main", provider, id, persist }) => {
+			if (conversation !== "main") await beside(conversation, "setModel").setModel(provider, id, persist);
+			else {
+				await host.session.setModel(findModel(provider, id), { persist });
+				// pi adds a model saved as the default to the models cycling goes through, when those are chosen.
+				host.patchState({ ...readModel(host.session), scopedModels: readScope(host.session) });
+			}
 			if (persist) host.settingsChanged();
 			return null;
 		},
 
 		"session.cycleModel": async ({ direction }) => {
-			await host.session.cycleModel(direction);
+			const cycled = await host.session.cycleModel(direction);
 			host.patchState(readModel(host.session));
-			return null;
+			return { changed: cycled !== undefined, scoped: cycled?.isScoped ?? host.session.scopedModels.length > 0 };
 		},
 
-		"session.setThinkingLevel": ({ level, persist }) => {
-			host.session.setThinkingLevel(level, { persist });
-			host.patchState(readModel(host.session));
+		"session.setThinkingLevel": async ({ conversation = "main", level, persist }) => {
+			if (conversation !== "main") await beside(conversation, "setThinkingLevel").setThinkingLevel(level, persist);
+			else {
+				host.session.setThinkingLevel(level, { persist });
+				host.patchState(readModel(host.session));
+			}
 			if (persist) host.settingsChanged();
 			return null;
 		},
 
 		"session.setScopedModels": ({ models }) => {
-			host.session.setScopedModels(models.map(({ provider, id }) => ({ model: findModel(provider, id) })));
-			host.patchState({ scopedModels: readScope(host.session) });
+			const session = host.session;
+			// A model that stays keeps the thinking level pinned for it (`enabledModels` may pin one).
+			const scoped = models.map(
+				({ provider, id, thinkingLevel }) =>
+					session.scopedModels.find(({ model }) => model.provider === provider && model.id === id) ?? {
+						model: findModel(provider, id),
+						thinkingLevel,
+					},
+			);
+			session.setScopedModels(scoped);
+			host.patchState({ scopedModels: readScope(session) });
 			return null;
 		},
 
@@ -179,14 +221,16 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 
 		"session.navigate": async ({ entryId, summarize, instructions, label }) => {
 			const session = host.session;
+			// Refused before anything is touched: the summary being written keeps its mark on the page.
+			if (session.isCompacting) throw new Error("Wait for the compaction or the branch summary to end.");
 			// pi refuses to move during a run. As in its tree view, the run is stopped and what was queued goes back.
 			if (session.isStreaming) host.restore(await host.stop());
 			host.setActivity({ summarizingBranch: summarize });
 			try {
 				const options = { summarize, customInstructions: instructions, label };
-				const { cancelled, editorText } = await session.navigateTree(entryId, options);
+				const { cancelled, aborted = false, editorText } = await session.navigateTree(entryId, options);
 				if (!cancelled) host.pushSnapshot();
-				return { cancelled, editorText };
+				return { cancelled, aborted, editorText };
 			} finally {
 				host.setActivity({ summarizingBranch: false });
 				await host.release(false);
@@ -206,10 +250,12 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 		},
 
 		"session.export": async ({ format, path }) => {
-			// pi does not make the folder a path names.
-			if (path) await mkdir(dirname(resolve(path)), { recursive: true });
 			const session = host.session;
-			return { path: format === "html" ? await session.exportToHtml(path) : session.exportToJsonl(path) };
+			// pi counts a path from the folder the process stands in, the session's, and does not make the folder it names.
+			const target = path === undefined ? undefined : resolve(path.replace(/^~(?=\/|$)/, homedir()));
+			if (target) await mkdir(dirname(target), { recursive: true });
+			const written = format === "html" ? await session.exportToHtml(target) : session.exportToJsonl(target);
+			return { path: resolve(written) };
 		},
 
 		"session.share": async () => ({ url: await share(host.session) }),
@@ -219,9 +265,19 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 		"session.systemPrompt": () => ({ text: host.session.systemPrompt }),
 
 		"session.reload": async () => {
+			// pi's own `/reload` refuses these two, in these words.
+			if (host.session.isStreaming) throw new Error("Wait for the current response to finish before reloading.");
+			if (host.session.isCompacting) throw new Error("Wait for compaction to finish before reloading.");
 			await host.reload();
 			return null;
 		},
+
+		"session.debugLog": () => ({ path: writeDebugLog(host.session) }),
+
+		"session.cacheWarming": () => ({
+			mode: host.session.settingsManager.getCacheWarmingMode(),
+			status: host.session.cacheWarmingStatus,
+		}),
 
 		"session.completeCommand": async ({ command, prefix }) => {
 			const items = await host.session.extensionRunner.getCommand(command)?.getArgumentCompletions?.(prefix);
@@ -234,11 +290,10 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 		},
 
 		"session.shortcut": async ({ key, draft }) => {
-			const runner = host.session.extensionRunner;
-			const shortcut = runner.getShortcuts({}).get(key.toLowerCase() as KeyId);
+			const shortcut = shortcutsOf(host.session).get(key.toLowerCase() as KeyId);
 			if (!shortcut) return { handled: false };
 			if (draft !== undefined) host.ui.setDraft(draft);
-			await shortcut.handler(runner.createContext());
+			await shortcut.handler(host.session.extensionRunner.createContext());
 			return { handled: true };
 		},
 

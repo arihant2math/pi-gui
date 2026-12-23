@@ -15,6 +15,7 @@ export type Models =
 interface ModelsStore {
 	read(): Models;
 	subscribe(changed: () => void): () => void;
+	load(): void;
 }
 
 const LOADING: Models = { kind: "loading" };
@@ -41,6 +42,7 @@ function storeOf(server: Server): ModelsStore {
 	};
 	const store: ModelsStore = {
 		read: () => value,
+		load,
 		subscribe: (changed) => {
 			if (listeners.size === 0) {
 				unfollow = server.on("global.changed", ({ what }) => {
@@ -57,6 +59,11 @@ function storeOf(server: Server): ModelsStore {
 	};
 	stores.set(server, store);
 	return store;
+}
+
+/** Reads the page's models again: a failed reading's Retry. */
+export function reloadModels(server: Server): void {
+	storeOf(server).load();
 }
 
 /** The page's models, followed while this component shows. */

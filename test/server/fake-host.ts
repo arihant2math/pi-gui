@@ -27,6 +27,7 @@ process.on("message", async (message: ToHost) => {
 				leafId: null,
 				state: emptyState(),
 				streaming: undefined,
+				toolCalls: [],
 				requests: [],
 				seq: 0,
 				live: false,

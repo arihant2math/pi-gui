@@ -1,6 +1,8 @@
 // Every tool's card: each file below gives its tools their cards as it loads (`defineToolCard`). A tool's card is
 // one file and its line here.
 
+import "../../canvas/tool-cards.ts";
+import "../../subagents/agent-cards.tsx";
 import "./bash-card.tsx";
 import "./codemode-card.tsx";
 import "./edit-card.tsx";

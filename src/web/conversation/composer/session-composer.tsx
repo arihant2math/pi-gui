@@ -21,8 +21,10 @@ import type { ConversationId } from "../../../protocol/session.ts";
 import { useCommand } from "../../commands/commands.ts";
 import type { Stored } from "../../kit/stored.ts";
 import { errorText } from "../../notices/notices.ts";
+import { offerText, signInOffer } from "../../settings/providers/auth-errors.ts";
+import { useSignInLink } from "../../settings/providers/wanted.ts";
 import { useServer } from "../../transport/server.ts";
-import type { ComposerHandle, HeldSend } from "../conversation-place.ts";
+import { type ComposerHandle, type HeldSend, useConversationPlace } from "../conversation-place.ts";
 import type { ConversationState } from "../model/state.ts";
 import { sentTexts } from "../model/summary.ts";
 import { type Message, type PasteChip, toText } from "./chips.tsx";
@@ -30,6 +32,7 @@ import styles from "./composer.module.css";
 import { Dequeue, isKeyOf, Stop } from "./composer-keys.ts";
 import { ComposerRoot } from "./composer-root.tsx";
 import { conversationDraft, withInFront } from "./draft.ts";
+import { useModels } from "./footer/models.ts";
 import { ComposerFooter } from "./footer.tsx";
 import { type FooterHost, FooterHostContext, type ModelPickerHandle } from "./footer-host.ts";
 import { recallHistory } from "./history.ts";
@@ -56,6 +59,8 @@ export interface SessionComposerProps {
 	onHeldChange(held: readonly HeldSend[]): void;
 	/** Tells the transcript which `!` command this page started (its Terminal block shows `$ command`). */
 	onBashCommand(command: string | undefined): void;
+	/** What the empty field says, where the conversation has words of its own for it. */
+	placeholder?: string;
 	ref?: Ref<ComposerHandle>;
 }
 
@@ -75,6 +80,7 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 	const { session, conversation, state, held } = props;
 	const { activity, model } = state.session;
 	const server = useServer();
+	const { emptyEscape } = useConversationPlace();
 	const touch = useTouch();
 	const keyboardUp = useKeyboardUp(touch);
 	const actions = useRef<ComposerActions<PasteChip>>(null);
@@ -145,6 +151,7 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 					server
 						.call("session.bash", {
 							session,
+							conversation,
 							command: sending.command,
 							excludeFromContext: sending.excludeFromContext,
 						})
@@ -213,9 +220,9 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 
 	const queued = state.session.queue.steering.length + state.session.queue.followUp.length + held.length;
 	const dequeue = useCallback(() => {
-		const { session, held, onHeldChange } = latest.current.props;
+		const { session, conversation, held, onHeldChange } = latest.current.props;
 		server
-			.call("session.clearQueue", { session })
+			.call("session.clearQueue", { session, conversation })
 			.then((queue) => {
 				// A queued message's pictures go: pi keeps only its text, and so does this.
 				takeBack([...queue.steering, ...queue.followUp, ...held.map((send) => send.text)]);
@@ -270,6 +277,11 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 		() => ({
 			// As the person asked to edit: the focus on a touch screen too.
 			insert: (text) => write(withInFront([text], draft.read()), "always"),
+			offer: (text) => {
+				if (toText(draft.read()).trim() !== "") return false;
+				write([text], "unless-touch");
+				return true;
+			},
 			attach: (files) => actions.current?.attach([...files]),
 			focus: focusText,
 		}),
@@ -304,10 +316,26 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 	const attached = pictures.list.length > 0;
 	// pi's placeholder for no model is a model whose provider is "unknown".
 	const noModel = state.live && (model === undefined || model.provider === "unknown");
+	// A failure a sign-in mends says so in the page's words and offers it; with nobody signed in, so does "no model".
+	const offered = useModels();
+	const openSignIn = useSignInLink();
+	const signIn = (provider?: string): NoticeAction => ({ label: messages.signIn, run: () => openSignIn(provider) });
+	const signedIn = offered.kind !== "ready" || offered.models.some((each) => each.available);
+	const offer = failure === undefined ? undefined : signInOffer(failure);
+	const provider =
+		offer?.provider === undefined || offered.kind !== "ready"
+			? offer?.provider
+			: (offered.providerNames.get(offer.provider) ?? offer.provider);
+	const failureText =
+		offer === undefined
+			? failure
+			: (offerText(offer, provider) ?? `${signedIn ? messages.noModelChosen : messages.noProviderSignedIn}.`);
+	const failureAction =
+		offer === undefined ? undefined : offer.provider === undefined && signedIn ? chooseModel : signIn(offer.provider);
 	const field = useMemo(
 		() => (
 			<Field>
-				<MessagePrompt history={history} sendAs={sendAs} />
+				<MessagePrompt history={history} placeholder={props.placeholder} sendAs={sendAs} />
 				<Composer.Controls className={styles.controls}>
 					<Composer.Attach
 						accept="image/*"
@@ -325,7 +353,7 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 				</Composer.Controls>
 			</Field>
 		),
-		[history, sendAs, attached, state.live, activity.running, stopping, stop],
+		[history, props.placeholder, sendAs, attached, state.live, activity.running, stopping, stop],
 	);
 	return (
 		<ComposerRoot
@@ -352,6 +380,8 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 					} else if (bashMode(actions.current?.getValue() ?? NOTHING)) {
 						event.preventDefault();
 						draft.write(NOTHING);
+					} else if (toText(actions.current?.getValue() ?? NOTHING).trim() === "") {
+						emptyEscape.current?.();
 					}
 				}}
 			>
@@ -359,12 +389,16 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 				    stays up, and nothing moves under the tap. */}
 				<Composer.Header className={styles.notices} onMouseDown={keepFocusOnControls}>
 					<Widgets placement="aboveEditor" widgets={state.session.ui.widgets} />
-					{noModel ? <FieldNotice action={chooseModel} semantic="warning" text={messages.noModelChosen} /> : null}
+					{!noModel ? null : signedIn ? (
+						<FieldNotice action={chooseModel} semantic="warning" text={messages.noModelChosen} />
+					) : (
+						<FieldNotice action={signIn()} semantic="warning" text={messages.noProviderSignedIn} />
+					)}
 					{attached && model?.images === false ? (
 						<FieldNotice semantic="warning" text={messages.cantReadPictures(model.name)} />
 					) : null}
-					{failure === undefined ? null : (
-						<FieldNotice onClose={closeFailure} semantic="negative" text={failure} />
+					{failureText === undefined ? null : (
+						<FieldNotice action={failureAction} onClose={closeFailure} semantic="negative" text={failureText} />
 					)}
 					{/* The messages are still kept: no × until they went. */}
 					{heldFailure === undefined ? null : (

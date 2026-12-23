@@ -1,0 +1,13 @@
+/* The terminals' fixtures (fixtures.tsx): the window a terminal or a session's grid fills, and the stand-in for the
+ * conversation. Elanor's tokens only. */
+
+.window {
+	display: flex;
+	flex-direction: column;
+	block-size: 100%;
+}
+
+.conversation {
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-large);
+}

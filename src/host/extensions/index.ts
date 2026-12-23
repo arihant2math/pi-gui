@@ -6,19 +6,23 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
-	createCodemodeExtension,
 	createMcpExtension,
 	createToolSearchExtension,
 	type DefaultResourceLoader,
 	type InlineExtension,
 } from "@earendil-works/pi-coding-agent";
 import type { Feature } from "../feature.ts";
-
-/** pi's own codemode, in the slot of the kernel-backed one until that lands. */
-const codemode: Feature = { name: "codemode", extension: () => createCodemodeExtension() };
+import { btw } from "./btw/index.ts";
+import { codemode } from "./codemode/index.ts";
+import { gui } from "./gui/index.ts";
+import { guiTransport } from "./gui/transport.ts";
+import { mcp } from "./mcp/index.ts";
+import { serviceTier } from "./service-tier/index.ts";
+import { subagents } from "./subagents/index.ts";
+import { tokenSpeed } from "./token-speed/index.ts";
 
 /** The built-in features, in the order their extensions load. */
-export const features: Feature[] = [codemode];
+export const features: Feature[] = [codemode, subagents, serviceTier, tokenSpeed, gui, btw, mcp];
 
 /** Packages of the person's pi install that load unchanged, when they are installed. */
 const ALLOWED_PACKAGES = ["pi-web-access", "pi-ghostty"];
@@ -35,7 +39,11 @@ export function lockedExtensions(
 		additionalExtensionPaths: ALLOWED_PACKAGES.map((name) => join(agentDir, "npm", "node_modules", name)).filter(
 			(path) => existsSync(path),
 		),
-		extensionFactories: [...extensions, createToolSearchExtension(), createMcpExtension()],
+		extensionFactories: [
+			...extensions,
+			createToolSearchExtension(),
+			createMcpExtension({ createTransport: guiTransport }),
+		],
 		packageCommandOutput: "capture",
 	};
 }

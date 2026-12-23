@@ -16,6 +16,8 @@ export interface HeldSend {
 export interface ComposerHandle {
 	/** Puts `text` in front of the draft and focuses the field. */
 	insert(text: string): void;
+	/** Puts `text` into the draft if nothing is written, as pi's editor takes a message gone back to; answers whether it did. */
+	offer(text: string): boolean;
 	/** Attaches the pictures among `files`. */
 	attach(files: readonly File[]): void;
 	focus(): void;
@@ -29,6 +31,8 @@ export interface ConversationPlace {
 	composer: RefObject<ComposerHandle | null>;
 	/** Takes the held message at `index` out of the page's queue and answers it. */
 	takeHeld(index: number): HeldSend | undefined;
+	/** What Escape does in the empty composer while nothing goes on (pi's double Escape); the feature that has it sets it. */
+	emptyEscape: RefObject<(() => void) | null>;
 }
 
 /** The conversation the tree below shows. */

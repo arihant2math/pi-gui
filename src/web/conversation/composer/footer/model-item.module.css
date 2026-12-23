@@ -80,3 +80,10 @@
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 }
+
+/* Under the list: the act that makes the model in use the default, set off by a hairline. */
+.makeDefault {
+	display: flex;
+	padding: var(--semantic-dimension-space-padding-x-small);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}

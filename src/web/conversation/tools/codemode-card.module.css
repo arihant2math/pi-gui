@@ -1,0 +1,10 @@
+/*
+ * codemode's step (codemode-card.tsx): Show in kernel under the script, as wide as its words, its words starting
+ * where the labels around it start, in their small size. Elanor's tokens only.
+ */
+
+.showInKernel {
+	align-self: flex-start;
+	margin-inline-start: calc(-1 * var(--semantic-dimension-space-control-padding-inline-small));
+	font: var(--semantic-typography-ui-tertiary);
+}

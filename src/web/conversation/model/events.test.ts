@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { SessionEvent } from "../../../protocol/session.ts";
 import { applyEvent } from "./events.ts";
 import { type ConversationState, createConversation } from "./state.ts";
-import { agentEvents, assistant, chain, snapshotOf, toolResult, update, user } from "./testing.ts";
+import { agentEvents, assistant, chain, restingState, snapshotOf, toolResult, update, user } from "./testing.ts";
 
 function apply(state: ConversationState, events: SessionEvent[]): ConversationState {
 	return events.reduce(applyEvent, state);
@@ -102,6 +102,62 @@ test("tool executions are kept by call id, a script's calls with their parent", 
 	);
 });
 
+test("a state event sets the fields it holds and empties the ones it names", () => {
+	const start = createConversation(
+		snapshotOf([], { state: { ...restingState(), name: "Old name", gitBranch: "main" } }),
+	);
+	// As the socket delivers it: JSON keeps no field that is `undefined`.
+	const event: SessionEvent = JSON.parse(
+		JSON.stringify({
+			conversation: "main",
+			seq: 1,
+			type: "state",
+			patch: { name: "New name", gitBranch: undefined },
+			cleared: ["gitBranch"],
+		}),
+	);
+	const { session } = applyEvent(start, event);
+	assert.deepEqual([session.name, session.gitBranch], ["New name", undefined]);
+	assert.ok("gitBranch" in session);
+});
+
+test("a snapshot brings the tool calls that are running", () => {
+	const joined = createConversation(
+		snapshotOf([], {
+			toolCalls: [
+				{
+					toolCallId: "c1",
+					toolName: "bash",
+					args: { command: "make" },
+					partialResult: { content: [{ type: "text", text: "cc main.c" }], details: undefined },
+					parentToolCallId: undefined,
+					startedAt: 1,
+				},
+			],
+		}),
+	);
+	assert.deepEqual(joined.runs.get("c1"), {
+		id: "c1",
+		name: "bash",
+		args: { command: "make" },
+		parent: undefined,
+		status: "running",
+		result: { content: [{ type: "text", text: "cc main.c" }], details: undefined },
+		durationMs: undefined,
+	});
+	const ended = apply(
+		joined,
+		agentEvents(1, {
+			type: "tool_execution_end",
+			toolCallId: "c1",
+			toolName: "bash",
+			result: { content: [], details: undefined },
+			isError: false,
+		}),
+	);
+	assert.deepEqual([ended.runs.get("c1")?.status, ended.runs.get("c1")?.args], ["done", { command: "make" }]);
+});
+
 test("a snapshot replaces the entries and what the person is asked", () => {
 	const start = createConversation(snapshotOf(chain(user(1, "hi"))));
 	const asked = applyEvent(start, {
@@ -126,7 +182,13 @@ test("a snapshot replaces the entries and what the person is asked", () => {
 test("a `!` command's output gathers until its message is an entry", () => {
 	const start = createConversation(snapshotOf([]));
 	const running = apply(start, [
-		{ conversation: "main", seq: 1, type: "state", patch: { activity: { ...start.session.activity, bash: true } } },
+		{
+			conversation: "main",
+			seq: 1,
+			type: "state",
+			patch: { activity: { ...start.session.activity, bash: true } },
+			cleared: [],
+		},
 		...agentEvents(
 			2,
 			{ type: "bash_execution_update", delta: "a\n" },

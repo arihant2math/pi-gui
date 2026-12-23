@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { AuthEvent, AuthPrompt } from "@earendil-works/pi-ai";
 import { CredentialSynchronizationError, type ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { LoginEvent } from "../protocol/methods.ts";
-import type { UiRequest, UiResponse } from "../protocol/session.ts";
+import type { ModelRef, UiRequest, UiResponse } from "../protocol/session.ts";
 import { type Page, push } from "./page.ts";
 
 interface Flow {
@@ -52,11 +52,18 @@ function answerOf(prompt: AuthPrompt, value: unknown): string {
 export class Logins {
 	private readonly runtime: ModelRuntime;
 	private readonly deviceId: () => string;
-	private readonly signedIn: (provider: string) => void;
+	private readonly signedIn: (provider: string) => Promise<ModelRef | undefined>;
 	private readonly flows = new Map<string, Flow>();
 
-	/** `deviceId` names this installation to providers that ask; `signedIn` hears of each stored sign-in. */
-	constructor(runtime: ModelRuntime, deviceId: () => string, signedIn: (provider: string) => void) {
+	/**
+	 * `deviceId` names this installation to providers that ask; `signedIn` hears of each stored sign-in and answers
+	 * the model that became the default with it, if one did.
+	 */
+	constructor(
+		runtime: ModelRuntime,
+		deviceId: () => string,
+		signedIn: (provider: string) => Promise<ModelRef | undefined>,
+	) {
 		this.runtime = runtime;
 		this.deviceId = deviceId;
 		this.signedIn = signedIn;
@@ -87,9 +94,9 @@ export class Logins {
 				});
 				tell({ type: "prompt", request: requestOf(promptId, prompt) });
 			});
-		const finish = (error: string | undefined) => {
+		const finish = (error: string | undefined, model?: ModelRef) => {
 			this.flows.delete(id);
-			tell({ type: "done", error });
+			tell({ type: "done", error, model });
 		};
 		// Not before the page has the flow's id: a step that arrived first would belong to no flow it knows.
 		setImmediate(() => {
@@ -99,13 +106,10 @@ export class Logins {
 				notify: (event: AuthEvent) => tell(stepOf(event)),
 			};
 			this.runtime.login(provider, method, interaction, { getDeviceId: this.deviceId }).then(
-				() => {
-					this.signedIn(provider);
-					finish(undefined);
-				},
+				async () => finish(undefined, await this.signedIn(provider).catch(() => undefined)),
 				(error: Error) => {
 					// The sign-in was stored; only this process's view of the models could not follow.
-					if (error instanceof CredentialSynchronizationError) this.signedIn(provider);
+					if (error instanceof CredentialSynchronizationError) void this.signedIn(provider).catch(() => {});
 					finish(flow.abort.signal.aborted || error.message === cancelled ? undefined : error.message);
 				},
 			);

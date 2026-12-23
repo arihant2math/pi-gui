@@ -32,7 +32,13 @@ export type EventBody = Body<SessionEvent>;
 /** A request before the host gives it an id and a deadline. */
 export type UiQuestion = Question<UiRequest>;
 
-/** What a feature supplies for a conversation it opens beside the main one. */
+type Params<M extends keyof SessionMethods> = SessionMethods[M]["params"];
+type Result<M extends keyof SessionMethods> = SessionMethods[M]["result"];
+
+/**
+ * What a feature supplies for a conversation it opens beside the main one. Only `snapshot` is required: a method the
+ * page calls on the conversation without its member here answers "Not available."
+ */
 export interface ConversationSource {
 	/** The conversation as it is now, under its own id. Its `seq` is that of the last event emitted (`Conversation.seq`). */
 	snapshot(): SessionSnapshot | Promise<SessionSnapshot>;
@@ -40,6 +46,20 @@ export interface ConversationSource {
 	prompt?(text: string, images: ImageInput[]): Promise<SessionMethods["session.prompt"]["result"]>;
 	/** Stop what this conversation is doing (`session.abort`). */
 	abort?(): Promise<void>;
+	/** Empty its queue and answer what was in it (`session.clearQueue`). */
+	clearQueue?(): Result<"session.clearQueue"> | Promise<Result<"session.clearQueue">>;
+	/** Take one queued message out and answer its text; fail when it is no longer queued (`session.removeQueued`). */
+	removeQueued?(kind: Params<"session.removeQueued">["kind"], index: number, text: string): string | Promise<string>;
+	/** Run a `!` command of the person's (`session.bash`). */
+	bash?(command: string, excludeFromContext: boolean): Promise<Result<"session.bash">>;
+	/** Stop the `!` command (`session.abortBash`). */
+	abortBash?(): void;
+	/** Stop a compaction, a branch summary or a retry's wait (`session.abortWork`). */
+	abortWork?(what: Params<"session.abortWork">["what"]): void;
+	/** Change its model (`session.setModel`). */
+	setModel?(provider: string, id: string, persist: boolean): Promise<void>;
+	/** Change its thinking level (`session.setThinkingLevel`). */
+	setThinkingLevel?(level: Params<"session.setThinkingLevel">["level"], persist: boolean): void | Promise<void>;
 }
 
 /** The event stream of a conversation a feature opened. */

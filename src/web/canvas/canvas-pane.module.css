@@ -1,0 +1,146 @@
+/*
+ * A canvas in its pane. A page's frame fills the pane edge to edge, with no border: the page is the pane. A document
+ * is a column of prose on the pane's inset. Code and a patch are set in the code's font at the secondary size, as a
+ * tool's step sets them, their lines wrapped where too long; code's lines are numbered in a quiet gutter that starts
+ * on the pane's inset, and a marked line stands on the information fill. A picture is fitted into the pane and centred. The words a pane says in place of a canvas
+ * stand at its start, on the same inset. Content text can be selected. Elanor's tokens only.
+ */
+
+.frame {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	border: 0;
+}
+
+.document,
+.words,
+.diff {
+	--canvas-inset: calc(
+		var(--semantic-dimension-space-padding-medium) +
+		var(--semantic-dimension-space-padding-x-small)
+	);
+	box-sizing: border-box;
+	padding: var(--semantic-dimension-space-padding-large) var(--pane-inset, var(--canvas-inset));
+}
+
+.document {
+	max-inline-size: calc(var(--semantic-dimension-size-max-width-content-medium) + 2 * var(--canvas-inset));
+	margin-inline: auto;
+}
+
+.words {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+}
+
+.code,
+.changes {
+	margin: 0;
+	font: var(--semantic-typography-code-secondary);
+	tab-size: 2;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.code {
+	--canvas-inset: calc(
+		var(--semantic-dimension-space-padding-medium) +
+		var(--semantic-dimension-space-padding-x-small)
+	);
+	--canvas-number: calc(var(--canvas-digits) * 1ch);
+	padding-block: var(--semantic-dimension-space-padding-medium);
+}
+
+.code code,
+.changes code {
+	display: block;
+	font: inherit;
+}
+
+/* Each line a block of its own: its number hangs in the gutter, out of the text a selection copies. */
+.line {
+	display: block;
+	position: relative;
+	min-block-size: 1lh;
+	padding-inline: calc(
+			var(--pane-inset, var(--canvas-inset)) +
+			var(--canvas-number) +
+			var(--semantic-dimension-space-gap-medium)
+		)
+		var(--pane-inset, var(--canvas-inset));
+}
+
+.line::before {
+	content: attr(data-line);
+	position: absolute;
+	inset-inline-start: var(--pane-inset, var(--canvas-inset));
+	inline-size: var(--canvas-number);
+	color: var(--semantic-color-text-secondary);
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+
+.line[data-marked] {
+	background: var(--semantic-color-background-fill-secondary-information);
+}
+
+.diff {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-large);
+	padding-inline: 0;
+}
+
+.path {
+	margin: 0 0 var(--semantic-dimension-space-gap-x-small);
+	padding-inline: var(--pane-inset, var(--canvas-inset));
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-code-secondary);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* A line's fill spans the pane; its text starts on the pane's inset. */
+.changes [data-diff] {
+	padding-inline: var(--pane-inset, var(--canvas-inset));
+}
+
+.picture {
+	display: flex;
+	box-sizing: border-box;
+	block-size: 100%;
+	padding: var(--semantic-dimension-space-padding-large);
+	align-items: center;
+	justify-content: center;
+}
+
+.pictureButton {
+	display: flex;
+	max-inline-size: 100%;
+	max-block-size: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: zoom-in;
+}
+
+.pictureButton img {
+	max-inline-size: 100%;
+	max-block-size: 100%;
+	object-fit: contain;
+}
+
+.pictureButton:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-ring) solid var(--semantic-color-focus-ring);
+	outline-offset: var(--semantic-dimension-border-width-focus-ring);
+}

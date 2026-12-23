@@ -30,6 +30,7 @@ const ANSWERS: Answers = {
 	"session.prompt": () => ({ disposition: "queued" }),
 	"session.abort": () => EMPTY_QUEUE,
 	"session.clearQueue": () => EMPTY_QUEUE,
+	"session.removeQueued": ({ text }) => ({ text }),
 	"session.bash": () => ({ exitCode: 0, cancelled: false }),
 	"session.completeCommand": () => [],
 	"session.setModel": () => null,

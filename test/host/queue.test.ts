@@ -60,3 +60,35 @@ test("stopping a run returns the queue and sends none of it", async () => {
 		await host.stop();
 	}
 });
+
+// One transparent pixel.
+const PIXEL = {
+	mimeType: "image/png",
+	data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+};
+
+test("one queued message is taken out, and the others stay as they were, pictures included", async () => {
+	const host = await startHost({ tokensPerSecond: 150, replies: [says(LONG), says("Seen."), says("Never said.")] });
+	try {
+		await host.request("session.prompt", { text: "first" });
+		await host.until((event) => event.type === "agent" && event.event.type === "message_update");
+		await host.request("session.prompt", { text: "look", images: [PIXEL], behavior: "followUp" });
+		await host.request("session.prompt", { text: "never mind", behavior: "followUp" });
+
+		// The place it had when the page drew it is taken by another since: it is found by its text.
+		const removed = await host.request("session.removeQueued", { kind: "followUp", index: 0, text: "never mind" });
+		assert.deepEqual(removed, { text: "never mind" });
+		assert.deepEqual((await host.request("session.snapshot", {})).state.queue, { steering: [], followUp: ["look"] });
+		await assert.rejects(
+			host.request("session.removeQueued", { kind: "followUp", index: 1, text: "never mind" }),
+			/no longer queued/,
+		);
+
+		await host.agent("agent_settled");
+		const texts = userTexts((await host.request("session.snapshot", {})).entries);
+		assert.equal(texts.length, 2, "what was taken out was not sent");
+		assert.match(texts[1], /"look".*"type":"image"/);
+	} finally {
+		await host.stop();
+	}
+});
