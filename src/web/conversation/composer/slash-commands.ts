@@ -19,7 +19,7 @@ export interface SlashCommand {
 	/** What it takes after its name, as the list hints it: "[instructions]". */
 	argumentHint?: string;
 	/** Runs it with what was typed after its name. A rejection shows above the field. */
-	run(args: string, place: SlashCommandPlace): void | Promise<unknown>;
+	run(args: string, place: SlashCommandPlace): unknown;
 	/** Completions of its argument for what is typed of it so far. */
 	complete?(prefix: string, place: SlashCommandPlace): { value: string; description?: string }[];
 }

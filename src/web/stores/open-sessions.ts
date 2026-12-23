@@ -26,14 +26,14 @@ export interface OpenSession {
 	requests: readonly PendingRequest[];
 }
 
-/** What the rail and the title show of an open session: its main conversation's title and status. */
-export type LiveSummary = ReturnType<typeof conversationSummary>;
+/** How an open session's main conversation stands, as the rail marks it. */
+export type LiveStatus = ReturnType<typeof conversationSummary>["status"];
 
 /** The page's open sessions. */
 export interface OpenSessions {
 	read(session: string): OpenSession | undefined;
-	/** Each open session's summary, by id: the same map until a title or a status changes. */
-	summaries(): ReadonlyMap<string, LiveSummary>;
+	/** Each open session's status, by id: the same map until one changes. */
+	statuses(): ReadonlyMap<string, { status: LiveStatus }>;
 	subscribe(changed: () => void): () => void;
 	/** Keep a session open while something shows it; the answer stops that. */
 	follow(session: string): () => void;
@@ -66,7 +66,7 @@ export function openSessions(server: Server): OpenSessions {
 	// The last event number taken per conversation: an event at or below it is in the state already.
 	const seqs = new Map<string, number>();
 
-	let summaries: ReadonlyMap<string, LiveSummary> = new Map();
+	let statuses: ReadonlyMap<string, { status: LiveStatus }> = new Map();
 
 	const set = (session: string, next: OpenSession) => {
 		sessions.set(session, next);
@@ -74,16 +74,15 @@ export function openSessions(server: Server): OpenSessions {
 		for (const changed of listeners) changed();
 	};
 
-	// A streaming answer moves a state many times a second; the summary changes rarely, and its map only then.
+	// A streaming answer moves a state many times a second; its status changes rarely, and the map only then.
 	const summarize = (session: string) => {
 		const main = sessions.get(session)?.conversations.get("main");
-		const before = summaries.get(session);
-		const now = main === undefined ? undefined : conversationSummary(main);
-		if (before?.title === now?.title && before?.status === now?.status) return;
-		const next = new Map(summaries);
+		const now = main === undefined ? undefined : conversationSummary(main).status;
+		if (statuses.get(session)?.status === now) return;
+		const next = new Map(statuses);
 		if (now === undefined) next.delete(session);
-		else next.set(session, now);
-		summaries = next;
+		else next.set(session, { status: now });
+		statuses = next;
 	};
 
 	const take = (session: string, snapshot: SessionSnapshot) => {
@@ -147,7 +146,7 @@ export function openSessions(server: Server): OpenSessions {
 
 	return {
 		read: (session) => sessions.get(session),
-		summaries: () => summaries,
+		statuses: () => statuses,
 		subscribe: (changed) => {
 			listeners.add(changed);
 			return () => listeners.delete(changed);

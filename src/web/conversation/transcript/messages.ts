@@ -36,6 +36,8 @@ export const messages = {
 	/** A settled marker as a button: its words, then what it opens. */
 	compactedLabel: "Context compacted, show summary",
 	compactedFrom: (tokens: number) => `Compacted from ${NUMBER.format(tokens)} tokens.`,
+	filesRead: "Files read",
+	filesChanged: "Files changed",
 	branchSummary: "Branch summary",
 	branchSummaryLabel: "Branch summary, show it",
 	compacting: "Compacting context…",

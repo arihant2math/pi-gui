@@ -85,13 +85,29 @@ function SummaryMarker({ marker }: { readonly marker: Extract<Marks, { type: "co
 				<div className={styles.summary}>
 					<AnswerMarkdown
 						text={
-							compacted ? `${messages.compactedFrom(marker.tokensBefore)}\n\n${marker.summary}` : marker.summary
+							compacted
+								? `${messages.compactedFrom(marker.tokensBefore)}\n\n${summaryMarkdown(marker.summary)}`
+								: summaryMarkdown(marker.summary)
 						}
 					/>
 				</div>
 			</Collapsible.Panel>
 		</Collapsible.Root>
 	);
+}
+
+const FILE_LISTS = /<(read-files|modified-files)>\n([\s\S]*?)\n?<\/\1>/g;
+
+/**
+ * A summary as Markdown: pi ends one with the files it read and changed between tags of its own, which become two
+ * headed lists.
+ */
+function summaryMarkdown(summary: string): string {
+	return summary.replace(FILE_LISTS, (_whole, tag: string, files: string) => {
+		const heading = tag === "read-files" ? messages.filesRead : messages.filesChanged;
+		const items = files.split("\n").filter((file) => file.trim() !== "");
+		return `**${heading}**\n\n${items.map((file) => `- \`${file.trim()}\``).join("\n")}`;
+	});
 }
 
 /** A running compaction's or branch summary's Cancel; a cancel that failed says so below the marker. */

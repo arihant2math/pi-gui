@@ -34,7 +34,7 @@ export function useRail(): Rail {
 	const index = useSessionIndex();
 	const indexStore = useSessionIndexStore();
 	const open = useOpenSessions();
-	const live = useSyncExternalStore(open.subscribe, open.summaries);
+	const live = useSyncExternalStore(open.subscribe, open.statuses);
 	const [unreadIds] = useStored(unreadStore);
 	const [folds, setFolds] = useStored(foldsStore);
 	const [shown, setShown] = useState<Record<string, number>>({});

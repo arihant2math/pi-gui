@@ -48,6 +48,11 @@ export function publishStepsTarget(session: string, target: string | undefined):
 	changed();
 }
 
+/** The target the session's Steps pane shows now. */
+export function shownStepsTarget(session: string): string | undefined {
+	return targets.get(session);
+}
+
 /** Whether the session's Steps pane shows `run` of `conversation`. */
 export function useRunShown(session: string, conversation: ConversationId, run: string | undefined): boolean {
 	return useSyncExternalStore(

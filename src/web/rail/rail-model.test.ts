@@ -97,10 +97,7 @@ test("a row says what wants the person: the page's own state first, unread only 
 	];
 	const rows = railProjects(
 		input(sessions, {
-			live: new Map([
-				["run", { title: "Fix the parser", status: "working" }],
-				["read", { title: "", status: "idle" }],
-			]),
+			live: new Map([["run", { status: "working" }]]),
 			unread: new Set(["read", "seen"]),
 			selected: "seen",
 		}),
@@ -108,7 +105,7 @@ test("a row says what wants the person: the page's own state first, unread only 
 	assert.deepEqual(
 		rows?.map((row) => [row.name, row.mark]),
 		[
-			["Fix the parser", "working"],
+			["message of run", "working"],
 			["message of read", "unread"],
 			["message of seen", "idle"],
 		],

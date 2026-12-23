@@ -319,11 +319,11 @@
 	}
 }
 
-/* A marker's summary, opened below it: quiet prose at the secondary size, in the column. */
+/* A marker's summary, opened below it, in the column: its prose in the secondary colour, by the token Elanor's
+ * prose reads, as the answer points the code token at the secondary one. */
 .summary {
-	--semantic-typography-prose-primary: var(--semantic-typography-prose-secondary);
+	--semantic-color-text-primary: var(--semantic-color-text-secondary);
 	padding-block-start: var(--semantic-dimension-space-padding-medium);
-	color: var(--semantic-color-text-secondary);
 }
 
 /* The skill a message calls, above its words in the bubble, in the time's look. */

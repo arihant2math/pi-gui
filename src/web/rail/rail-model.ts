@@ -38,8 +38,11 @@ export interface RailProject {
 /** What the rail's model is made from. */
 export interface RailInput {
 	sessions: readonly SessionSummary[];
-	/** What the page knows of the sessions it has open, newer than the list's. */
-	live: ReadonlyMap<string, { title: string; status: SessionSummary["status"] }>;
+	/**
+	 * The status of the sessions the page has open, newer than the list's. Their names stay the list's: what an open
+	 * conversation calls itself may be an extension's window title, not the session's name.
+	 */
+	live: ReadonlyMap<string, { status: SessionSummary["status"] }>;
 	unread: ReadonlySet<string>;
 	/** The session the main area shows. */
 	selected: string | undefined;
@@ -102,8 +105,7 @@ function row(session: SessionSummary, depth: number, input: RailInput): RailSess
 				: "idle";
 	return {
 		id: session.id,
-		// The page's own title while it has one: an open session nobody wrote in yet has none.
-		name: oneLine(live?.title) ?? oneLine(session.name) ?? oneLine(session.firstMessage),
+		name: oneLine(session.name) ?? oneLine(session.firstMessage),
 		file: session.file,
 		at: session.modifiedAt,
 		mark,

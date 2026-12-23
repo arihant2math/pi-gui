@@ -1,0 +1,10 @@
+/* The page's own screens (app.tsx): an address with nothing at it says so in the middle of the main area. Elanor's
+ * tokens only. */
+
+.missing {
+	display: grid;
+	flex: 1;
+	place-content: center;
+	min-block-size: 0;
+	padding: var(--semantic-dimension-space-padding-x-large);
+}

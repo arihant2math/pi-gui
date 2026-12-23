@@ -1,7 +1,8 @@
 // From Pi Roam's plugins/transcript/list/plain-list.tsx, with its helpers beside it (edges, gesture, glide, keep-row,
-// row-index, rows-above); only the imports changed, the nearness of gap rows, which this transcript has none of, is
-// gone, and `pin` remembers the end it finds the list at (see there). Its notes on the chrome's Back (`data-restoring`, `data-scroll-wanted`) describe attributes nothing sets
-// here yet: without them the list follows its end and the reader.
+// row-index, rows-above). Changed: the imports; the nearness of gap rows, which this transcript has none of, is gone;
+// `pin` remembers the end it finds the list at; a position the browser reset is put back (see `onScroll`); and a
+// press that opens a part of a row holds the list in place while it opens (see `attach`). Its notes on the chrome's Back (`data-restoring`, `data-scroll-wanted`) describe attributes nothing sets here yet:
+// without them the list follows its end and the reader.
 //
 // The transcript's list: every row drawn is plain DOM, laid out by the browser, and no row is placed by hand. A row is
 // laid out whole once as it is drawn (its own height, no estimate), then skipped while off screen at that height
@@ -68,6 +69,8 @@ const AHEAD_ROWS = 3 * STEP_ROWS;
 const EARLIER_WITHIN = 3;
 /** Within this many pixels of the end, the reader is at the end. */
 const AT_END = 4;
+/** How long the list holds its place after a press that opens or closes a part of a row: its animation and more. */
+const HOLD_MS = 500;
 /** A reveal steers for at most this many frames (rows drawn on the way move its row), then counts as placed. */
 const STEER_FRAMES = 60;
 
@@ -179,6 +182,8 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 		pinnedFrom: undefined as number | undefined,
 		/** The reader scrolled since the list last asked for an earlier page (an addressed visit pages only then). */
 		readerScrolled: false,
+		/** A part of a row is opening or closing under the reader's press: the end is not pinned meanwhile. */
+		holding: false,
 		/** Rows mounted since the last `markSeen`, to mark seen once laid out. */
 		fresh: [] as HTMLElement[],
 		hidden: false,
@@ -268,7 +273,7 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 	/** Puts the list at its end, unless the reader moves it. */
 	const pin = useCallback(() => {
 		const element = scroller.current;
-		if (element === null || gestured()) return;
+		if (element === null || gestured() || state.current.holding) return;
 		const end = endTop(element);
 		if (element.scrollTop === end) {
 			// At the end already, where the browser clamped it as the content shrank: the list has seen this position,
@@ -664,11 +669,35 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 					if (s.owner.kind === "place" && atEnd()) own(END);
 				},
 			});
+			// A press that opens or closes something inside a row (a marker's summary, a thought, a long message) changes
+			// the list's height under the reader: for as long as that takes, the list stays where they pressed instead of
+			// pinning its end, which would carry what they opened out of sight. Then it follows its end again if it
+			// still stands at it, and is the reader's place if not.
+			let held: ReturnType<typeof setTimeout> | undefined;
+			const disclosed = (event: Event) => {
+				// Not a run's line: it opens a pane beside the list, nothing in it.
+				const opens =
+					event.target instanceof Element &&
+					event.target.closest("[aria-expanded]:not([data-transcript-run])") !== null;
+				if (!opens || (s.owner.kind !== "end" && s.owner.kind !== "place")) return;
+				s.holding = s.owner.kind === "end";
+				clearTimeout(held);
+				held = setTimeout(() => {
+					s.holding = false;
+					if (s.owner.kind === "end" && !atEnd()) own(PLACE);
+					else if (s.owner.kind === "place" && atEnd() && s.gesture?.active !== true) own(END);
+					if (s.owner.kind === "end") pin();
+				}, HOLD_MS);
+			};
+			element.addEventListener("click", disclosed, { capture: true });
 			// The chrome starting to put the list back, or asking for a row: heard at once, and the row it asks for drawn
 			// before the frame paints (the chrome puts it back as soon as it is drawn).
 			const marks = new MutationObserver(() => flushSync(() => afterLayout(true)));
 			marks.observe(element, { attributes: true, attributeFilter: ["data-restoring", "data-scroll-wanted"] });
 			return () => {
+				element.removeEventListener("click", disclosed, { capture: true });
+				clearTimeout(held);
+				s.holding = false;
 				marks.disconnect();
 				unlisten();
 				gesture.dispose();
@@ -683,7 +712,7 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 				scroller.current = null;
 			};
 		},
-		[observer, settled, own, afterLayout, readerTakes],
+		[observer, settled, own, afterLayout, readerTakes, pin],
 	);
 
 	// A scroll: the reader's own (by any input: a wheel, a finger, a key, the scroll bar) ends a visit's reveal, and
@@ -696,6 +725,14 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 		s.gesture?.scrolled();
 		const ours = s.programmatic !== undefined && Math.abs(element.scrollTop - s.programmatic) <= 1;
 		s.programmatic = undefined;
+		// The browser forgets a scroller's position when its element is moved in the document (the pane grid splitting
+		// around the conversation): a jump to the very top with no input of the reader's is put back where it was,
+		// never taken as their move.
+		if (!ours && !gestured() && element.scrollTop === 0 && s.lastTop > AT_END) {
+			if (s.owner.kind === "end") pin();
+			else if (s.owner.kind === "place") write(s.lastTop);
+			return;
+		}
 		const up = s.lastTop - element.scrollTop;
 		// Back at the top from the bounce past it (Safari reports the rubber band as a position past the top): rested.
 		const bouncedBack = s.fallback && s.lastTop < startTop(element) && element.scrollTop >= startTop(element);

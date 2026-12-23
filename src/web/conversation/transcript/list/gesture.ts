@@ -1,4 +1,4 @@
-// From Pi Roam's plugins/transcript/list/gesture.ts, as it is.
+// From Pi Roam's plugins/transcript/list/gesture.ts; only a key that scrolls counts as the reader's (`scrolls`).
 //
 // The reader's input on the list (`listenToReader`) and whether the reader moves the list right now (p2's
 // `scroll-gesture.ts`): a finger or the mouse is down on it, or the
@@ -190,7 +190,9 @@ export function listenToReader(element: HTMLElement, gesture: ScrollGesture, on:
 		],
 		[
 			"keydown",
-			() => {
+			(event) => {
+				// Only a key that scrolls: one that presses a control in a row (Enter on a run's line) moves nothing.
+				if (!scrolls(event as KeyboardEvent)) return;
 				gesture.wheel();
 				on.started();
 			},
@@ -243,4 +245,12 @@ export function listenToReader(element: HTMLElement, gesture: ScrollGesture, on:
 function fingerY(event: Event): number | undefined {
 	// Feature detection: an event dispatched as a plain `Event` has no `touches`.
 	return "touches" in event ? (event as TouchEvent).touches[0]?.clientY : undefined;
+}
+
+const SCROLLING_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
+
+/** Whether a key press scrolls the list: an arrow or paging key, or Space outside a control (where it presses). */
+function scrolls(event: KeyboardEvent): boolean {
+	if (SCROLLING_KEYS.has(event.key)) return true;
+	return event.key === " " && !(event.target instanceof Element && event.target.closest("button, a, input") !== null);
 }

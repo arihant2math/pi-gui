@@ -50,7 +50,7 @@ export const AnswerMarkdown = memo(function AnswerMarkdown(props: {
 }) {
 	return (
 		<div className={styles.markdown} data-transcript-markdown="">
-			<Markdown allowedTags={githubTags} breaks components={COMPONENTS} text={props.text} writing={props.writing} />
+			<Markdown allowedTags={githubTags} components={COMPONENTS} text={props.text} writing={props.writing} />
 		</div>
 	);
 });

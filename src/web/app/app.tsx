@@ -2,8 +2,8 @@
 // settings modal). Everything it reads comes from the world around it (world.tsx), so the fixture page draws the same
 // tree over a fake server.
 
-import { EmptyState } from "@earendil-works/elanor-react";
-import { useEffect, useSyncExternalStore } from "react";
+import { ButtonLink, EmptyState } from "@earendil-works/elanor-react";
+import { useEffect } from "react";
 import { CommandMenu } from "../commands/menu.tsx";
 import { RailView } from "../rail/rail.tsx";
 import { RailCompact } from "../rail/rail-compact.tsx";
@@ -11,12 +11,12 @@ import { RailFoot } from "../rail/rail-foot.tsx";
 import { UnreadHold } from "../rail/use-rail.ts";
 import { SettingsModal } from "../settings/settings-modal.tsx";
 import { StartScreen } from "../start/start-screen.tsx";
-import { useOpenSessions } from "../stores/open-sessions.ts";
 import { useSessionIndex } from "../stores/session-index.ts";
+import styles from "./app.module.css";
 import { AppCommands } from "./app-commands.tsx";
 import { AppFrame } from "./frame.tsx";
 import { messages } from "./messages.ts";
-import { type Route, usePlace } from "./router.ts";
+import { hrefOf, type Route, usePlace } from "./router.ts";
 import { SessionScreen } from "./session-screen.tsx";
 import { ViewBoundary } from "./view-boundary.tsx";
 
@@ -54,26 +54,31 @@ function Screen({ route }: { route: Route }) {
 			return <SessionScreen key={route.session} session={route.session} />;
 		case "missing":
 			return (
-				<EmptyState.Root>
-					<EmptyState.Body>
-						<EmptyState.Copy>
-							<EmptyState.Title level={1}>{messages.notFound}</EmptyState.Title>
-						</EmptyState.Copy>
-					</EmptyState.Body>
-				</EmptyState.Root>
+				<div className={styles.missing}>
+					<EmptyState.Root>
+						<EmptyState.Body>
+							<EmptyState.Copy>
+								<EmptyState.Title level={1}>{messages.notFound}</EmptyState.Title>
+							</EmptyState.Copy>
+							<EmptyState.Actions>
+								<ButtonLink hierarchy="secondary" href={hrefOf({ screen: "start" })}>
+									{messages.newSession}
+								</ButtonLink>
+							</EmptyState.Actions>
+						</EmptyState.Body>
+					</EmptyState.Root>
+				</div>
 			);
 	}
 }
 
-/** The screen's name: a session's title as the page knows it, else as the list has it. */
+/** The screen's name: a session's name as the list has it, else its first message. */
 function useScreenTitle(route: Route): string | undefined {
-	const open = useOpenSessions();
-	const live = useSyncExternalStore(open.subscribe, open.summaries);
 	const index = useSessionIndex();
 	if (route.screen === "start") return messages.newSession;
 	if (route.screen !== "session") return undefined;
 	const listed = index.kind === "ready" ? index.sessions.find((each) => each.id === route.session) : undefined;
-	const line = [live.get(route.session)?.title, listed?.name, listed?.firstMessage]
+	const line = [listed?.name, listed?.firstMessage]
 		.map((title) => title?.replace(/\s+/g, " ").trim())
 		.find((title) => title !== undefined && title !== "");
 	return line ?? messages.newSession;

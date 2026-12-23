@@ -2,3 +2,4 @@
 // section adds its line here.
 
 import "./appearance.tsx";
+import "../conversation/transcript/detail-settings.tsx";

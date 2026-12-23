@@ -4,17 +4,17 @@
 import { ChevronRightIcon } from "@earendil-works/elanor-icons-react/chevron-right";
 import { Ticker } from "@earendil-works/elanor-react";
 import { memo } from "react";
-import { usePanes } from "../../../panes/panes.ts";
 import { useConversationPlace } from "../../conversation-place.ts";
 import type { RowOf } from "../../model/rows.ts";
-import { stepsTarget, useRunShown } from "../../steps/shown.ts";
+import { useOpenSteps } from "../../steps/open-steps.ts";
+import { useRunShown } from "../../steps/shown.ts";
 import styles from "./rows.module.css";
 import { CallLineWords } from "./run-row.tsx";
 
 /** A call's line. */
 export const StepRow = memo(function StepRow({ row }: { readonly row: RowOf<"step"> }) {
 	const { session, conversation, cwd } = useConversationPlace();
-	const panes = usePanes();
+	const openSteps = useOpenSteps(session, conversation);
 	const { call } = row;
 	const running = call.status === "running" || call.status === "writing";
 	const open = useRunShown(session, conversation, call.id);
@@ -22,13 +22,9 @@ export const StepRow = memo(function StepRow({ row }: { readonly row: RowOf<"ste
 		<Ticker.Root active={running} live={false}>
 			<Ticker.Line
 				className={styles.line}
+				data-transcript-run=""
 				render={(line) => (
-					<button
-						{...line}
-						type="button"
-						aria-expanded={open}
-						onClick={() => panes.open("steps", stepsTarget(conversation, call.id))}
-					/>
+					<button {...line} type="button" aria-expanded={open} onClick={() => openSteps(call.id)} />
 				)}
 			>
 				<Ticker.Viewport>

@@ -7,10 +7,10 @@ import { BuildIcon } from "@earendil-works/elanor-icons-react/build";
 import { ChevronRightIcon } from "@earendil-works/elanor-icons-react/chevron-right";
 import { Ticker } from "@earendil-works/elanor-react";
 import { memo, type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
-import { usePanes } from "../../../panes/panes.ts";
 import { useConversationPlace } from "../../conversation-place.ts";
 import type { Call, RowOf, Step } from "../../model/rows.ts";
-import { stepsTarget, useRunShown } from "../../steps/shown.ts";
+import { useOpenSteps } from "../../steps/open-steps.ts";
+import { useRunShown } from "../../steps/shown.ts";
 import { CallIcon, CallWords, NoteIcon, ThoughtIcon } from "../../tools/call-words.tsx";
 import type { CallPlace } from "../../tools/card.ts";
 import { callFailure, callLabel, runSummary } from "../../tools/words.ts";
@@ -24,7 +24,7 @@ import styles from "./rows.module.css";
 export const RunRow = memo(function RunRow({ row }: { readonly row: RowOf<"run"> }) {
 	const { session, conversation, cwd } = useConversationPlace();
 	const reveals = useReveals();
-	const panes = usePanes();
+	const openSteps = useOpenSteps(session, conversation);
 	const { steps, going, id } = row;
 	// Whether this element saw its run going on: only then are its new steps and its end happening before the reader.
 	// State set during render, React's way.
@@ -52,7 +52,7 @@ export const RunRow = memo(function RunRow({ row }: { readonly row: RowOf<"run">
 	}
 	const thought = going ? steps.findLast((step) => step.kind === "thought") : undefined;
 	// A line before any step has nothing to show.
-	const press = id === undefined ? undefined : () => panes.open("steps", stepsTarget(conversation, id));
+	const press = id === undefined ? undefined : () => openSteps(id);
 	return (
 		<Ticker.Root active={going} live={watched}>
 			<Ticker.Line

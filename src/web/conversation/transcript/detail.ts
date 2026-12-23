@@ -1,5 +1,5 @@
 // How much of a turn the transcript shows: a preference of this browser. Until the person picks one, pi's
-// `hideThinkingBlock` setting says it: thinking hidden is "Standard", thinking shown "With thinking".
+// `hideThinkingBlock` setting says it: "With thinking" where the person set it to show thinking, else "Standard".
 
 import { useEffect, useState } from "react";
 import { stored, useStored } from "../../kit/stored.ts";
@@ -18,7 +18,7 @@ export const detailPreference = stored<Detail | undefined>("pi-gui.transcript.de
 export function useDetail(): Detail {
 	const [picked] = useStored(detailPreference);
 	const server = useServer();
-	const [hidesThinking, setHidesThinking] = useState(true);
+	const [showsThinking, setShowsThinking] = useState(false);
 	const unpicked = picked === undefined;
 	useEffect(() => {
 		if (!unpicked) return;
@@ -26,7 +26,7 @@ export function useDetail(): Detail {
 		const read = () =>
 			server.call("global.settings", {}).then(
 				({ merged }) => {
-					if (current) setHidesThinking(merged.hideThinkingBlock === true);
+					if (current) setShowsThinking(merged.hideThinkingBlock === false);
 				},
 				// Without the setting the transcript shows at "Standard".
 				() => {},
@@ -40,5 +40,5 @@ export function useDetail(): Detail {
 			stop();
 		};
 	}, [server, unpicked]);
-	return picked ?? (hidesThinking ? 2 : 3);
+	return picked ?? (showsThinking ? 3 : 2);
 }

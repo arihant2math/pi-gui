@@ -1,6 +1,6 @@
 /*
  * From Pi Roam (apps/roam/plugins/commands/menu-parts.module.css): the disabled row is left out, the message's
- * look is added.
+ * look is added, and a long title gives way after its hint.
  *
  * The command menu's parts (menu-parts.tsx): a group's heading over its rows, and a row as one line (Elanor's result stacks its parts;
  * a command is a line: its icon, title, hint, keys). Elanor's tokens only.
@@ -51,22 +51,19 @@
 	block-size: 100%;
 }
 
-/* The title keeps its whole width (cut only where it alone is wider than the row): the hint gives way. */
+/* The title gives way only once the hint has: a session's first message can be longer than any row, and its end
+ * (a time, a command's keys) always stays in view. */
 .title {
-	flex: none;
-	max-inline-size: 100%;
+	flex: 0 1 auto;
+	min-inline-size: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-/* A command without a hint gives up title space to keep the icon and key caps in view. */
-.row > .title:has(+ .end) {
-	flex-shrink: 1;
-}
-
+/* The hint has the room the title leaves, none of its own to claim: the title is cut only when it alone is too long. */
 .hint {
-	flex: 0 1 auto;
+	flex: 1 1 0;
 	min-inline-size: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
