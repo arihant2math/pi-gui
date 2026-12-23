@@ -1,4 +1,4 @@
-// The Appearance section of the settings modal: the theme and the text size. Both are this device's alone and are
+// The Appearance section of the settings modal: the theme, the text size and the sidebar's form. All are this device's alone and are
 // saved at once.
 
 import { AddIcon } from "@earendil-works/elanor-icons-react/add";
@@ -9,13 +9,15 @@ import { useRef } from "react";
 import { TEXT_SIZES, textSize } from "../app/text-size.tsx";
 import { THEMES, theme } from "../app/theme.ts";
 import { useStored } from "../kit/stored.ts";
+import { threadList } from "../rail/thread-list.ts";
 import styles from "./appearance.module.css";
 import { messages } from "./messages.ts";
-import { ChoiceRow, RowList, ValueRow } from "./rows.tsx";
+import { ChoiceRow, RowList, SwitchRow, ValueRow } from "./rows.tsx";
 import { defineSettingsSection } from "./sections.ts";
 
 function Appearance() {
 	const [chosen, setTheme] = useStored(theme);
+	const [threads, setThreads] = useStored(threadList);
 	return (
 		<RowList>
 			<ChoiceRow
@@ -25,6 +27,12 @@ function Appearance() {
 				value={chosen}
 			/>
 			<TextSizeRow />
+			<SwitchRow
+				checked={threads}
+				description={messages.threadListMeans}
+				label={messages.threadList}
+				onChange={setThreads}
+			/>
 		</RowList>
 	);
 }

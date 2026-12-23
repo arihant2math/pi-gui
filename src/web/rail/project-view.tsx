@@ -1,8 +1,10 @@
 // One project of the rail: its line (a fold over the whole line, the folder's short name, its full path as the
 // line's tooltip; at its end the mark of what its sessions want while it is folded, and New on a hover), then its
-// sessions' rows and "Show more" while more wait.
+// sessions' rows and "Show more" while more wait. Recent is drawn the same but for a clock in the fold's place (the
+// chevron takes it on a hover) and no New: it is no folder.
 
 import { AddIcon } from "@earendil-works/elanor-icons-react/add";
+import { HistoryIcon } from "@earendil-works/elanor-icons-react/history";
 import { KeyboardArrowDownIcon } from "@earendil-works/elanor-icons-react/keyboard-arrow-down";
 import { Button, ButtonLink } from "@earendil-works/elanor-react";
 import { type CSSProperties, memo } from "react";
@@ -10,7 +12,7 @@ import { hrefOf } from "../app/router.ts";
 import type { Menu } from "../kit/overlays.ts";
 import { messages } from "./messages.ts";
 import styles from "./rail.module.css";
-import type { RailProject } from "./rail-model.ts";
+import { type RailProject, RECENT } from "./rail-model.ts";
 import type { SessionActions } from "./session-actions.ts";
 import { SessionMark } from "./session-mark.tsx";
 import { type RowAct, SessionRow } from "./session-row.tsx";
@@ -26,7 +28,7 @@ export const ProjectView = memo(function ProjectView({
 	menu,
 }: {
 	project: RailProject;
-	acting: { session: string; act: RowAct } | undefined;
+	acting: { row: string; act: RowAct } | undefined;
 	onActEnd: () => void;
 	fold: (cwd: string, folded: boolean) => void;
 	showMore: (cwd: string) => void;
@@ -34,9 +36,10 @@ export const ProjectView = memo(function ProjectView({
 	menu: ReturnType<typeof Menu.createHandle>;
 }) {
 	const { cwd, name, folded } = project;
+	const recent = cwd === RECENT;
 	return (
-		<li className={styles.project} data-rail-project={cwd}>
-			<div className={styles.line} title={cwd}>
+		<li className={styles.project} data-rail-project={cwd} data-recent={recent ? "" : undefined}>
+			<div className={styles.line} title={recent ? undefined : cwd}>
 				<Button
 					aria-expanded={!folded}
 					aria-label={folded ? messages.expand(name) : messages.collapse(name)}
@@ -45,6 +48,7 @@ export const ProjectView = memo(function ProjectView({
 					onClick={() => fold(cwd, !folded)}
 				>
 					<span aria-hidden className={styles.lead}>
+						{recent ? <HistoryIcon className={styles.clock} /> : null}
 						<span className={styles.chevron}>
 							<KeyboardArrowDownIcon />
 						</span>
@@ -58,16 +62,18 @@ export const ProjectView = memo(function ProjectView({
 						<span className={styles.status}>
 							{folded && project.mark !== "idle" ? <SessionMark status={project.mark} /> : null}
 						</span>
-						<span className={styles.reveal}>
-							<ButtonLink
-								aria-label={messages.newIn(name)}
-								className={styles.newHere}
-								density="compact"
-								hierarchy="tertiary"
-								href={hrefOf({ screen: "start", folder: cwd })}
-								iconStart={<AddIcon />}
-							/>
-						</span>
+						{recent ? null : (
+							<span className={styles.reveal}>
+								<ButtonLink
+									aria-label={messages.newIn(name)}
+									className={styles.newHere}
+									density="compact"
+									hierarchy="tertiary"
+									href={hrefOf({ screen: "start", folder: cwd })}
+									iconStart={<AddIcon />}
+								/>
+							</span>
+						)}
 					</span>
 				</span>
 			</div>
@@ -75,9 +81,9 @@ export const ProjectView = memo(function ProjectView({
 				<ul className={styles.level}>
 					{project.rows.map((row) => (
 						<SessionRow
-							act={acting?.session === row.id ? acting.act : undefined}
+							act={acting?.row === row.key ? acting.act : undefined}
 							actions={actions}
-							key={row.id}
+							key={row.key}
 							menu={menu}
 							onActEnd={onActEnd}
 							row={row}

@@ -232,6 +232,39 @@
 	rotate: -90deg;
 }
 
+/* Recent's clock tells it from the projects; the chevron takes its place while the line is hovered or focused. */
+.clock {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.clock + .chevron {
+	display: none;
+}
+
+.line:has(> .fold:focus-visible) .clock {
+	display: none;
+}
+
+.line:has(> .fold:focus-visible) .clock + .chevron {
+	display: inline-flex;
+}
+
+@media (hover: hover) {
+	.line:hover .clock {
+		display: none;
+	}
+
+	.line:hover .clock + .chevron {
+		display: inline-flex;
+	}
+}
+
+/* Recent stands apart from the projects below it. */
+.project[data-recent] {
+	margin-block-end: var(--semantic-dimension-space-gap-small);
+}
+
 /* A row's end: its cell (its time or its status mark; on a desktop ⋯ in it), then on a phone ⋯. */
 .end {
 	display: flex;
@@ -318,6 +351,13 @@
 	gap: var(--semantic-dimension-space-gap-x-small);
 }
 
+/* Settle, in the thread list: only where ⋯ shows on a hover. A phone's row has room for ⋯ alone. */
+.settle {
+	display: none;
+	flex: none;
+	color: var(--semantic-color-icon-secondary);
+}
+
 /* On a desktop each ⋯ shows on hover, on keyboard focus or while its menu is open. The buttons stay laid out so the
  * row never shifts and ⋯ stays reachable by Tab. */
 @media (hover: hover) and (width >= 48rem) {
@@ -330,6 +370,10 @@
 
 	.cell > :is(.meta, .status, .reveal) {
 		grid-area: 1 / 1;
+	}
+
+	.settle {
+		display: inline-flex;
 	}
 
 	.reveal {

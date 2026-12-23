@@ -28,6 +28,7 @@ const failed: Record<keyof ServerMethods, string> = {
 	"sessions.open": "Couldn't open the session.",
 	"sessions.close": "Couldn't close the session.",
 	"sessions.rename": "Couldn't rename the session.",
+	"sessions.settle": "Couldn't settle the session.",
 	"sessions.delete": "Couldn't delete the session.",
 	"sessions.import": "Couldn't import the session.",
 	"global.settings": "Couldn't read the settings.",

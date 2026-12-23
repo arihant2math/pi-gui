@@ -12,6 +12,9 @@ export const messages = {
 	appearance: "Appearance",
 	theme: "Theme",
 	themes: { system: "System", light: "Light", dark: "Dark" },
+	threadList: "Thread list",
+	threadListMeans:
+		"The sidebar shows every project's sessions in one list. Settle the ones you are done with to put them away.",
 	textSize: "Text size",
 	smallerText: "Smaller text",
 	biggerText: "Bigger text",

@@ -18,6 +18,8 @@ export function session(id: string, cwd: string, ago: number, more: Partial<Sess
 		modifiedAt: at,
 		messageCount: 12,
 		parentFile: undefined,
+		settledAt: undefined,
+		activeAt: undefined,
 		status: undefined,
 		...more,
 	};

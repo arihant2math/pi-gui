@@ -1,49 +1,56 @@
 // After Pi Roam's rail (apps/roam/plugins/coding/rail-view.tsx): the same on a desktop sidebar and in a phone's
-// drawer. New and Search, then the projects. The rows share one menu (right click on a row, or its ⋯): Rename,
+// drawer. New and Search, then Recent and the projects; or, where the person chose it, the thread list (threads.tsx)
+// under the project it shows. The rows share one menu (right click on a row, or its ⋯): Rename,
 // Fork, Export…, Copy path, and apart from them Delete…; what an item starts happens in place at the row.
 
 import { AddIcon } from "@earendil-works/elanor-icons-react/add";
 import { CallSplitIcon } from "@earendil-works/elanor-icons-react/call-split";
+import { CheckIcon } from "@earendil-works/elanor-icons-react/check";
 import { ContentCopyIcon } from "@earendil-works/elanor-icons-react/content-copy";
 import { DeleteIcon } from "@earendil-works/elanor-icons-react/delete";
 import { DownloadIcon } from "@earendil-works/elanor-icons-react/download";
 import { EditIcon } from "@earendil-works/elanor-icons-react/edit";
 import { SearchIcon } from "@earendil-works/elanor-icons-react/search";
+import { UndoIcon } from "@earendil-works/elanor-icons-react/undo";
 import { Button, ButtonLink, Stack } from "@earendil-works/elanor-react";
-import { type MouseEvent, useCallback, useMemo, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useMemo, useState } from "react";
 import { hrefOf } from "../app/router.ts";
 import { useCommandKeys } from "../commands/commands.ts";
 import { OpenMenu } from "../commands/menu.tsx";
 import { openMenu } from "../commands/menu-store.ts";
 import { ContextMenu, Menu } from "../kit/overlays.ts";
-import { messages as noticeMessages } from "../notices/messages.ts";
-import { errorText, notify } from "../notices/notices.ts";
 import { messages } from "./messages.ts";
 import { ProjectView } from "./project-view.tsx";
 import styles from "./rail.module.css";
 import type { RailSession } from "./rail-model.ts";
-import { type SessionActions, useSessionActions } from "./session-actions.ts";
-import type { RowAct } from "./session-row.tsx";
+import { orNotice, type SessionActions, useSessionActions } from "./session-actions.ts";
+import type { RowAct, RowsShared } from "./session-row.tsx";
+import { ThreadRows, ThreadScope } from "./threads.tsx";
 import { type Rail, useRail } from "./use-rail.ts";
 
-/** The rail over the page's stores. */
-export function RailView() {
-	return <RailOver actions={useSessionActions()} rail={useRail()} />;
+/** The rail over the page's stores; `form` draws one form whatever the person chose. */
+export function RailView({ form }: { form?: "projects" | "threads" }) {
+	return <RailOver actions={useSessionActions()} rail={useRail(form)} />;
 }
 
 /** The rail over `rail` (see the file's head). */
 function RailOver({ rail, actions }: { rail: Rail; actions: SessionActions }) {
 	const keys = useCommandKeys(OpenMenu);
+	// A list of one project says where the next session belongs.
+	const folder = rail.kind === "threads" ? rail.threads.scope?.cwd : undefined;
 	return (
 		<nav aria-label={messages.rail} className={styles.rail} data-rail="">
 			<Stack align="stretch" className={`${styles.controls} ${styles.actions}`}>
-				<ButtonLink hierarchy="tertiary" href={hrefOf({ screen: "start" })} iconStart={<AddIcon />}>
+				<ButtonLink hierarchy="tertiary" href={hrefOf({ screen: "start", folder })} iconStart={<AddIcon />}>
 					<span className={styles.name}>{messages.new}</span>
 				</ButtonLink>
 				<Button hierarchy="tertiary" iconStart={<SearchIcon />} onClick={() => openMenu()}>
 					<span className={styles.name}>{messages.search}</span>
 					{keys === undefined ? null : <span className={styles.keys}>{keys}</span>}
 				</Button>
+				{rail.kind === "threads" && rail.threads.projects.length > 0 ? (
+					<ThreadScope onPick={rail.setScope} threads={rail.threads} />
+				) : null}
 			</Stack>
 			{rail.kind === "loading" ? (
 				<p className={styles.quiet}>{messages.loading}</p>
@@ -56,8 +63,20 @@ function RailOver({ rail, actions }: { rail: Rail; actions: SessionActions }) {
 						{messages.retry}
 					</Button>
 				</div>
-			) : rail.projects.length === 0 ? (
+			) : (rail.kind === "threads" ? rail.threads.projects : rail.projects).length === 0 ? (
 				<p className={styles.quiet}>{messages.empty}</p>
+			) : rail.kind === "threads" ? (
+				<Rows actions={actions} rows={[...rail.threads.active, ...rail.threads.settled.rows]}>
+					{(shared) => (
+						<ThreadRows
+							actions={actions}
+							fold={rail.fold}
+							shared={shared}
+							showMore={rail.showMore}
+							threads={rail.threads}
+						/>
+					)}
+				</Rows>
 			) : (
 				<Projects actions={actions} rail={rail} />
 			)}
@@ -65,37 +84,16 @@ function RailOver({ rail, actions }: { rail: Rail; actions: SessionActions }) {
 	);
 }
 
-/** The projects, under the rows' one menu. */
+/** Recent and the projects. */
 function Projects({ rail, actions }: { rail: Extract<Rail, { kind: "ready" }>; actions: SessionActions }) {
-	const [menu] = useState(() => Menu.createHandle());
-	// The row a right click opened the menu for.
-	const [pointed, setPointed] = useState<string>();
-	const [acting, setActing] = useState<{ session: string; act: RowAct }>();
-	const onActEnd = useCallback(() => setActing(undefined), []);
-	const rows = useMemo(
-		() => new Map(rail.projects.flatMap((project) => project.rows.map((row) => [row.id, row] as const))),
-		[rail.projects],
-	);
-	// A right click off a session's row is the browser's: the rows' menu has nothing to say there.
-	const onContextMenu = (event: MouseEvent) => {
-		const line = (event.target as Element).closest("[data-rail-session]");
-		const id = line?.getAttribute("data-rail-session") ?? undefined;
-		if (id === undefined) event.stopPropagation();
-		else setPointed(id);
-	};
-	const items = (id: unknown) => {
-		const row = typeof id === "string" ? rows.get(id) : undefined;
-		return row === undefined ? null : (
-			<RowMenuItems actions={actions} row={row} start={(act) => setActing({ session: row.id, act })} />
-		);
-	};
+	const groups = [rail.recent, ...rail.projects];
 	return (
-		<ContextMenu.Root>
-			<ContextMenu.Trigger onContextMenuCapture={onContextMenu} render={<ul className={styles.projects} />}>
-				{rail.projects.map((project) => (
+		<Rows actions={actions} rows={groups.flatMap((group) => group.rows)}>
+			{({ menu, acting, onActEnd }) =>
+				groups.map((project) => (
 					<ProjectView
 						acting={
-							acting !== undefined && project.rows.some((row) => row.id === acting.session) ? acting : undefined
+							acting !== undefined && project.rows.some((row) => row.key === acting.row) ? acting : undefined
 						}
 						actions={actions}
 						fold={rail.fold}
@@ -105,7 +103,45 @@ function Projects({ rail, actions }: { rail: Extract<Rail, { kind: "ready" }>; a
 						project={project}
 						showMore={rail.showMore}
 					/>
-				))}
+				))
+			}
+		</Rows>
+	);
+}
+
+/** The rail's list, `rows` being every session's row in it, under the rows' one menu. */
+function Rows({
+	rows: all,
+	actions,
+	children,
+}: {
+	rows: RailSession[];
+	actions: SessionActions;
+	children: (shared: RowsShared) => ReactNode;
+}) {
+	const [menu] = useState(() => Menu.createHandle());
+	// The row a right click opened the menu for, by its key.
+	const [pointed, setPointed] = useState<string>();
+	const [acting, setActing] = useState<{ row: string; act: RowAct }>();
+	const onActEnd = useCallback(() => setActing(undefined), []);
+	const rows = useMemo(() => new Map(all.map((row) => [row.key, row])), [all]);
+	// A right click off a session's row is the browser's: the rows' menu has nothing to say there.
+	const onContextMenu = (event: MouseEvent) => {
+		const line = (event.target as Element).closest("[data-rail-row]");
+		const key = line?.getAttribute("data-rail-row") ?? undefined;
+		if (key === undefined) event.stopPropagation();
+		else setPointed(key);
+	};
+	const items = (key: unknown) => {
+		const row = typeof key === "string" ? rows.get(key) : undefined;
+		return row === undefined ? null : (
+			<RowMenuItems actions={actions} row={row} start={(act) => setActing({ row: row.key, act })} />
+		);
+	};
+	return (
+		<ContextMenu.Root>
+			<ContextMenu.Trigger onContextMenuCapture={onContextMenu} render={<ul className={styles.projects} />}>
+				{children({ menu, acting, onActEnd })}
 			</ContextMenu.Trigger>
 			<ContextMenu.Portal>
 				<ContextMenu.Positioner>
@@ -136,12 +172,18 @@ function RowMenuItems({
 	start: (act: RowAct) => void;
 }) {
 	const name = row.name ?? messages.untitled;
-	// An act with no place of its own to say a failure says it as a notice.
-	const run = (title: string, act: () => Promise<unknown>) => () => {
-		act().catch((error: unknown) => notify("error", noticeMessages.failed(title, errorText(error))));
-	};
+	const { settle } = row;
+	const run = (title: string, act: () => Promise<unknown>) => () => orNotice(title, act);
 	return (
 		<>
+			{settle === undefined ? null : (
+				<Menu.Item
+					icon={settle === "settle" ? <CheckIcon /> : <UndoIcon />}
+					onClick={run(messages[settle], () => actions.settle(row.id, settle === "settle"))}
+				>
+					{messages[settle]}
+				</Menu.Item>
+			)}
 			<Menu.Item icon={<EditIcon />} onClick={() => start("rename")}>
 				{messages.rename}
 			</Menu.Item>
