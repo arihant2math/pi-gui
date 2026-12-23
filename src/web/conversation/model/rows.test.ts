@@ -1,0 +1,313 @@
+// The transcript's rules: what is a row, what belongs to a run, what the live tail shows.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { SessionEntry, SessionSnapshot } from "../../../protocol/session.ts";
+import { applyEvent } from "./events.ts";
+import { KeptValues } from "./kept.ts";
+import { type Call, conversationRows, type Detail, type Row } from "./rows.ts";
+import { type ConversationState, createConversation } from "./state.ts";
+import { agentEvents, assistant, call, chain, restingState, snapshotOf, toolResult, update, user } from "./testing.ts";
+
+function rowsOf(state: ConversationState, detail: Detail = 2): readonly Row[] {
+	return conversationRows(state, detail, new KeptValues());
+}
+
+/** The rows in short: each row's kind, a run with its steps' ids, a marker with what it marks. */
+function shape(rows: readonly Row[]): string[] {
+	return rows.map((row) => {
+		if (row.kind === "run") return `run(${row.steps.map((step) => step.id).join(" ")})${row.going ? "*" : ""}`;
+		if (row.kind === "marker") return `marker(${row.marker.type})`;
+		if (row.kind === "answer") return `answer(${row.text})`;
+		if (row.kind === "user") return `user(${row.text})`;
+		return row.kind;
+	});
+}
+
+function running(snapshot: SessionSnapshot): SessionSnapshot {
+	const state = restingState();
+	return { ...snapshot, state: { ...state, activity: { ...state.activity, running: true } } };
+}
+
+const thinking = (text: string) => ({ type: "thinking" as const, thinking: text });
+const text = (words: string) => ({ type: "text" as const, text: words });
+
+/** A turn: thinking and two calls, a note with a third call, the answer. */
+const TURN = chain(
+	user(1, "fix it"),
+	assistant(2, [thinking("hm"), call("c1", "read"), call("c2", "read")]),
+	toolResult(3, "c1", "one"),
+	toolResult(4, "c2", "two"),
+	assistant(5, [text("Found it."), call("c3", "edit")]),
+	toolResult(6, "c3", "ok"),
+	assistant(7, [text("Done.")]),
+);
+
+test("the work between two texts is one run; a text ends it", () => {
+	const rows = rowsOf(createConversation(snapshotOf(TURN)));
+	assert.deepEqual(shape(rows), [
+		"edge",
+		"user(fix it)",
+		"run(t:2 c1 c2)",
+		"answer(Found it.)",
+		"run(c3)",
+		"answer(Done.)",
+	]);
+	const [, , first, note, , answer] = rows;
+	assert.deepEqual(first?.kind === "run" && [first.id, first.from, first.to, first.going], ["t:2", 2, 4, false]);
+	assert.equal(note?.kind === "answer" && note.final, false);
+	assert.equal(answer?.kind === "answer" && answer.final, true);
+});
+
+test("the detail level moves thinking, notes and calls between the run and rows of their own", () => {
+	const state = createConversation(snapshotOf(TURN));
+	assert.deepEqual(shape(rowsOf(state, 1)), ["edge", "user(fix it)", "run(t:2 c1 c2 w:5 c3)", "answer(Done.)"]);
+	assert.deepEqual(shape(rowsOf(state, 3)), [
+		"edge",
+		"user(fix it)",
+		"thought",
+		"run(c1 c2)",
+		"answer(Found it.)",
+		"run(c3)",
+		"answer(Done.)",
+	]);
+	assert.deepEqual(shape(rowsOf(state, 4)), [
+		"edge",
+		"user(fix it)",
+		"thought",
+		"step",
+		"step",
+		"answer(Found it.)",
+		"step",
+		"answer(Done.)",
+	]);
+});
+
+test("only the branch from the leaf shows", () => {
+	const entries: SessionEntry[] = [
+		...chain(user(1, "first"), assistant(2, [text("A")])),
+		{ type: "message", id: "b1", parentId: "e1", timestamp: "", message: assistant(3, [text("B")]) },
+	];
+	assert.deepEqual(shape(rowsOf(createConversation(snapshotOf(entries)))), ["edge", "user(first)", "answer(B)"]);
+	assert.deepEqual(shape(rowsOf(createConversation(snapshotOf(entries, { leafId: "e2" })))), [
+		"edge",
+		"user(first)",
+		"answer(A)",
+	]);
+});
+
+test("a call's status follows its result, then its execution, then the run", () => {
+	const entries = chain(
+		user(1, "go"),
+		assistant(2, [call("ok", "bash"), call("bad", "bash"), call("live", "bash"), call("waiting", "bash")]),
+		toolResult(3, "ok", "fine"),
+		toolResult(4, "bad", "exit 1", { isError: true }),
+	);
+	const start = createConversation(running(snapshotOf(entries)));
+	const state = agentEvents(1, {
+		type: "tool_execution_update",
+		toolCallId: "live",
+		toolName: "bash",
+		args: {},
+		partialResult: { content: [{ type: "text", text: "so far" }], details: undefined },
+	}).reduce(applyEvent, start);
+	const run = rowsOf(state)[2];
+	assert.ok(run?.kind === "run" && run.going);
+	const calls = run.steps as Call[];
+	assert.deepEqual(
+		calls.map((each) => each.status),
+		["done", "failed", "running", "running"],
+	);
+	assert.deepEqual(calls[2]?.content, [{ type: "text", text: "so far" }]);
+	// The same calls once the run was stopped: what has no result was stopped with it.
+	const stopped = rowsOf(createConversation(snapshotOf(entries)))[2];
+	assert.deepEqual(stopped?.kind === "run" && stopped.steps.map((each) => (each as Call).status), [
+		"done",
+		"failed",
+		"stopped",
+		"stopped",
+	]);
+});
+
+test("a script's calls are steps of its call, never rows", () => {
+	const entries = chain(user(1, "go"), assistant(2, [call("s", "codemode", { code: "…" })]));
+	const state = agentEvents(
+		1,
+		{ type: "tool_execution_start", toolCallId: "s", toolName: "codemode", args: { code: "…" } },
+		{
+			type: "tool_execution_start",
+			toolCallId: "s/1",
+			toolName: "bash",
+			args: { command: "ls" },
+			parentToolCallId: "s",
+		},
+		{ type: "tool_execution_start", toolCallId: "s/2", toolName: "read", args: { path: "a" }, parentToolCallId: "s" },
+	).reduce(applyEvent, createConversation(running(snapshotOf(entries))));
+	const rows = rowsOf(state);
+	assert.deepEqual(shape(rows), ["edge", "user(go)", "run(s)*"]);
+	const script = rows[2]?.kind === "run" ? (rows[2].steps[0] as Call) : undefined;
+	assert.deepEqual(
+		script?.nested.map((each) => [each.id, each.name, each.status]),
+		[
+			["s/1", "bash", "running"],
+			["s/2", "read", "running"],
+		],
+	);
+
+	// Once settled, the script's result records them.
+	const settled = chain(
+		user(1, "go"),
+		assistant(2, [call("s", "codemode")]),
+		toolResult(3, "s", "", {
+			nestedCalls: { complete: true, calls: [{ id: "s/1", name: "bash", status: "error", error: "exit 2" }] },
+		}),
+	);
+	const done = rowsOf(createConversation(snapshotOf(settled)))[2];
+	const recorded = done?.kind === "run" ? (done.steps[0] as Call).nested[0] : undefined;
+	assert.deepEqual([recorded?.status, recorded?.content], ["failed", [{ type: "text", text: "exit 2" }]]);
+});
+
+test("the message being written shows as it stands; a call's arguments as far as they are written", () => {
+	const start = createConversation(running(snapshotOf(chain(user(1, "go")))));
+	assert.deepEqual(shape(rowsOf(start)), ["edge", "user(go)", "run()*"]);
+	const thinks = agentEvents(
+		1,
+		{ type: "message_start", message: assistant(2, [], { stopReason: "pending" }) },
+		update({ type: "thinking_start", contentIndex: 0 }),
+		update({ type: "thinking_delta", contentIndex: 0, delta: "hm" }),
+	).reduce(applyEvent, start);
+	const waiting = rowsOf(start)[2]!;
+	const thinking = rowsOf(thinks)[2]!;
+	// The line that waited is the line the steps come on.
+	assert.equal(thinking.key, waiting.key);
+	assert.deepEqual(thinking.kind === "run" && thinking.steps.map((step) => step.kind === "thought" && step.writing), [
+		true,
+	]);
+
+	const writes = agentEvents(
+		10,
+		update({ type: "toolcall_start", contentIndex: 1, id: "c1", toolName: "write" }),
+		update({ type: "toolcall_delta", contentIndex: 1, delta: '{"path":"a.ts","content":"let x' }),
+	).reduce(applyEvent, thinks);
+	const run = rowsOf(writes)[2];
+	const written = run?.kind === "run" ? (run.steps[1] as Call) : undefined;
+	assert.deepEqual([written?.status, written?.args], ["writing", { path: "a.ts", content: "let x" }]);
+
+	const answers = agentEvents(
+		20,
+		{ type: "message_end", message: wrote },
+		{ type: "entry_appended", entry: { type: "message", id: "e2", parentId: "e1", timestamp: "", message: wrote } },
+		{ type: "message_start", message: assistant(3, [], { stopReason: "pending" }) },
+		update({ type: "text_start", contentIndex: 0 }),
+		update({ type: "text_delta", contentIndex: 0, delta: "All" }),
+	).reduce(applyEvent, writes);
+	const rows = rowsOf(answers);
+	assert.deepEqual(shape(rows), ["edge", "user(go)", "run(t:2 c1)", "answer(All)"]);
+	assert.equal(rows[3]?.kind === "answer" && rows[3].writing, true);
+});
+const wrote = assistant(2, [thinking("hm"), call("c1", "write")]);
+
+test("markers: a compaction where it happened, a changed model, a stop; a retried failure says nothing", () => {
+	const entries = chain(
+		{ type: "model_change", provider: "a", modelId: "one" },
+		{ type: "thinking_level_change", thinkingLevel: "high" },
+		user(1, "go"),
+		assistant(2, [text("A")]),
+		{ type: "compaction", summary: "so far", firstKeptEntryId: "e3", tokensBefore: 1000 },
+		{ type: "model_change", provider: "a", modelId: "two" },
+		{ type: "model_change", provider: "a", modelId: "one" },
+		{ type: "thinking_level_change", thinkingLevel: "low" },
+		user(3, "again"),
+		assistant(4, [], { stopReason: "error", errorMessage: "overloaded" }),
+		assistant(5, [text("B")], { stopReason: "aborted" }),
+		{ type: "branch_summary", fromId: "x", summary: "the other way" },
+		{ type: "label", targetId: "e3", label: "start" },
+		{ type: "something_new" } as never,
+		user(6, "more"),
+		assistant(7, [text("C")], { stopReason: "error", errorMessage: "no key" }),
+	);
+	const rows = rowsOf(createConversation(snapshotOf(entries)));
+	assert.deepEqual(shape(rows), [
+		"edge",
+		"user(go)",
+		"answer(A)",
+		"marker(compacted)",
+		// Back at the model it had: only the level changed.
+		"marker(thinking)",
+		"user(again)",
+		"answer(B)",
+		"marker(stopped)",
+		"marker(branch)",
+		"user(more)",
+		"answer(C)",
+		"failed",
+	]);
+	assert.deepEqual(rows.at(-1), { kind: "failed", key: "fail:7", reason: "error", message: "no key" });
+});
+
+test("the live tail: a compaction, a retry in place of its failure, queued messages", () => {
+	const snapshot = snapshotOf(
+		chain(user(1, "go"), assistant(2, [], { stopReason: "error", errorMessage: "overloaded" })),
+	);
+	const retry = { attempt: 1, maxAttempts: 3, until: 99, error: "overloaded" };
+	const state = createConversation({
+		...snapshot,
+		state: {
+			...snapshot.state,
+			activity: { ...snapshot.state.activity, compacting: "threshold", retry },
+			queue: { steering: ["a"], followUp: ["b"] },
+		},
+	});
+	const rows = conversationRows(state, 2, new KeptValues(), ["c"]);
+	assert.deepEqual(shape(rows), ["edge", "user(go)", "compacting", "retry", "queued", "queued", "queued"]);
+	assert.deepEqual(
+		rows.slice(4).map((row) => row.kind === "queued" && [row.mode, row.text]),
+		[
+			["steer", "a"],
+			["followUp", "b"],
+			["held", "c"],
+		],
+	);
+});
+
+test("messages of other kinds: a custom one only when displayed, the person's bash, a skill's call", () => {
+	const entries = chain(
+		user(
+			1,
+			'<skill name="pdf" location="/skills/pdf/SKILL.md">\nReferences are relative to /skills/pdf.\n\nRead it.\n</skill>\n\nmerge these',
+		),
+		{ type: "custom_message", customType: "note", content: "shown", display: true },
+		{ type: "custom_message", customType: "note", content: "hidden", display: false },
+		{
+			role: "bashExecution",
+			command: "ls",
+			output: "a",
+			exitCode: 1,
+			cancelled: false,
+			truncated: false,
+			timestamp: 2,
+			excludeFromContext: true,
+		},
+		{ role: "system", content: "prompt", timestamp: 3 },
+	);
+	const rows = rowsOf(createConversation(snapshotOf(entries)));
+	assert.deepEqual(shape(rows), ["edge", "user(merge these)", "custom", "bash"]);
+	assert.equal(rows[1]?.kind === "user" && rows[1].skill, "pdf");
+	assert.deepEqual(rows[3]?.kind === "bash" && [rows[3].command, rows[3].exitCode, rows[3].excluded], ["ls", 1, true]);
+});
+
+test("an unchanged row is the same object in the next pass", () => {
+	const kept = new KeptValues();
+	const start = createConversation(running(snapshotOf(TURN)));
+	const before = conversationRows(start, 2, kept);
+	const after = conversationRows(
+		agentEvents(1, {
+			type: "message_start",
+			message: assistant(8, [text("More")], { stopReason: "pending" }),
+		}).reduce(applyEvent, start),
+		2,
+		kept,
+	);
+	assert.equal(after.length, before.length + 1);
+	for (const [index, row] of before.entries()) assert.equal(after[index], row);
+});

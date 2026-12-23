@@ -1,0 +1,11 @@
+/* The collapsed rail's top (rail-compact.tsx): New and Search one under the other, in the column the foot's controls
+ * stand in. Elanor's tokens only. */
+
+.top {
+	padding-inline: calc(
+		var(--rail-inset) -
+		(var(--semantic-dimension-size-small) - var(--semantic-dimension-size-icon)) /
+		2 +
+		var(--rail-row-start)
+	);
+}

@@ -1,0 +1,187 @@
+// Moves a conversation's state on by one event. Pure: the same state and event give the same state.
+
+import type { AssistantMessage, ToolCall } from "@earendil-works/pi-ai";
+import type {
+	Activity,
+	SessionEntry,
+	SessionEvent,
+	SessionState,
+	WireAgentEvent,
+	WireAssistantEvent,
+} from "../../../protocol/session.ts";
+import { type ConversationState, createConversation, type ToolRun } from "./state.ts";
+
+/** `state` after `event`. Events of another conversation, and those the state already has, change nothing. */
+export function applyEvent(state: ConversationState, event: SessionEvent): ConversationState {
+	if (event.conversation !== state.conversation || event.seq <= state.seq) return state;
+	const next = { ...state, seq: event.seq };
+	switch (event.type) {
+		case "agent":
+			return applyAgentEvent(next, event.event);
+		case "state":
+			return withSession(next, event.patch);
+		case "snapshot":
+			return {
+				...createConversation(event.snapshot),
+				seq: Math.max(event.seq, event.snapshot.seq),
+				editor: state.editor,
+			};
+		case "ui_request":
+			return { ...next, requests: [...state.requests, event.request] };
+		case "ui_dismiss":
+			return { ...next, requests: state.requests.filter((request) => request.id !== event.id) };
+		case "editor":
+			return { ...next, editor: { seq: event.seq, op: event.op, text: event.text } };
+		default:
+			return next;
+	}
+}
+
+function withSession(state: ConversationState, patch: Partial<SessionState>): ConversationState {
+	const session = { ...state.session, ...patch };
+	// A `!` command that starts has written nothing yet.
+	const started = session.activity.bash && !state.session.activity.bash;
+	return { ...state, session, bashOutput: started ? "" : state.bashOutput };
+}
+
+function withActivity(state: ConversationState, patch: Partial<Activity>): ConversationState {
+	return { ...state, session: { ...state.session, activity: { ...state.session.activity, ...patch } } };
+}
+
+function applyAgentEvent(state: ConversationState, event: WireAgentEvent): ConversationState {
+	switch (event.type) {
+		case "agent_start":
+			return { ...withActivity(state, { running: true }), failure: undefined };
+		case "agent_settled":
+			return { ...withActivity(state, { running: false }), streaming: undefined, streamingArgs: [] };
+		case "message_start":
+			return event.message.role === "assistant" ? { ...state, streaming: event.message, streamingArgs: [] } : state;
+		case "message_update":
+			return state.streaming === undefined ? state : applyDelta(state, state.streaming, event.assistantMessageEvent);
+		case "message_end":
+			// Its entry follows; until then the ended message stands where it was written.
+			return event.message.role === "assistant" ? { ...state, streaming: event.message, streamingArgs: [] } : state;
+		case "tool_execution_start":
+			return withRun(state, {
+				id: event.toolCallId,
+				name: event.toolName,
+				args: event.args,
+				parent: event.parentToolCallId,
+				status: "running",
+				result: undefined,
+				durationMs: undefined,
+			});
+		case "tool_execution_update":
+			return withRun(state, {
+				id: event.toolCallId,
+				name: event.toolName,
+				args: event.args,
+				parent: event.parentToolCallId,
+				status: "running",
+				result: event.partialResult,
+				durationMs: undefined,
+			});
+		case "tool_execution_end":
+			return withRun(state, {
+				id: event.toolCallId,
+				name: event.toolName,
+				args: state.runs.get(event.toolCallId)?.args,
+				parent: event.parentToolCallId,
+				status: event.isError ? "failed" : "done",
+				result: event.result,
+				durationMs: event.durationMs,
+			});
+		case "queue_update":
+			return {
+				...state,
+				session: { ...state.session, queue: { steering: [...event.steering], followUp: [...event.followUp] } },
+			};
+		case "compaction_start":
+			return { ...withActivity(state, { compacting: event.reason }), failure: undefined };
+		case "compaction_end":
+			return {
+				...withActivity(state, { compacting: undefined }),
+				failure: event.aborted ? undefined : event.errorMessage,
+			};
+		case "entry_appended":
+			return appendEntry(state, event.entry);
+		case "session_info_changed":
+			return { ...state, session: { ...state.session, name: event.name } };
+		case "thinking_level_changed":
+			return { ...state, session: { ...state.session, thinkingLevel: event.level } };
+		case "bash_execution_update":
+			return { ...state, bashOutput: (state.bashOutput ?? "") + event.delta };
+		default:
+			return state;
+	}
+}
+
+function withRun(state: ConversationState, run: ToolRun): ConversationState {
+	return { ...state, runs: new Map(state.runs).set(run.id, run) };
+}
+
+/** `entry` appended at the leaf, or in the place of the entry with its id. */
+function appendEntry(state: ConversationState, entry: SessionEntry): ConversationState {
+	const at = state.entries.findIndex((each) => each.id === entry.id);
+	if (at >= 0) return { ...state, entries: state.entries.with(at, entry) };
+	const message = entry.type === "message" ? entry.message : undefined;
+	const written = message?.role === "assistant" && message.timestamp === state.streaming?.timestamp;
+	return {
+		...state,
+		entries: [...state.entries, entry],
+		leafId: entry.id,
+		streaming: written ? undefined : state.streaming,
+		bashOutput: message?.role === "bashExecution" ? undefined : state.bashOutput,
+	};
+}
+
+function applyDelta(state: ConversationState, message: AssistantMessage, delta: WireAssistantEvent): ConversationState {
+	const content = [...message.content];
+	const args = [...state.streamingArgs];
+	switch (delta.type) {
+		case "text_start":
+			content[delta.contentIndex] = { type: "text", text: "" };
+			break;
+		case "text_delta": {
+			const part = content[delta.contentIndex];
+			if (part?.type === "text") content[delta.contentIndex] = { ...part, text: part.text + delta.delta };
+			break;
+		}
+		case "text_end": {
+			const part = content[delta.contentIndex];
+			if (part?.type === "text") content[delta.contentIndex] = { ...part, text: delta.content };
+			break;
+		}
+		case "thinking_start":
+			content[delta.contentIndex] = { type: "thinking", thinking: "" };
+			break;
+		case "thinking_delta": {
+			const part = content[delta.contentIndex];
+			if (part?.type === "thinking")
+				content[delta.contentIndex] = { ...part, thinking: part.thinking + delta.delta };
+			break;
+		}
+		case "thinking_end": {
+			const part = content[delta.contentIndex];
+			if (part?.type === "thinking") content[delta.contentIndex] = { ...part, thinking: delta.content };
+			break;
+		}
+		case "toolcall_start": {
+			const call: ToolCall = { type: "toolCall", id: delta.id, name: delta.toolName, arguments: {} };
+			content[delta.contentIndex] = call;
+			args[delta.contentIndex] = "";
+			break;
+		}
+		case "toolcall_delta":
+			args[delta.contentIndex] = (args[delta.contentIndex] ?? "") + delta.delta;
+			break;
+		case "toolcall_end":
+			content[delta.contentIndex] = delta.toolCall;
+			args[delta.contentIndex] = undefined;
+			break;
+		default:
+			// `start`, `done` and `error`: the message's start and end say the same.
+			return state;
+	}
+	return { ...state, streaming: { ...message, content }, streamingArgs: args };
+}

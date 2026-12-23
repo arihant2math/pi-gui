@@ -1,0 +1,5 @@
+/* The element around the whole page (world.tsx): no box of its own, so the frame inside is the root's child in layout. */
+
+.world {
+	display: contents;
+}

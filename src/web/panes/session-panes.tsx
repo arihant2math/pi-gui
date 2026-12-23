@@ -1,0 +1,98 @@
+// A session's pane grid (after Pi Roam's `PaneLayout`, apps/roam/plugins/layout/pane-layout.tsx, and its coding app's
+// session area): the conversation first, titled "Chat" and never closed, and beside it the registered views the
+// session has open. Its form is the viewport's: splits and tabs from 48rem, one pane at a time under chips on a
+// phone; both show the same tree, kept per session on this device.
+
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { ViewBoundary } from "../app/view-boundary.tsx";
+import { useNarrowViewport } from "../kit/viewport.ts";
+import { AddView } from "./add-view.tsx";
+import { messages } from "./messages.ts";
+import type { Pane } from "./pane.ts";
+import { PaneChips } from "./pane-chips.tsx";
+import { PaneContents, usePaneElements } from "./pane-hosts.tsx";
+import { PaneSplits } from "./pane-splits.tsx";
+import { type Panes, PanesContext, paneView } from "./panes.ts";
+import { CONVERSATION, paneId, viewOf } from "./session-layout.ts";
+import styles from "./session-panes.module.css";
+import { groupsOf, type PaneGroupId, type PaneId, panesOf, zoomedGroup } from "./tree.ts";
+import { useFocusFollows } from "./use-focus-follows.ts";
+import { usePaneCommands } from "./use-pane-commands.ts";
+import { useSessionLayout } from "./use-session-layout.ts";
+
+/**
+ * A session's pane grid: the conversation first, registered views beside it. Provides `PanesContext` to everything
+ * inside, the conversation too.
+ */
+export function SessionPanes({ session, conversation }: { session: string; conversation: ReactNode }): ReactNode {
+	// Another session is another grid: no pane's content or focus carries over.
+	return <Grid conversation={conversation} key={session} session={session} />;
+}
+
+function Grid({ session, conversation }: { session: string; conversation: ReactNode }) {
+	const layout = useSessionLayout(session);
+	const { tree, focused, open, close, change } = layout;
+	const narrow = useNarrowViewport();
+	const root = useRef<HTMLDivElement>(null);
+	const order = panesOf(tree);
+	const panes = new Map(order.map((pane) => [pane, drawn(pane, session, conversation)]));
+	// Shown: on a phone the focused pane alone, else each group's tab in use; a pane not shown is mounted only where
+	// it is kept.
+	const shown = narrow ? [focused] : groupsOf(tree).map((group) => group.active);
+	const mounted = order.filter((pane) => shown.includes(pane) || panes.get(pane)?.keepMounted === true);
+	const elementOf = usePaneElements(mounted);
+	usePaneCommands(layout, panes, !narrow);
+	useFocusFollows(root, tree, focused);
+	// The focus moved to a pane of another group: the zoom ends.
+	const leftZoom = zoomedGroup(tree)?.tabs.includes(focused) === false;
+	useEffect(() => {
+		if (leftZoom) change({ kind: "zoom", pane: null });
+	}, [leftZoom, change]);
+	const api = useMemo<Panes>(
+		() => ({
+			open: (kind, target) => open(paneId(kind, target)),
+			close: (kind, target) => close([paneId(kind, target)]),
+		}),
+		[open, close],
+	);
+	const kinds = new Set(order.map((pane) => viewOf(pane).kind));
+	const groupEnd = (group: PaneGroupId) => (
+		<AddView onAdd={(kind) => open(paneId(kind, undefined), group)} open={kinds} />
+	);
+	const Form = narrow ? PaneChips : PaneSplits;
+	return (
+		<PanesContext value={api}>
+			<div className={styles.grid} data-form={narrow ? "chips" : "splits"} data-pane-grid="" ref={root}>
+				<Form elementOf={elementOf} groupEnd={groupEnd} layout={layout} mounted={mounted} panes={panes} />
+				{/* After the form: a body holds its panes' elements before the panes' own effects run. */}
+				<PaneContents elementOf={elementOf} focused={focused} mounted={mounted} panes={panes} />
+			</div>
+		</PanesContext>
+	);
+}
+
+/** Pane `pane` of `session` as the grid draws it: the conversation, a registered view, or the words for a view gone. */
+function drawn(pane: PaneId, session: string, conversation: ReactNode): Pane {
+	// The conversation's draft and place live in the page: it stays mounted behind another tab.
+	if (pane === CONVERSATION) {
+		return { pane, title: messages.chat, closable: false, keepMounted: true, content: conversation };
+	}
+	const { kind, target } = viewOf(pane);
+	const view = paneView(kind);
+	if (view === undefined) {
+		const content = <p className={styles.unavailable}>{messages.viewNotAvailable}</p>;
+		return { pane, title: messages.notAvailable, closable: true, keepMounted: false, content };
+	}
+	return {
+		pane,
+		title: view.title,
+		icon: view.icon,
+		closable: true,
+		keepMounted: view.keepMounted === true,
+		content: (
+			<ViewBoundary code={[pane]}>
+				<view.component session={session} target={target} />
+			</ViewBoundary>
+		),
+	};
+}

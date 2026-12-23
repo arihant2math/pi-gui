@@ -1,0 +1,10 @@
+/* A request's countdown (countdown.tsx): figures of one width, in the warning colour for its last seconds. Elanor's
+ * tokens only. */
+
+.countdown {
+	font-variant-numeric: tabular-nums;
+}
+
+.countdown[data-ending] {
+	color: var(--semantic-color-text-warning);
+}

@@ -1,0 +1,24 @@
+/* The options of a choice (select-request.tsx): a list between two hairlines, each option a button as wide as the
+ * card with its words at the start, wrapping. A long list scrolls by itself, so the question and Cancel stay in view. Elanor's tokens only. */
+
+.options {
+	display: flex;
+	flex-direction: column;
+	flex: none;
+	max-block-size: min(20rem, 40dvh);
+	margin: 0;
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	padding-inline: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	border-block: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	list-style: none;
+}
+
+.option {
+	inline-size: 100%;
+	justify-content: flex-start;
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}

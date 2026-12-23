@@ -1,0 +1,73 @@
+/*
+ * A script's calls in its step: one line each, the call's icon and words as a step's title has them (the timeline's
+ * sizes), how it ended and its time at the line's end, never cut. A call under way has its icon breathing, a failed
+ * one its icon in the negative colour, as a step's. Elanor's tokens only.
+ */
+
+.calls {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.call {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-typography-ui-primary-font-weight);
+}
+
+.icon {
+	display: flex;
+	flex: none;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.icon svg {
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+}
+
+.call[data-status="failed"] .icon {
+	color: var(--semantic-color-icon-negative);
+}
+
+.call[data-status="running"] .icon {
+	color: var(--semantic-color-icon-primary);
+	animation: breathe var(--semantic-transition-pulse-duration) var(--semantic-transition-pulse-timing-function)
+		infinite alternate;
+}
+
+@keyframes breathe {
+	to {
+		opacity: var(--semantic-number-opacity-disabled);
+	}
+}
+
+.words {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.end {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.call[data-status="running"] .icon {
+		animation: none;
+	}
+}

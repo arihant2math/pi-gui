@@ -1,0 +1,16 @@
+/* The form of a request's card (answer-form.tsx): its fields one under the other, then its buttons side by side at
+ * the end, wrapping where the card is narrow. Elanor's tokens only. */
+
+.form {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-large);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-control-gap-medium);
+}

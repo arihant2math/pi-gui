@@ -1,0 +1,26 @@
+/* The fixture page's list (main.tsx): the groups in columns, each a heading over its fixtures' links. The list
+ * scrolls; the document never does. Elanor's tokens only. */
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	block-size: 100%;
+	padding: var(--semantic-dimension-space-padding-xx-large);
+	overflow: auto;
+}
+
+.group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.group ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-medium);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}

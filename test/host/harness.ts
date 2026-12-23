@@ -1,0 +1,190 @@
+// Starts the real host for a test, the way the server does, with nothing of the person's: a temporary home, agent
+// dir and folder, pi offline, and a scripted model in place of a provider.
+
+import { type ChildProcess, fork } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { FauxContentBlock, ToolCall } from "@earendil-works/pi-ai";
+import type { FromHost, HostStart, ToHost } from "../../src/protocol/host.ts";
+import type { SessionMethods, SessionSummary } from "../../src/protocol/methods.ts";
+import type { SessionEntry, SessionEvent, SessionSnapshot, WireAgentEvent } from "../../src/protocol/session.ts";
+
+const MAIN = fileURLToPath(new URL("../../src/host/main.ts", import.meta.url));
+
+/** One scripted answer of the model. */
+export interface Reply {
+	content: FauxContentBlock[];
+	stopReason?: "stop" | "toolUse" | "error";
+	errorMessage?: string;
+}
+
+/** A reply that is only text. */
+export function says(text: string): Reply {
+	return { content: [{ type: "text", text }] };
+}
+
+/** A reply that calls one tool. */
+export function calls(name: string, args: ToolCall["arguments"]): Reply {
+	return { content: [{ type: "toolCall", id: `call-${name}`, name, arguments: args }], stopReason: "toolUse" };
+}
+
+type Params<M extends keyof SessionMethods> = Omit<SessionMethods[M]["params"], "session">;
+
+/** A running host and what it has sent. */
+export interface TestHost {
+	/** The folder the session works in. */
+	cwd: string;
+	agentDir: string;
+	ready: Extract<FromHost, { type: "ready" }>;
+	/** Every event of the main conversation so far, in order. */
+	events: SessionEvent[];
+	replaced: string[];
+	summaries: (Partial<SessionSummary> & { id: string })[];
+	request<M extends keyof SessionMethods>(method: M, params: Params<M>): Promise<SessionMethods[M]["result"]>;
+	/** The first event not yet waited for that `match` accepts; events before it are passed over. */
+	until(match: (event: SessionEvent) => boolean): Promise<SessionEvent>;
+	/** Wait for the agent event of this type. */
+	agent<T extends WireAgentEvent["type"]>(type: T): Promise<Extract<WireAgentEvent, { type: T }>>;
+	stop(): Promise<void>;
+}
+
+/** What a test fixes before its host starts. */
+export interface Setup {
+	replies?: Reply[];
+	tokensPerSecond?: number;
+	/** Defaults to a new session in the temporary folder. */
+	start?: (cwd: string) => HostStart;
+	/** Put files into the agent dir and the folder first. */
+	prepare?: (dirs: { agentDir: string; cwd: string }) => void;
+}
+
+/** Start a host and wait until it is ready. */
+export async function startHost(setup: Setup = {}): Promise<TestHost> {
+	const root = mkdtempSync(join(tmpdir(), "pi-gui-host-"));
+	const agentDir = join(root, "agent");
+	const cwd = join(root, "project");
+	mkdirSync(agentDir);
+	mkdirSync(cwd);
+	setup.prepare?.({ agentDir, cwd });
+	const script = join(root, "script.json");
+	writeFileSync(script, JSON.stringify({ tokensPerSecond: setup.tokensPerSecond, replies: setup.replies ?? [] }));
+
+	const child: ChildProcess = fork(MAIN, {
+		cwd,
+		serialization: "advanced",
+		env: {
+			PATH: process.env.PATH,
+			HOME: root,
+			PI_CODING_AGENT_DIR: agentDir,
+			PI_OFFLINE: "1",
+			PI_GUI_FAUX: script,
+		},
+	});
+
+	const events: SessionEvent[] = [];
+	const replaced: string[] = [];
+	const summaries: TestHost["summaries"] = [];
+	const answers = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+	let waiting: (() => void) | undefined;
+	let cursor = 0;
+	let nextId = 0;
+	let ready: (message: TestHost["ready"]) => void = () => {};
+	const whenReady = new Promise<TestHost["ready"]>((resolve, reject) => {
+		ready = resolve;
+		child.once("exit", (code) => reject(new Error(`The host exited with ${code} before it was ready.`)));
+	});
+
+	child.on("message", (message: FromHost) => {
+		switch (message.type) {
+			case "ready":
+				ready(message);
+				break;
+			case "response": {
+				const { response } = message;
+				const answer = answers.get(response.id);
+				answers.delete(response.id);
+				if (response.ok) answer?.resolve(response.result);
+				else answer?.reject(new Error(response.error));
+				break;
+			}
+			case "push":
+				if (message.push.event === "session.replaced") replaced.push((message.push.data as { to: string }).to);
+				else if ((message.push.data as SessionEvent).conversation === "main")
+					events.push(message.push.data as SessionEvent);
+				waiting?.();
+				break;
+			case "summary":
+				summaries.push(message.summary);
+				break;
+		}
+	});
+
+	const post = (message: ToHost) => child.send(message);
+	post({ type: "start", start: setup.start?.(cwd) ?? { kind: "new", cwd } });
+
+	const until: TestHost["until"] = async (match) => {
+		for (;;) {
+			while (cursor < events.length) {
+				const event = events[cursor++];
+				if (match(event)) return event;
+			}
+			await new Promise<void>((resolve) => {
+				waiting = resolve;
+			});
+		}
+	};
+
+	return {
+		cwd,
+		agentDir,
+		ready: await whenReady,
+		events,
+		replaced,
+		summaries,
+		request: (method, params) =>
+			new Promise((resolve, reject) => {
+				const id = nextId++;
+				answers.set(id, { resolve: resolve as (value: unknown) => void, reject });
+				post({ type: "request", request: { id, method, params: { session: "", ...params } as never } });
+			}),
+		until,
+		agent: async (type) => {
+			const event = await until((each) => each.type === "agent" && each.event.type === type);
+			return (event as Extract<SessionEvent, { type: "agent" }>).event as never;
+		},
+		stop: async () => {
+			const exited = new Promise((resolve) => child.once("exit", resolve));
+			// A host that does not end by itself fails the test instead of hanging it.
+			const killer = setTimeout(() => child.kill("SIGKILL"), 5000);
+			child.disconnect();
+			const code = await exited;
+			clearTimeout(killer);
+			rmSync(root, { recursive: true, force: true });
+			if (code !== 0) throw new Error(`The host ended with ${code}.`);
+		},
+	};
+}
+
+/** The entries and leaf a page would hold after starting from `snapshot` and applying `events`. */
+export function replay(
+	snapshot: SessionSnapshot,
+	events: SessionEvent[],
+): { entries: SessionEntry[]; leafId: string | null } {
+	let entries = [...snapshot.entries];
+	let leafId = snapshot.leafId;
+	let seq = snapshot.seq;
+	for (const event of events) {
+		if (event.seq <= seq) continue;
+		seq = event.seq;
+		if (event.type === "snapshot") {
+			entries = [...event.snapshot.entries];
+			leafId = event.snapshot.leafId;
+		} else if (event.type === "agent" && event.event.type === "entry_appended") {
+			entries.push(event.event.entry);
+			leafId = event.event.entry.id;
+		}
+	}
+	return { entries, leafId };
+}

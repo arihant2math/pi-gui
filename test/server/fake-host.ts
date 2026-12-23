@@ -1,0 +1,72 @@
+// A host that owns no pi session but speaks the host protocol, so the supervisor can be tested alone.
+//
+// It answers a snapshot of its session file, and a few methods stand for what a real host does: `session.prompt`
+// pushes an event and a summary, `session.fork` replaces the session, `session.reload` makes the host fall over.
+// It has no work of its own, so it says it is idle as soon as the last page stops following it.
+
+import { emptyState, readSnapshot } from "../../src/host/snapshot.ts";
+import type { FromHost, ToHost } from "../../src/protocol/host.ts";
+import type { SessionSnapshot } from "../../src/protocol/session.ts";
+
+const send = (message: FromHost) => process.send?.(message);
+let snapshot: SessionSnapshot;
+let watched = false;
+
+process.on("message", async (message: ToHost) => {
+	if (message.type === "start") {
+		const { start } = message;
+		if (start.kind === "open") snapshot = await readSnapshot(start.file);
+		else {
+			snapshot = {
+				sessionId: "made-by-the-fake-host",
+				conversation: "main",
+				file: undefined,
+				cwd: process.cwd(),
+				header: undefined,
+				entries: [],
+				leafId: null,
+				state: emptyState(),
+				streaming: undefined,
+				requests: [],
+				seq: 0,
+				live: false,
+			};
+		}
+		snapshot.live = true;
+		send({ type: "ready", session: snapshot.sessionId, file: snapshot.file, cwd: snapshot.cwd });
+		return;
+	}
+	if (message.type === "watched") {
+		if (watched && !message.watched) send({ type: "idle" });
+		watched = message.watched;
+	}
+	if (message.type !== "request") return;
+	const { id, method, params } = message.request;
+	const answer = (result: unknown) => send({ type: "response", response: { id, ok: true, result } as never });
+	switch (method) {
+		case "session.snapshot":
+			return answer(snapshot);
+		case "session.lastAnswer":
+			return answer({ text: "said by the fake host" });
+		case "session.prompt": {
+			const { text } = params as { text: string };
+			const session = snapshot.sessionId;
+			send({ type: "summary", summary: { id: session, status: "working" } });
+			const data = { conversation: "main", seq: 1, type: "notify", level: "info", message: text } as const;
+			send({ type: "push", push: { event: "session.event", session, data } });
+			return answer({ disposition: "started" });
+		}
+		case "session.fork": {
+			const to = `${snapshot.sessionId}-fork`;
+			send({ type: "push", push: { event: "session.replaced", session: snapshot.sessionId, data: { to } } });
+			snapshot = { ...snapshot, sessionId: to, file: undefined };
+			return answer({ cancelled: false, session: to, editorText: undefined });
+		}
+		case "session.reload":
+			console.error("the fake host fell over");
+			process.exit(3);
+			break;
+		default:
+			send({ type: "response", response: { id, ok: false, error: "The fake host has no such method." } });
+	}
+});

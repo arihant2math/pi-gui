@@ -5,8 +5,8 @@
 // stream of events of the same shapes, so the page draws all of them with the same code.
 
 import type { AgentMessage, ThinkingLevel } from "@earendil-works/pi-agent-core";
-import type { AssistantMessage, AssistantMessageEvent } from "@earendil-works/pi-ai";
-import type { AgentSessionEvent, SessionEntry, SessionHeader, SessionStats } from "@earendil-works/pi-coding-agent";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
+import type { JsonAgentSessionEvent, SessionEntry, SessionHeader, SessionStats } from "@earendil-works/pi-coding-agent";
 
 /** Which line of talk in a session: the main one, the side chat, or a subagent by its id. */
 export type ConversationId = "main" | "side" | `agent:${string}`;
@@ -35,6 +35,8 @@ export interface SessionSnapshot {
 	state: SessionState;
 	/** The assistant message being written right now, if any. */
 	streaming: AssistantMessage | undefined;
+	/** What the host waits for the person to decide, oldest first. */
+	requests: UiRequest[];
 	/** Events at or below this number are already in the snapshot. */
 	seq: number;
 	/** False for the server's read-only snapshot of a session no host has opened yet. */
@@ -194,10 +196,17 @@ export interface SessionState {
 	projectTrusted: boolean;
 }
 
-/** One of pi's session events as the wire carries it: `message_update` holds only its delta. */
-export type WireAgentEvent =
-	| Exclude<AgentSessionEvent, { type: "message_update" }>
-	| { type: "message_update"; assistantMessageEvent: AssistantMessageEvent; parentToolCallId?: string };
+/**
+ * One of pi's session events as the wire carries it, which is how pi's own JSON mode sends them: `message_update` holds
+ * its delta and the usage so far, not the growing message, and a tool call's start names the call.
+ *
+ * `entry_appended` comes for every entry the session gains, messages included, right after the event that made it
+ * (pi itself announces only some). An entry's images are `WireImage`s.
+ */
+export type WireAgentEvent = JsonAgentSessionEvent;
+
+/** The delta of a `message_update`. */
+export type WireAssistantEvent = Extract<WireAgentEvent, { type: "message_update" }>["assistantMessageEvent"];
 
 /** One question of a form the agent asks the person. */
 export type FormQuestion =
@@ -232,7 +241,7 @@ export type SessionEvent = { conversation: ConversationId; seq: number } & (
 	/** The conversation changed in a way events do not describe: a reload, a tree move, a compaction. */
 	| { type: "snapshot"; snapshot: SessionSnapshot }
 	| { type: "ui_request"; request: UiRequest }
-	/** A request ended without the person: it timed out, or its asker gave up. */
+	/** A request is over: it was answered (in any window), it timed out, or its asker gave up. */
 	| { type: "ui_dismiss"; id: string }
 	| { type: "notify"; level: "info" | "warning" | "error"; message: string }
 	/** An extension put text into the composer. */

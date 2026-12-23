@@ -1,0 +1,105 @@
+// The host supervisor against a fake host: opening, relaying, pushes, an idle host, replacement, an unexpected exit,
+// creation, deletion.
+
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { after, before, test } from "node:test";
+import { type Client, type Harness, start, writeSession } from "./harness.ts";
+
+let server: Harness;
+let page: Client;
+const files: Record<string, string> = {};
+before(async () => {
+	// No `trash` command: deleting a session must not reach the real trash from a test.
+	process.env.PATH = "";
+	server = await start((agentDir) => {
+		for (const id of ["one", "two", "three"]) {
+			files[id] = writeSession(agentDir, { id, cwd: "/projects/kernel", turns: [["Hello", "Hello."]] });
+		}
+	});
+	page = await server.connect();
+});
+after(() => server.close());
+
+/** Open a session and wait until its host has answered the live snapshot. */
+async function open(session: string) {
+	const snapshot = await page.call("sessions.open", { session });
+	const live = await page.pushed("session.event", ({ data }) => data.type === "snapshot");
+	return { snapshot, live };
+}
+
+test("sessions.open answers the file's snapshot at once and the host's when it is ready", async () => {
+	const { snapshot, live } = await open("one");
+	assert.equal(snapshot.live, false);
+	assert.equal(snapshot.entries.length, 2);
+	assert.equal(live.session, "one");
+	assert.ok(live.data.type === "snapshot" && live.data.snapshot.live);
+});
+
+test("a session request is relayed to the host, and what the host pushes reaches the pages that follow", async () => {
+	assert.deepEqual(await page.call("session.lastAnswer", { session: "one" }), { text: "said by the fake host" });
+	await assert.rejects(page.call("session.share", { session: "one" }), /The fake host has no such method/);
+	await assert.rejects(page.call("session.lastAnswer", { session: "two" }), /That session isn't open/);
+
+	const bystander = await server.connect();
+	await page.call("session.prompt", { session: "one", text: "ping" });
+	const event = await page.pushed("session.event", ({ data }) => data.type === "notify");
+	assert.ok(event.data.type === "notify" && event.data.message === "ping");
+	// What the host says of its session shows in the index, for every page.
+	const working = ({ data }: { data: { upserts: { id: string; status?: string }[] } }) =>
+		data.upserts.some(({ id, status }) => id === "one" && status === "working");
+	await page.pushed("sessions.changed", working);
+	await bystander.pushed("sessions.changed", working);
+
+	// A page that follows the session too gets its pushes; one that stopped following does not.
+	await bystander.call("sessions.open", { session: "one" });
+	await page.call("sessions.close", { session: "one" });
+	await bystander.call("session.prompt", { session: "one", text: "pong" });
+	await bystander.pushed("session.event", ({ data }) => data.type === "notify" && data.message === "pong");
+	await page.call("sessions.list", null);
+	assert.deepEqual(page.received("session.event"), []);
+
+	// With its last follower gone the host says it is idle and is stopped; the index shows the session at rest.
+	page.forget();
+	bystander.close();
+	await page.pushed("sessions.changed", ({ data }) => data.upserts.some(({ id, status }) => id === "one" && !status));
+	await assert.rejects(page.call("session.lastAnswer", { session: "one" }), /That session isn't open/);
+});
+
+test("a replaced session is followed under its new id", async () => {
+	await open("two");
+	await page.call("session.fork", { session: "two", entryId: "e1", position: "before" });
+	const replaced = await page.pushed("session.replaced");
+	assert.deepEqual([replaced.session, replaced.data.to], ["two", "two-fork"]);
+	assert.deepEqual(await page.call("session.lastAnswer", { session: "two-fork" }), { text: "said by the fake host" });
+	await assert.rejects(page.call("session.lastAnswer", { session: "two" }), /That session isn't open/);
+});
+
+test("a host that ends unexpectedly closes the session with its last words", async () => {
+	await assert.rejects(page.call("session.reload", { session: "two-fork" }), /The session stopped/);
+	const closed = await page.pushed("session.closed");
+	assert.equal(closed.session, "two-fork");
+	assert.match(closed.data.error ?? "", /the fake host fell over/);
+});
+
+test("sessions.create starts a host in the folder and answers its live snapshot", async () => {
+	const snapshot = await page.call("sessions.create", { cwd: server.workDir });
+	assert.equal(snapshot.live, true);
+	assert.equal(snapshot.sessionId, "made-by-the-fake-host");
+	assert.match(snapshot.cwd, /work$/);
+	assert.deepEqual(await page.call("session.lastAnswer", { session: snapshot.sessionId }), {
+		text: "said by the fake host",
+	});
+});
+
+test("sessions.delete stops the session's host, then removes its file", async () => {
+	await open("three");
+	await page.call("sessions.delete", { session: "three" });
+	const closed = await page.pushed("session.closed", ({ session }) => session === "three");
+	assert.equal(closed.data.error, undefined);
+	assert.equal(existsSync(files.three as string), false);
+	assert.equal(
+		(await page.call("sessions.list", null)).some((session) => session.id === "three"),
+		false,
+	);
+});

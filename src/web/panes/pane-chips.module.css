@@ -1,0 +1,76 @@
+/* From Pi Roam (apps/roam/plugins/layout/pane-chips.module.css), without the swipe's touch actions, pane headers and
+   pending panes; a pane's own element is styled in pane-hosts.module.css.
+
+   The pane grid below 48rem of the viewport: Elanor's chips in a row that scrolls sideways, the shown pane filling the
+   rest. Elanor's tokens only. */
+.form {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+/* The chips' row: the chips, then the end of the shown pane's group, kept in sight. */
+.row {
+	align-items: center;
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	display: flex;
+	flex: none;
+	min-inline-size: 0;
+}
+
+.chips {
+	display: flex;
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	overflow-x: auto;
+	padding: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-small);
+	scrollbar-width: none;
+}
+
+.end {
+	display: flex;
+	flex: none;
+	padding-inline-end: var(--semantic-dimension-space-padding-small);
+}
+
+/* A chip's label as its tab's press area: the chip's own look, none of a button's. Its unseen area reaches the row's
+   edges, so a finger has the row's height to press. */
+.tab {
+	appearance: none;
+	background: none;
+	border: 0;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	margin: 0;
+	padding: 0;
+	position: relative;
+}
+
+.tab::after {
+	content: "";
+	inset-block: calc(-1 * var(--semantic-dimension-space-padding-x-small));
+	inset-inline: 0;
+	position: absolute;
+}
+
+.tab:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-ring) solid var(--semantic-color-focus-ring);
+	outline-offset: var(--semantic-dimension-border-width-focus-ring);
+}
+
+/* A pane's body is the query container of the view in it: a view's `@container` rule follows its pane's width. */
+.body {
+	container-type: inline-size;
+	flex: 1 1 auto;
+	min-block-size: 0;
+	overflow: auto;
+}
+
+/* Focused by a press (it takes no tab stop). */
+.body:focus {
+	outline: none;
+}

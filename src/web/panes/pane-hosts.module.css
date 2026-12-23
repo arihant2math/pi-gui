@@ -1,0 +1,12 @@
+/* A pane's own element in the body that shows it, and the command scope around its content (pane-hosts.tsx): neither
+ * has a box, so the view is laid out in the body itself; a pane kept mounted while another shows is not drawn.
+ * Elanor's tokens only. */
+
+.pane,
+.scope {
+	display: contents;
+}
+
+.pane[hidden] {
+	display: none;
+}

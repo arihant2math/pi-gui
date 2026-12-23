@@ -1,0 +1,21 @@
+/* A session's pane grid (session-panes.tsx): fills its place, its form chosen by the viewport; and the words a pane
+ * shows for a view nobody registered. Elanor's tokens only. */
+
+.grid {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	block-size: 100%;
+	min-block-size: 0;
+	min-inline-size: 0;
+	position: relative;
+}
+
+/* Starts where its tab's title does (`--pane-inset`, the group's; on a phone the inset of its own). */
+.unavailable {
+	margin: 0;
+	padding-block: var(--semantic-dimension-space-padding-large);
+	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-large));
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

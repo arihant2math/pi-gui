@@ -1,0 +1,27 @@
+/*
+ * Extensions' widgets beside the composer (`widgets.tsx`): secondary text where the footer's texts stand, on the
+ * field's text inset where the composer hangs and Elanor's footer inset inside the frame where it doesn't. Elanor's
+ * tokens only.
+ */
+
+.widgets {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-inline: max(
+		var(--composer-hang),
+		var(--composer-footer-inset, var(--semantic-dimension-space-padding-xx-small))
+	);
+}
+
+/* A widget's lines as its extension broke them; a long one wraps. Content text: it selects. */
+.widget {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}

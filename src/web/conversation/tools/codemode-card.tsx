@@ -1,0 +1,66 @@
+// codemode's card: "Ran a script" with the count of its calls, described by why it failed, else by what it is for
+// (its first line when that is a comment). Its step shows the script, the calls it made (`nested-calls.tsx`), then
+// its output without pi's header (`script-result.ts`). After Pi Roam's plugins/transcript/codemode-card.ts and
+// script-detail.tsx.
+
+import type { Call } from "../model/rows.ts";
+import { firstLine, resultDetail, resultTexts, stringArg } from "./call-text.ts";
+import { defineToolCard, type Label, type ToolCardCall } from "./card.ts";
+import { CodeBlock } from "./code-block.tsx";
+import { CallPictures, Note, Part } from "./detail-parts.tsx";
+import { messages } from "./messages.ts";
+import { NestedCalls } from "./nested-calls.tsx";
+import { type ScriptResult, scriptResult } from "./script-result.ts";
+
+function label(call: Call, verb: string): Label {
+	const count = call.nested.length;
+	return count === 0 ? { kind: "script", verb } : { kind: "script", verb, extra: messages.calls(count) };
+}
+
+function resultOf(call: Call): ScriptResult {
+	return scriptResult(resultTexts(call), call.status === "failed");
+}
+
+/** The line that sets a script's options, which says nothing of what it is for. */
+const OPTIONS = /^\/\/\s*@options\b/;
+
+/** What a script is for: its first line when that is a comment (`// …`). */
+function purpose(call: Call): string | undefined {
+	const first = (stringArg(call, "code") ?? "")
+		.split("\n")
+		.map((line) => line.trim())
+		.find((line) => line !== "" && !OPTIONS.test(line));
+	return first?.startsWith("//") ? first.replace(/^\/\/\s*/, "") : undefined;
+}
+
+defineToolCard("codemode", {
+	describe: (call) => label(call, messages.ranScript),
+	running: (call) => label(call, messages.runningScript),
+	description: (call) => firstLine(resultOf(call).error ?? "") ?? purpose(call),
+	summary: messages.ranScripts,
+	detail: ScriptDetail,
+});
+
+/** codemode's step: the script, its calls, its output and pictures, its error, then where its whole output is. */
+function ScriptDetail({ call, place }: ToolCardCall) {
+	const code = stringArg(call, "code");
+	const { output, error } = resultOf(call);
+	const failed = call.nested.filter((nested) => nested.status === "failed").length;
+	const spilled = resultDetail(call, "fullOutputPath");
+	return (
+		<>
+			{code === undefined ? null : (
+				<CodeBlock label={messages.script} code={code} language="javascript" keep="start" />
+			)}
+			{call.nested.length === 0 ? null : (
+				<Part label={messages.calls(call.nested.length, failed)}>
+					<NestedCalls calls={call.nested} place={place} />
+				</Part>
+			)}
+			{output === "" ? null : <CodeBlock label={messages.output} code={output} keep="end" />}
+			<CallPictures call={call} session={place.session} />
+			{error === undefined ? null : <CodeBlock label={messages.error} code={error} keep="start" error />}
+			{typeof spilled === "string" ? <Note>{messages.fullOutput(spilled)}</Note> : null}
+		</>
+	);
+}

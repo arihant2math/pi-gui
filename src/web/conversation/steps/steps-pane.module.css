@@ -1,0 +1,47 @@
+/*
+ * The Steps pane's layout (the timeline's look is its stand-in's, a step's code `code-block.module.css`'s): the run's
+ * steps with room around them, at the sides the pane's inset (less on a phone, where the pane's edge is the screen's);
+ * a thought's text as written, quiet; what the pane says without a run, on the same keylines. Elanor's tokens only.
+ * From Pi Roam's plugins/transcript/steps-view.module.css.
+ */
+
+.steps,
+.empty {
+	--steps-inset: calc(
+		var(--semantic-dimension-space-padding-medium) +
+		var(--semantic-dimension-space-padding-x-small)
+	);
+	min-inline-size: 0;
+	padding-inline: var(--pane-inset, var(--steps-inset));
+}
+
+/* A step's own padding (the timeline's) hangs past the keylines: its icon and its chevron stand on them. */
+.steps {
+	padding-block: var(--semantic-dimension-space-padding-medium);
+	padding-inline: calc(var(--pane-inset, var(--steps-inset)) - var(--semantic-dimension-space-padding-x-small));
+}
+
+@media (width < 48rem) {
+	.steps,
+	.empty {
+		--steps-inset: calc(
+			var(--semantic-dimension-space-padding-small) +
+			var(--semantic-dimension-space-padding-x-small)
+		);
+	}
+}
+
+/* Quieter than Elanor's own: the pane is empty, nothing is wrong. */
+.emptyWords {
+	color: var(--semantic-color-text-secondary);
+}
+
+.thought {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}

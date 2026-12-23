@@ -1,0 +1,39 @@
+/* The sheet of a waiting request (sheet.tsx): a dimmed layer over the session's area, the card at its bottom centre
+ * with room around it; on a phone the card lies along the bottom edge. Elanor's tokens only. */
+
+.layer {
+	position: absolute;
+	inset: 0;
+	z-index: var(--semantic-number-layer-floating);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	padding: var(--semantic-dimension-space-padding-medium);
+	background: var(--semantic-color-background-backdrop);
+}
+
+@media (width < 48rem) {
+	.layer {
+		padding: 0;
+		padding-block-start: var(--semantic-dimension-space-padding-xx-large);
+	}
+}
+
+@media (forced-colors: active) {
+	.layer {
+		background: none;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.layer {
+		transition: background-color var(--semantic-transition-fade);
+	}
+
+	@starting-style {
+		.layer {
+			background-color: transparent;
+		}
+	}
+}

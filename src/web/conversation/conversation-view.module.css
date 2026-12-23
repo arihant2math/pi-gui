@@ -1,0 +1,14 @@
+/*
+ * The conversation pane (`conversation-view.tsx`): a column filling its pane, the list taking the room the dock
+ * leaves. From Pi Roam's plugins/transcript/session-view.module.css. Elanor's tokens only.
+ */
+
+.view {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	flex: 1;
+	block-size: 100%;
+	min-block-size: 0;
+	min-inline-size: 0;
+}

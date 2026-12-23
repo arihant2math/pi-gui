@@ -41,6 +41,7 @@ async function copyStatic(): Promise<void> {
 	await mkdir(webDir, { recursive: true });
 	await cp(join(root, "src/web/index.html"), join(webDir, "index.html"));
 	await cp(join(root, "src/web/fixtures/index.html"), join(webDir, "fixtures.html"));
+	await cp(join(root, "src/web/public"), webDir, { recursive: true });
 }
 
 /** Build the page once. */

@@ -1,0 +1,54 @@
+// The views a session can show in a pane beside its conversation: a registry, so a feature adds a view with one
+// `definePane` in a file of its own, and the hook that opens one in the session being shown.
+
+import { type ComponentType, createContext, use } from "react";
+
+/** A view a session can show in a pane beside the conversation. */
+export interface PaneView {
+	kind: string;
+	title: string;
+	icon?: ComponentType;
+	component: ComponentType<PaneProps>;
+	/** Hide the view instead of unmounting it while another tab of its group shows (a terminal's scrollback). */
+	keepMounted?: boolean;
+}
+
+/** What a pane's view is given. */
+export interface PaneProps {
+	session: string;
+	/** What the opener passed, e.g. which run the Steps pane shows. */
+	target: string | undefined;
+}
+
+const views = new Map<string, PaneView>();
+
+/** Registers a pane view. Call it once per view, at a module's top level. */
+export function definePane(view: PaneView): PaneView {
+	views.set(view.kind, view);
+	return view;
+}
+
+/** The view registered for `kind`. */
+export function paneView(kind: string): PaneView | undefined {
+	return views.get(kind);
+}
+
+/** Every registered view, in the order registered. */
+export function paneViews(): PaneView[] {
+	return [...views.values()];
+}
+
+/** How a session's layout is changed from inside it. */
+export interface Panes {
+	/** Open a pane of a kind, or bring the one already open to the front. */
+	open(kind: string, target?: string): void;
+	close(kind: string, target?: string): void;
+}
+
+/** The layout of the session being shown; outside a session frame, opening does nothing. */
+export const PanesContext = createContext<Panes>({ open() {}, close() {} });
+
+/** Open (or focus) a pane of a kind in the current session's layout. */
+export function usePanes(): Panes {
+	return use(PanesContext);
+}

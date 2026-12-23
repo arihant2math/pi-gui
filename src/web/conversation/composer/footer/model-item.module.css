@@ -1,0 +1,82 @@
+/*
+ * The footer's pickers (`model-item.tsx`, `thinking-item.tsx`), from Pi Roam's plugins/providers/
+ * model-picker.module.css, its toolbar look alone. The two triggers sit in one row; where the row is too narrow for
+ * both (a phone's composer), the model's name gives way first, cut short, then the thinking level. Both triggers are
+ * as wide as their values. Elanor's tokens only.
+ */
+
+/*
+ * Shrinks far ahead of the thinking level, which gives way only once the model's name is gone. A toolbar's parts
+ * read in its secondary text (Max's Composer spec: the footer's pickers, 14px/20px).
+ */
+.model {
+	flex: 0 1000 auto;
+	column-gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+	font: var(--semantic-typography-ui-secondary);
+	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
+}
+
+.thinking {
+	flex: 0 1 auto;
+	min-inline-size: 0;
+	font: var(--semantic-typography-ui-secondary);
+	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
+}
+
+/* The model's name, cut short first. */
+.name {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Under a virtual model, the model that answered last after its name, quieter; it goes before the name is cut. */
+.routed {
+	flex: 0 1000 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* A thinking level's short form ("Med" for "Medium"): only in a narrow composer (below). */
+.levelShort {
+	display: none;
+}
+
+/*
+ * A narrow composer (its panel, the nearest container, up to the 40rem at which Elanor keeps its footer on one line)
+ * leaves the routed model out: the trigger's name says it. Unnamed: CSS modules would rename Elanor's container name
+ * `composer`. The thinking level shows its short form where it has one.
+ */
+@container (inline-size <= 40rem) {
+	.routed,
+	.levelFull {
+		display: none;
+	}
+
+	.levelShort {
+		display: inline;
+	}
+}
+
+/* Elanor starts the check on the first text line. Centre it with the provider when a name wraps. */
+.option > :last-child {
+	align-self: center;
+}
+
+/* A listed model's provider, after its name. */
+.provider {
+	color: var(--semantic-color-text-secondary);
+}
+
+/* A list with no models to show: lines while they load, or a sentence. */
+.none {
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-medium);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

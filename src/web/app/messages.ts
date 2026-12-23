@@ -1,0 +1,26 @@
+// The words of the page's frame: the title row, the connection, the views that stand in for a failed one.
+
+/** Every string of this area, by key. */
+export const messages = {
+	pi: "Pi",
+	titled: (title: string) => `${title} · Pi`,
+	rail: "Projects and sessions",
+	openRail: "Open sidebar",
+	resizeRail: "Resize sidebar",
+	connecting: "Connecting…",
+	offline: "Offline",
+	viewFailed: "This view stopped with an error.",
+	details: "Details",
+	notFound: "There is nothing at this address.",
+	textBigger: "Bigger text",
+	textSmaller: "Smaller text",
+	textReset: "Actual text size",
+	newSession: "New session",
+	openSettings: "Open settings",
+	toggleRail: "Show or hide the sidebar",
+	couldntOpen: "Couldn't open the session.",
+	retry: "Retry",
+	loadingSession: "Loading the session…",
+	sessionStopped: (why: string) => `The session stopped: ${why}`,
+	startAgain: "Start again",
+};

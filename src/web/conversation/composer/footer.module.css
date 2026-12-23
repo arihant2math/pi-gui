@@ -1,0 +1,25 @@
+/*
+ * The session composer's footer row (`footer.tsx`), after Pi Roam's plugins/transcript/composer-footer.module.css.
+ * One line at every width: the model's name gives way, cut short, before anything wraps. Elanor's tokens only.
+ */
+
+.pickers,
+.details {
+	display: flex;
+	align-items: baseline;
+	gap: inherit;
+	min-inline-size: 0;
+	overflow: visible;
+}
+
+.pickers:empty,
+.details:empty {
+	display: none;
+}
+
+/* The end side keeps to the end and stays whole: the pickers shrink first. */
+.details {
+	flex: 0 1 auto;
+	justify-content: flex-end;
+	margin-inline-start: auto;
+}

@@ -1,0 +1,27 @@
+/*
+ * Extensions' statuses in the composer's footer (`statuses-item.tsx`): tertiary text on the figures' baseline, cut
+ * short before anything else in the row gives way. Elanor's tokens only.
+ */
+
+.statuses {
+	flex: 0 1000000 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	letter-spacing: var(--semantic-typography-ui-tertiary-letter-spacing);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* One status apart from the next, as the figures are. */
+.statuses > span + span {
+	margin-inline-start: var(--semantic-dimension-space-gap-medium);
+}
+
+/* A narrow composer has no room beside the pickers and the figures. */
+@container (inline-size <= 40rem) {
+	.statuses {
+		display: none;
+	}
+}

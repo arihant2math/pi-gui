@@ -1,0 +1,26 @@
+/*
+ * A conversation fixture on the fixture page (`fixture-view.tsx`): the conversation filling the window, the Steps
+ * pane beside it behind a hairline once a run is pressed. Elanor's tokens only.
+ */
+
+.session {
+	display: flex;
+	block-size: 100dvh;
+	background: var(--semantic-color-background-canvas);
+}
+
+.conversation {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.side {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	inline-size: min(28rem, 45%);
+	overflow-y: auto;
+	border-inline-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}

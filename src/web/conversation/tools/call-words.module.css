@@ -1,0 +1,31 @@
+/*
+ * A call's words on a run's line and in the Steps pane, as Elanor's agent-activity example sets them: the verb
+ * stressed, a quiet extra after a middle dot; at its line's end, how it failed in the negative colour. Elanor's tokens
+ * only. From Pi Roam's plugins/transcript/rows/rows.module.css and steps-view.module.css.
+ */
+
+.verb {
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+/* A dot before the extra; screen readers skip it and read the hidden comma instead. */
+.extra {
+	color: var(--semantic-color-text-secondary);
+}
+
+.extra::before {
+	content: " · " / "";
+}
+
+.hidden {
+	position: absolute;
+	inline-size: var(--semantic-dimension-border-width-small);
+	block-size: var(--semantic-dimension-border-width-small);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.failure {
+	color: var(--semantic-color-text-negative);
+}

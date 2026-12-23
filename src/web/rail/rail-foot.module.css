@@ -1,0 +1,87 @@
+/* From Pi Roam (apps/roam/plugins/coding/coding.module.css, the rail foot's rules): the Inbox and the things switch
+ * are left out.
+ *
+ * The rail's foot (rail-foot.tsx): the Pi mark, Collapse and Settings in a row under a hairline that spans the rail;
+ * a column in the collapsed rail. Its glyphs stand in the rows' columns. Elanor's tokens only. */
+
+/* Align the glyphs with the rows, discounting the space on either side of an icon inside its button. */
+.foot {
+	--foot-inset: calc(
+		var(--rail-inset) -
+		(var(--semantic-dimension-size-small) - var(--semantic-dimension-size-icon)) /
+		2
+	);
+	--foot-start: calc(var(--foot-inset) + var(--rail-row-start));
+	flex: none;
+	justify-content: flex-end;
+	/* Below the controls the sidebar's or the drawer's own bottom padding: the row stands midway between the line
+	 * above it and the bottom edge. */
+	padding-block: var(--semantic-dimension-space-padding-x-large) 0;
+	padding-inline: var(--foot-start) calc(var(--foot-inset) + var(--rail-row-end));
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.foot[data-form="collapsed"] {
+	padding-inline-end: var(--foot-start);
+	border-block-start: none;
+}
+
+.foot[data-form="drawer"] {
+	padding-block-start: var(--semantic-dimension-space-padding-medium);
+	padding-inline-end: calc(var(--rail-inset) + var(--semantic-dimension-space-gap-small));
+}
+
+/* The mark, the collapse control and Settings get the same box as an icon button. */
+.mark,
+.collapse,
+.settings {
+	inline-size: var(--semantic-dimension-size-small);
+	block-size: var(--semantic-dimension-size-small);
+}
+
+.mark {
+	display: grid;
+	place-items: center;
+	flex: none;
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.mark:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.collapse {
+	margin: 0;
+}
+
+.settings {
+	min-inline-size: 0;
+	min-block-size: 0;
+	padding: 0;
+	color: var(--semantic-color-icon-primary);
+}
+
+/* Set the mark a medium gap apart from the controls, and push Settings to the end. */
+.foot[data-form="sidebar"] .collapse {
+	margin-inline-start: calc(var(--semantic-dimension-space-gap-medium) - var(--semantic-dimension-space-gap-small));
+	margin-inline-end: auto;
+}
+
+.foot[data-form="drawer"] .mark {
+	margin-inline-end: auto;
+}
+
+.foot[data-form="collapsed"] .mark {
+	margin-block-start: calc(var(--semantic-dimension-space-gap-medium) - var(--semantic-dimension-space-gap-small));
+}
+
+/* In the compact rail this is an action to expand, not a selected destination. */
+.collapse[aria-expanded="false"]:not(:active) {
+	background: var(--semantic-color-background-fill-ghost-neutral);
+}
+
+@media (hover: hover) {
+	.collapse[aria-expanded="false"]:hover:not(:active) {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}

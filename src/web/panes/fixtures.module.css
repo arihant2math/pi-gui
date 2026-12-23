@@ -1,0 +1,52 @@
+/* The pane grid's fixtures (fixtures.tsx): the window the grid fills, and the stand-ins for the conversation and the
+ * views, each starting where its tab's title does. Elanor's tokens only. */
+
+.window {
+	display: flex;
+	flex-direction: column;
+	block-size: 100%;
+}
+
+.conversation {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	block-size: 100%;
+	padding-block: var(--semantic-dimension-space-padding-large);
+	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-large));
+}
+
+.transcript {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-block-size: 0;
+	overflow: auto;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.transcript p {
+	margin: 0;
+}
+
+.composer {
+	padding: var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	color: var(--semantic-color-text-secondary);
+}
+
+.lines {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+	padding-block: var(--semantic-dimension-space-padding-large);
+	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-large));
+	list-style: none;
+	font: var(--semantic-typography-ui-secondary);
+	-webkit-user-select: text;
+	user-select: text;
+}

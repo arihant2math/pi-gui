@@ -80,7 +80,7 @@ export interface McpServerInfo {
 	enabled: boolean;
 	state: "connected" | "connecting" | "failed" | "needs-auth" | "disabled" | "unknown";
 	error: string | undefined;
-	exposure: "codemode" | "direct" | "deferred";
+	exposure: "codemode" | "direct" | "deferred" | "hidden";
 	tools: { name: string; description: string }[];
 }
 
@@ -163,8 +163,8 @@ export interface SessionMethods {
 		result: { value: string; label: string; description: string | undefined }[];
 	};
 	"session.uiRespond": { params: { session: string; id: string; response: UiResponse }; result: null };
-	/** Run the extension shortcut bound to a key, if there is one. */
-	"session.shortcut": { params: { session: string; key: string }; result: { handled: boolean } };
+	/** Run the extension shortcut bound to a key, if there is one. `draft` is what the composer holds, for it to read. */
+	"session.shortcut": { params: { session: string; key: string; draft?: string }; result: { handled: boolean } };
 	"session.kernelInput": { params: { session: string; data: string }; result: null };
 	"session.kernelResize": { params: { session: string; cols: number; rows: number }; result: null };
 	"session.kernelReset": { params: { session: string }; result: null };
@@ -208,6 +208,7 @@ export interface ServerMethods {
 		params: { cwd?: string };
 		result: { merged: Record<string, unknown>; global: Record<string, unknown>; project: Record<string, unknown> };
 	};
+	/** Change one setting in one file. `key` is a path with dots ("compaction.enabled"); a null value removes it. */
 	"global.setSetting": {
 		params: { key: string; value: unknown; scope: "global" | "project"; cwd?: string };
 		result: null;
@@ -226,9 +227,9 @@ export interface ServerMethods {
 	"global.resources": { params: { cwd: string }; result: ResourceInfo[] };
 	"global.changelog": { params: null; result: { markdown: string } };
 
-	/** The folders in a folder, for the folder picker. */
+	/** The names of the folders in a folder, hidden ones last, for the folder picker. `~` is the person's home. */
 	"fs.folders": { params: { path: string }; result: { path: string; parent: string | undefined; folders: string[] } };
-	/** Files under a folder matching what was typed after `@`, best first. */
+	/** Files and folders under `cwd` matching what was typed after `@`, best first, as paths from `cwd`. */
 	"fs.find": { params: { cwd: string; query: string }; result: { path: string; folder: boolean }[] };
 	/** Folders the person worked in lately, newest first. */
 	"fs.recentFolders": { params: null; result: string[] };

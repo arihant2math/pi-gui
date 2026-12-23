@@ -1,0 +1,374 @@
+/* From Pi Roam (apps/roam/plugins/things/rows.module.css, the pick sheet from row-sheet.module.css): without the
+ * looks of parts not drawn here (a row's ⋯, its indent, a person's initial), with a caller's control at a row's end
+ * left unclipped, the field of an input row Elanor's, and a failed load's Retry.
+ *
+ * The rows (rows.tsx), every list's one grid: the icon, the label at the start, the end; the label as wide as
+ * it is up to 70% of the row, the value the rest (it ellipsizes first); 40 px tall on a desktop, 48 px on a phone; a
+ * full-width separator under each row. Elanor's tokens only. */
+
+.list {
+	display: flex;
+	flex-direction: column;
+	align-self: stretch;
+	inline-size: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	/* What a row with a control measures itself against (below). */
+	container-type: inline-size;
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+/* Lists one under the other: the upper list's last separator is the line between them, never a second one. */
+.list + .list {
+	border-block-start: 0;
+}
+
+.item {
+	position: relative;
+}
+
+/*
+ * The list draws its last row's separator so it stays put while the rows scroll. At one class's weight (`:where`), as
+ * the rows' other lines, so a list of its own look takes them off with one class.
+ */
+.list:where(:has(> .item:last-child)),
+.item:where(:not(.list > :last-child)) {
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+/* The space above it sets each group apart. */
+.heading {
+	margin: 0;
+	padding-block: var(--semantic-dimension-space-padding-xxx-large) var(--semantic-dimension-space-padding-x-small);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.row {
+	display: grid;
+	grid-template-columns: var(--semantic-dimension-size-icon) fit-content(70%) minmax(0, 1fr);
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-medium);
+	inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-large);
+	padding-block: 0;
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	text-align: start;
+	box-sizing: border-box;
+}
+
+.row[data-iconless] {
+	grid-template-columns: fit-content(70%) minmax(0, 1fr);
+}
+
+/* A text row's text takes the row, the › after it. */
+.row[data-text] {
+	grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+.row[data-narrow] {
+	min-block-size: var(--semantic-dimension-size-x-large);
+}
+
+button.row,
+a.row {
+	cursor: pointer;
+	text-decoration: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* The current choice fills the row up to its full-width dividers. */
+.row[data-current] {
+	border-radius: 0;
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+@media (hover: hover) {
+	.row:is(button:enabled, a):hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+.row:is(button:enabled, a):active {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.row:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-halo));
+}
+
+.row:disabled {
+	opacity: var(--semantic-number-opacity-disabled);
+	cursor: default;
+}
+
+.row[data-tone="action"] {
+	color: var(--semantic-color-text-link);
+}
+
+.row[data-tone="danger"] {
+	color: var(--semantic-color-text-negative);
+}
+
+.icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--semantic-dimension-size-icon);
+	block-size: var(--semantic-dimension-size-icon);
+	color: var(--semantic-color-icon-secondary);
+}
+
+.icon > svg {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.row[data-tone] .icon {
+	color: inherit;
+}
+
+.label {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* A label with its muted line under it (a row's `description`). */
+.labelLines {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+}
+
+.description {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* A switch row's label spans the label and the end, so a press anywhere on the row turns the switch. */
+.switchLabel {
+	display: flex;
+	grid-column: 1 / -1;
+	align-self: stretch;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-inline-size: 0;
+	cursor: pointer;
+}
+
+.row:not([data-iconless]) .switchLabel {
+	grid-column: 2 / -1;
+}
+
+.end {
+	display: inline-flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* A control at the end keeps its focus ring: nothing of it is cut. */
+.end[data-control] {
+	overflow: visible;
+}
+
+/* A choice's values stay whole words; where they don't fit on one line they wrap as values. */
+.choice {
+	flex-wrap: wrap;
+}
+
+.choice > * {
+	white-space: nowrap;
+}
+
+/*
+ * A list too narrow for a label and a control side by side (a phone at a large text size): the control, or the
+ * field, goes under the label, so the text size's own control stays in reach at every size.
+ */
+@container (inline-size < 18rem) {
+	.row:has(> :is(.end[data-control], .input)) {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: var(--semantic-dimension-space-gap-x-small);
+		padding-block: var(--semantic-dimension-space-padding-x-small);
+	}
+
+	.row:not([data-iconless]):has(> .end[data-control]) {
+		grid-template-columns: var(--semantic-dimension-size-icon) minmax(0, 1fr);
+	}
+
+	.row > .end[data-control] {
+		grid-column: 1 / -1;
+		justify-self: end;
+		flex-wrap: wrap;
+	}
+}
+
+.end > svg,
+.chevron {
+	flex: none;
+	inline-size: var(--semantic-dimension-size-icon);
+	block-size: var(--semantic-dimension-size-icon);
+	color: var(--semantic-color-icon-secondary);
+}
+
+.value {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.row:not(button, a) :is(.value, .text) {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* A text row's text: muted, up to two lines (all of them with `whole`, below). */
+.text {
+	display: -webkit-box;
+	min-inline-size: 0;
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	color: var(--semantic-color-text-secondary);
+	white-space: normal;
+	/* A word longer than the row (a path, a link) breaks instead of running out of it. */
+	overflow-wrap: anywhere;
+}
+
+/* `whole`: every line of the text, its own line breaks kept. */
+.row[data-whole] .text {
+	display: block;
+	-webkit-line-clamp: unset;
+	white-space: pre-line;
+}
+
+.note {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.note[data-end] {
+	min-block-size: var(--semantic-dimension-size-large);
+}
+
+.noteIcon {
+	display: inline-flex;
+	flex: none;
+	inline-size: var(--semantic-dimension-size-icon-small);
+	block-size: var(--semantic-dimension-size-icon-small);
+}
+
+.noteIcon > svg {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.noteText {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+/* A failed load: its words, then Retry where the rows' text starts. */
+.failed {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.failed > button {
+	margin-inline-start: var(--semantic-dimension-space-padding-small);
+}
+
+/* An input row: the label at the start, the field taking the end, typed in place (a dashed line under it, solid while
+ * focused). */
+.inputLabel {
+	min-inline-size: 0;
+	cursor: text;
+}
+
+/* Elanor's field without its box: the row is its box. */
+.input {
+	min-inline-size: 0;
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	padding-inline: 0;
+	border: 0;
+	border-block-end: var(--semantic-dimension-border-width-small) dashed var(--semantic-color-border-primary);
+	border-radius: 0;
+	background: none;
+	text-align: end;
+}
+
+.input:hover {
+	background: none;
+}
+
+.input:focus {
+	border-block-end-style: solid;
+	border-block-end-color: var(--semantic-color-focus-ring);
+	outline: none;
+	background: none;
+}
+
+/* A phone's pick sheet: sized to its choices, the bottom's safe area under them. */
+.sheet {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	max-block-size: min(100%, 85dvh);
+	padding-block-start: var(--semantic-dimension-space-padding-small);
+	border-start-start-radius: var(--semantic-dimension-radius-large);
+	border-start-end-radius: var(--semantic-dimension-radius-large);
+}
+
+/* The drag handle: a short bar centred at the top. */
+.handle {
+	flex: none;
+	align-self: center;
+	inline-size: var(--semantic-dimension-size-large);
+	block-size: var(--semantic-dimension-border-width-focus-halo);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-border-primary);
+}
+
+/* The sheet's title: the row's label, at the rows' inset. */
+.sheetTitle {
+	margin: 0;
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	font: var(--semantic-typography-heading-app-5);
+}
+
+/* The one search field: full width, with room around it for its focus ring (a scrolling body would cut it). */
+.search {
+	align-self: stretch;
+	padding: var(--semantic-dimension-border-width-focus-halo);
+}
+
+.search > * {
+	inline-size: 100%;
+}

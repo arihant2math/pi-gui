@@ -1,0 +1,60 @@
+// The process of one open session. The server starts it with `fork()`, in the session's folder, and the two speak
+// `protocol/host.ts` over the fork's channel: `start` first, then requests one way and events the other.
+
+import type { FromHost, ToHost } from "../protocol/host.ts";
+import { Host } from "./host.ts";
+
+// What pi's own entry points set, so that programs the agent starts can tell they run under pi.
+process.env.AI_AGENT = "pi";
+process.env.PI_CODING_AGENT = "true";
+
+function send(message: FromHost): void {
+	try {
+		process.send?.(message);
+	} catch {
+		// A tool may put into its result what the channel cannot copy, a function for one. JSON drops it.
+		process.send?.(JSON.parse(JSON.stringify(message)));
+	}
+}
+
+let ending = false;
+
+/** Dispose the session and leave. A second call, a signal during the first, changes nothing. */
+async function end(code: number): Promise<void> {
+	if (ending) return;
+	ending = true;
+	await host.dispose();
+	process.exit(code);
+}
+
+const host = new Host(send, () => void end(0));
+
+async function receive(message: ToHost): Promise<void> {
+	switch (message.type) {
+		case "start":
+			try {
+				await host.start(message.start);
+			} catch (error) {
+				// A host without a session is of no use; the server reads why from its last words.
+				console.error(error instanceof Error ? error.message : error);
+				process.exit(1);
+			}
+			break;
+		case "request":
+			send({ type: "response", response: await host.request(message.request) });
+			break;
+		case "changed":
+			await host.changed(message.what).catch((error: Error) => host.notify(error.message, "error"));
+			break;
+		case "watched":
+			host.setWatched(message.watched);
+			break;
+	}
+}
+
+process.on("message", (message: ToHost) => void receive(message));
+
+// The server is gone or done with this session.
+process.on("disconnect", () => void end(0));
+process.on("SIGTERM", () => void end(143));
+process.on("SIGHUP", () => void end(129));

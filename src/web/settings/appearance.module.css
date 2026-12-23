@@ -1,0 +1,19 @@
+/* The Appearance section's text size control (appearance.tsx): Reset, Smaller, the size, Bigger, on one line at the
+ * row's end (wrapping where a large size leaves no room); the size keeps its place as its digits change. Elanor's
+ * tokens only. */
+
+.steps {
+	display: inline-flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.size {
+	min-inline-size: var(--semantic-dimension-size-x-large);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}

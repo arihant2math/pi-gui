@@ -1,0 +1,598 @@
+// The transcript's rows, from a conversation's state. Pure; this is where the transcript's rules are.
+//
+// The rows are the current branch, from the root to the leaf, then the message being written, then what is going on
+// now. A run of the agent's work between two texts (its tool calls and thinking) is one `run` row; its steps are never
+// rows of their own below detail 3. The grouping follows Pi Roam's plugins/transcript/rows.ts, over pi's entries.
+// Every row and step comes from the cache: one built from the same inputs is the same object.
+
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AssistantMessage, ImageContent, TextContent, ToolCall, ToolResultMessage } from "@earendil-works/pi-ai";
+import type { Activity, SessionEntry } from "../../../protocol/session.ts";
+import { branchOf } from "./branch.ts";
+import { answerOf, imagesOf, skillOf, textOf } from "./content.ts";
+import type { KeptValues } from "./kept.ts";
+import { parsePartialJson } from "./partial-json.ts";
+import type { ConversationState, ToolRun } from "./state.ts";
+
+/**
+ * How much of a turn shows. 1: only answers, everything else on one line per turn. 2: texts, with thinking and calls
+ * on a line between them. 3: thinking as a row of its own, closed. 4: thinking open and each call a row of its own.
+ */
+export type Detail = 1 | 2 | 3 | 4;
+
+/**
+ * Where a tool call stands: its arguments still being written, running (or about to), over, failed, or left without
+ * a result because its run was stopped.
+ */
+export type CallStatus = "writing" | "running" | "done" | "failed" | "stopped";
+
+/** A tool call with what came of it so far. A call made by another call (a codemode script's) has the same shape. */
+export interface Call {
+	readonly kind: "call";
+	readonly id: string;
+	readonly name: string;
+	/** Its arguments: whole, or as far as they are written. */
+	readonly args: Readonly<Record<string, unknown>>;
+	readonly status: CallStatus;
+	/** What it gave the model: its result's content, or while it runs what it has so far. */
+	readonly content: readonly (TextContent | ImageContent)[];
+	/** The tool's own details of its result, or of what it has so far. */
+	readonly details: unknown;
+	readonly durationMs: number | undefined;
+	/** The calls it made itself, in order. */
+	readonly nested: readonly Call[];
+	/** When the answer that made it began, and when its result came. */
+	readonly at: number;
+	readonly endedAt: number | undefined;
+}
+
+/** An answer's thinking. */
+export interface Thought {
+	readonly kind: "thought";
+	readonly id: string;
+	readonly text: string;
+	/** Still being written. */
+	readonly writing: boolean;
+	readonly at: number;
+}
+
+/** At detail 1, an answer's text that calls follow: a step of its run, not an answer of its own. */
+export interface Note {
+	readonly kind: "note";
+	readonly id: string;
+	readonly text: string;
+	readonly at: number;
+}
+
+/** One step of a run. */
+export type Step = Call | Thought | Note;
+
+/** What a marker row marks. */
+export type Marker =
+	| { readonly type: "compacted"; readonly summary: string; readonly tokensBefore: number }
+	| { readonly type: "branch"; readonly summary: string }
+	| { readonly type: "model"; readonly provider: string; readonly modelId: string }
+	| { readonly type: "thinking"; readonly level: string }
+	| { readonly type: "stopped" };
+
+/** What is being summarized: the context (and why), or a branch left behind. */
+export type Compacting = NonNullable<Activity["compacting"]> | "branch";
+
+/** One row of the transcript. */
+export type Row =
+	| { readonly kind: "edge"; readonly key: string }
+	| {
+			readonly kind: "user";
+			readonly key: string;
+			readonly entryId: string;
+			readonly text: string;
+			readonly images: readonly ImageContent[];
+			/** The skill the message calls, when it calls one. */
+			readonly skill: string | undefined;
+			readonly at: number;
+	  }
+	| {
+			readonly kind: "answer";
+			readonly key: string;
+			readonly text: string;
+			readonly at: number;
+			/** Still being written. */
+			readonly writing: boolean;
+			/** Its turn ended with it: no calls follow. */
+			readonly final: boolean;
+	  }
+	| {
+			readonly kind: "run";
+			readonly key: string;
+			/** Its first step's id, which names the run in the Steps pane; none before its first step. */
+			readonly id: string | undefined;
+			readonly steps: readonly Step[];
+			/** The agent works on it now. */
+			readonly going: boolean;
+			readonly from: number | undefined;
+			readonly to: number | undefined;
+			/** An extension's words for the wait before the first step, in place of "Working…". */
+			readonly waitingWords: string | undefined;
+	  }
+	| { readonly kind: "thought"; readonly key: string; readonly thought: Thought; readonly open: boolean }
+	| { readonly kind: "step"; readonly key: string; readonly call: Call }
+	| { readonly kind: "marker"; readonly key: string; readonly marker: Marker }
+	| { readonly kind: "compacting"; readonly key: string; readonly what: Compacting }
+	| {
+			readonly kind: "custom";
+			readonly key: string;
+			readonly customType: string;
+			readonly text: string;
+			readonly images: readonly ImageContent[];
+			readonly details: unknown;
+	  }
+	| {
+			readonly kind: "bash";
+			readonly key: string;
+			/** Unknown for a command another page started. */
+			readonly command: string | undefined;
+			readonly output: string;
+			readonly running: boolean;
+			readonly exitCode: number | undefined;
+			readonly cancelled: boolean;
+			/** Where the whole output is, when the shown one is cut. */
+			readonly fullOutputPath: string | undefined;
+			/** Kept out of the model's context (`!!`). */
+			readonly excluded: boolean;
+	  }
+	| {
+			readonly kind: "failed";
+			readonly key: string;
+			/** What failed: an answer (`error`), an answer cut at the model's limit (`length`), a compaction. */
+			readonly reason: "error" | "length" | "compaction";
+			readonly message: string | undefined;
+	  }
+	| { readonly kind: "retry"; readonly key: string; readonly retry: NonNullable<Activity["retry"]> }
+	| {
+			readonly kind: "queued";
+			readonly key: string;
+			/** How it waits: to steer the run, to follow it, or in the page until a compaction ends. */
+			readonly mode: "steer" | "followUp" | "held";
+			readonly index: number;
+			readonly text: string;
+	  };
+
+/** A row of one kind. */
+export type RowOf<K extends Row["kind"]> = Extract<Row, { readonly kind: K }>;
+
+const NO_CONTENT: readonly (TextContent | ImageContent)[] = [];
+const NO_CALLS: readonly Call[] = [];
+const NO_STEPS: readonly Step[] = [];
+const NO_HELD: readonly string[] = [];
+
+/** The id of the thought of the answer that began at `at`: the same while it is written and once it is an entry. */
+export function thoughtId(at: number): string {
+	return `t:${at}`;
+}
+
+/**
+ * The transcript's rows for `state` at `detail`. `held` are messages the page keeps until a compaction ends. `kept`
+ * gives unchanged rows and steps their objects back; it changes nothing else.
+ */
+export function conversationRows(
+	state: ConversationState,
+	detail: Detail,
+	kept: KeptValues,
+	held: readonly string[] = NO_HELD,
+): readonly Row[] {
+	const pass = new Pass(state, detail, kept);
+	const rows = pass.rows(held);
+	kept.sweep();
+	return rows;
+}
+
+/** One pass over a state. */
+class Pass {
+	readonly #state: ConversationState;
+	readonly #detail: Detail;
+	readonly #kept: KeptValues;
+	readonly #rows: Row[] = [];
+	readonly #keys = new Set<string>();
+	readonly #results = new Map<string, ToolResultMessage>();
+	readonly #nested = new Map<string, ToolRun[]>();
+	#steps: Step[] = [];
+	#model: string | undefined;
+	#level: string | undefined;
+	#modelChange: Extract<SessionEntry, { type: "model_change" }> | undefined;
+	#levelChange: Extract<SessionEntry, { type: "thinking_level_change" }> | undefined;
+	/** Whether a message of the person's or the agent's stands above: a change before any is the session's start. */
+	#spoken = false;
+
+	constructor(state: ConversationState, detail: Detail, kept: KeptValues) {
+		this.#state = state;
+		this.#detail = detail;
+		this.#kept = kept;
+	}
+
+	rows(held: readonly string[]): readonly Row[] {
+		const state = this.#state;
+		const { activity, queue, ui } = state.session;
+		const branch = branchOf(state.entries, state.leafId);
+		for (const entry of branch) {
+			if (entry.type === "message" && entry.message.role === "toolResult") {
+				this.#results.set(entry.message.toolCallId, entry.message);
+			}
+		}
+		for (const run of state.runs.values()) {
+			if (run.parent === undefined) continue;
+			const siblings = this.#nested.get(run.parent);
+			if (siblings === undefined) this.#nested.set(run.parent, [run]);
+			else siblings.push(run);
+		}
+		this.#push("edge", [], (key) => ({ kind: "edge", key }));
+		for (const [index, entry] of branch.entries()) this.#entry(entry, branch[index + 1]);
+		if (state.streaming !== undefined) this.#assistant(state.streaming, true, false);
+		this.#changes();
+		this.#flush(activity.running);
+
+		const last = this.#rows.at(-1)!;
+		// After these the run is over or speaks for itself: the activity flag lags them by an event.
+		const settled =
+			(last.kind === "run" && last.going) ||
+			(last.kind === "answer" && (last.writing || last.final)) ||
+			last.kind === "failed" ||
+			(last.kind === "marker" && last.marker.type === "stopped");
+		const waits = activity.running && ui.workingVisible && !settled;
+		// Keyed as the run's row will be, so the line that waits is the element its steps roll on.
+		if (waits) {
+			this.#push(`run:${last.key}`, [ui.workingMessage], (key) => ({
+				kind: "run",
+				key,
+				id: undefined,
+				steps: NO_STEPS,
+				going: true,
+				from: undefined,
+				to: undefined,
+				waitingWords: ui.workingMessage,
+			}));
+		}
+		const compacting: Compacting | undefined =
+			activity.compacting ?? (activity.summarizingBranch ? "branch" : undefined);
+		if (compacting !== undefined) {
+			this.#push(`cmp:${this.#rows.at(-1)!.key}`, [compacting], (key) => ({
+				kind: "compacting",
+				key,
+				what: compacting,
+			}));
+		}
+		const retry = activity.retry;
+		if (retry !== undefined) this.#push("retry", [retry], (key) => ({ kind: "retry", key, retry }));
+		const output = state.bashOutput;
+		if (output !== undefined) {
+			this.#push("b:live", [output, activity.bash], (key) => ({
+				kind: "bash",
+				key,
+				command: undefined,
+				output,
+				running: activity.bash,
+				exitCode: undefined,
+				cancelled: false,
+				fullOutputPath: undefined,
+				excluded: false,
+			}));
+		}
+		for (const [index, text] of queue.steering.entries()) {
+			this.#push(`q:steer:${index}`, [text], (key) => ({ kind: "queued", key, mode: "steer", index, text }));
+		}
+		for (const [index, text] of queue.followUp.entries()) {
+			this.#push(`q:followUp:${index}`, [text], (key) => ({ kind: "queued", key, mode: "followUp", index, text }));
+		}
+		for (const [index, text] of held.entries()) {
+			this.#push(`q:held:${index}`, [text], (key) => ({ kind: "queued", key, mode: "held", index, text }));
+		}
+		const failure = state.failure;
+		if (failure !== undefined) {
+			this.#push("fail:compaction", [failure], (key) => ({
+				kind: "failed",
+				key,
+				reason: "compaction",
+				message: failure,
+			}));
+		}
+		return this.#rows;
+	}
+
+	/** Adds the row of `key` built from `inputs`; a key taken already gets a suffix, so no two rows share one. */
+	#push<R extends Row>(wanted: string, inputs: readonly unknown[], build: (key: string) => R): void {
+		let key = wanted;
+		for (let n = 2; this.#keys.has(key); n++) key = `${wanted}~${n}`;
+		this.#keys.add(key);
+		this.#rows.push(this.#kept.keep(`row:${key}`, inputs, () => build(key)));
+	}
+
+	#entry(entry: SessionEntry, next: SessionEntry | undefined): void {
+		switch (entry.type) {
+			case "message":
+				this.#message(entry.message, entry, next);
+				break;
+			case "custom_message":
+				if (entry.display) this.#custom(`c:${entry.id}`, entry, entry.customType, entry.content, entry.details);
+				break;
+			case "compaction":
+				this.#flush(false);
+				this.#push(`cmp:${this.#rows.at(-1)!.key}`, [entry], (key) => ({
+					kind: "marker",
+					key,
+					marker: { type: "compacted", summary: entry.summary, tokensBefore: entry.tokensBefore },
+				}));
+				break;
+			case "branch_summary":
+				this.#flush(false);
+				this.#push(`m:${entry.id}`, [entry], (key) => ({
+					kind: "marker",
+					key,
+					marker: { type: "branch", summary: entry.summary },
+				}));
+				break;
+			case "model_change":
+				if (this.#spoken) this.#modelChange = entry;
+				else this.#model = `${entry.provider}/${entry.modelId}`;
+				break;
+			case "thinking_level_change":
+				if (this.#spoken) this.#levelChange = entry;
+				else this.#level = entry.thinkingLevel;
+				break;
+			default:
+				// State kept for extensions and for pi itself (usage, labels, names, context edits): nothing to read.
+				break;
+		}
+	}
+
+	#message(message: AgentMessage, entry: SessionEntry, next: SessionEntry | undefined): void {
+		switch (message.role) {
+			case "user": {
+				this.#changes();
+				this.#flush(false);
+				this.#spoken = true;
+				const said = textOf(message.content);
+				const skill = skillOf(said);
+				this.#push(`u:${message.timestamp}`, [message], (key) => ({
+					kind: "user",
+					key,
+					entryId: entry.id,
+					text: skill?.text ?? said,
+					images: imagesOf(message.content),
+					skill: skill?.name,
+					at: message.timestamp,
+				}));
+				break;
+			}
+			case "assistant": {
+				const retried =
+					(next?.type === "message" && next.message.role === "assistant") ||
+					(next === undefined && this.#state.session.activity.retry !== undefined);
+				this.#assistant(message, false, retried);
+				break;
+			}
+			case "bashExecution":
+				this.#flush(false);
+				this.#push(`b:${message.timestamp}`, [message], (key) => ({
+					kind: "bash",
+					key,
+					command: message.command,
+					output: message.output,
+					running: false,
+					exitCode: message.exitCode,
+					cancelled: message.cancelled,
+					fullOutputPath: message.fullOutputPath,
+					excluded: message.excludeFromContext === true,
+				}));
+				break;
+			case "custom":
+				if (message.display) {
+					this.#custom(`c:${entry.id}`, message, message.customType, message.content, message.details);
+				}
+				break;
+			default:
+				// Tool results belong to their calls; system messages and summaries in message form are not shown.
+				break;
+		}
+	}
+
+	#custom(
+		key: string,
+		source: object,
+		customType: string,
+		content: string | (TextContent | ImageContent)[],
+		details: unknown,
+	): void {
+		this.#flush(false);
+		this.#push(key, [source], (key) => ({
+			kind: "custom",
+			key,
+			customType,
+			text: textOf(content),
+			images: imagesOf(content),
+			details,
+		}));
+	}
+
+	/**
+	 * An answer's rows: its thinking into its run, its text as an answer (ending the run; at detail 1 a note of the run
+	 * when calls follow), its calls into the run after it, then a stop or a failure. `retried`: another attempt follows
+	 * a failed one, which then says nothing.
+	 */
+	#assistant(message: AssistantMessage, writing: boolean, retried: boolean): void {
+		this.#changes();
+		this.#spoken = true;
+		const at = message.timestamp;
+		const { text, thinking } = answerOf(message);
+		const calls = message.content.filter((part) => part.type === "toolCall");
+		const lastPart = message.content.at(-1)?.type;
+		if (thinking !== "") {
+			const thought = this.#kept.keep<Thought>(
+				`thought:${at}`,
+				[thinking, writing && lastPart === "thinking"],
+				() => ({
+					kind: "thought",
+					id: thoughtId(at),
+					text: thinking,
+					writing: writing && lastPart === "thinking",
+					at,
+				}),
+			);
+			if (this.#detail <= 2) this.#steps.push(thought);
+			else {
+				this.#flush(false);
+				const open = this.#detail === 4;
+				this.#push(`th:${at}`, [thought, open], (key) => ({ kind: "thought", key, thought, open }));
+			}
+		}
+		if (text.trim() !== "") {
+			if (this.#detail === 1 && calls.length > 0) {
+				this.#steps.push(
+					this.#kept.keep<Note>(`note:${at}`, [text], () => ({ kind: "note", id: `w:${at}`, text, at })),
+				);
+			} else {
+				this.#flush(false);
+				const final = !writing && calls.length === 0;
+				this.#push(`a:${at}`, [text, writing, final], (key) => ({ kind: "answer", key, text, at, writing, final }));
+			}
+		}
+		for (const [index, part] of message.content.entries()) {
+			if (part.type !== "toolCall") continue;
+			const call = this.#call(part, at, writing ? this.#state.streamingArgs[index] : undefined);
+			if (this.#detail === 4) this.#push(`s:${call.id}`, [call], (key) => ({ kind: "step", key, call }));
+			else this.#steps.push(call);
+		}
+		if (writing) return;
+		if (message.stopReason === "aborted") {
+			this.#flush(false);
+			this.#push(`stop:${at}`, [], (key) => ({ kind: "marker", key, marker: { type: "stopped" } }));
+		} else if ((message.stopReason === "error" || message.stopReason === "length") && !retried) {
+			this.#flush(false);
+			const reason = message.stopReason;
+			const words = message.errorMessage;
+			this.#push(`fail:${at}`, [reason, words], (key) => ({ kind: "failed", key, reason, message: words }));
+		}
+		// A turn ends with its answer (no calls), a stop or a failure.
+		if (calls.length === 0 || message.stopReason === "aborted" || message.stopReason === "error") this.#flush(false);
+	}
+
+	/** The call of `part`, with its result, else what its execution has so far; `argsText` while it is written. */
+	#call(part: ToolCall, at: number, argsText: string | undefined): Call {
+		const id = part.id;
+		const result = this.#results.get(id);
+		const run = this.#state.runs.get(id);
+		const nested = this.#nested.get(id);
+		const running = this.#state.session.activity.running;
+		return this.#kept.keep(`call:${id}`, [part, argsText, result, run, running, ...(nested ?? [])], () => ({
+			kind: "call",
+			id,
+			name: part.name,
+			args: argsText === undefined ? part.arguments : parsePartialJson(argsText),
+			status:
+				result !== undefined
+					? result.isError
+						? "failed"
+						: "done"
+					: run !== undefined
+						? run.status
+						: argsText !== undefined
+							? "writing"
+							: running
+								? "running"
+								: "stopped",
+			content: result?.content ?? run?.result?.content ?? NO_CONTENT,
+			details: result?.details ?? run?.result?.details,
+			durationMs: result?.durationMs ?? run?.durationMs,
+			nested:
+				nested !== undefined
+					? nested.map((each) => this.#nestedRun(each, at))
+					: (result?.nestedCalls?.calls.map((record) => recordedCall(record, at)) ?? NO_CALLS),
+			at,
+			endedAt: result?.timestamp,
+		}));
+	}
+
+	/** A script's call as its execution's events tell it. */
+	#nestedRun(run: ToolRun, at: number): Call {
+		const nested = this.#nested.get(run.id);
+		return this.#kept.keep(`call:${run.id}`, [run, ...(nested ?? [])], () => ({
+			kind: "call",
+			id: run.id,
+			name: run.name,
+			args: isRecord(run.args) ? run.args : {},
+			status: run.status,
+			content: run.result?.content ?? NO_CONTENT,
+			details: run.result?.details,
+			durationMs: run.durationMs,
+			nested: nested?.map((each) => this.#nestedRun(each, at)) ?? NO_CALLS,
+			at,
+			endedAt: undefined,
+		}));
+	}
+
+	/** Shows a model or thinking level the person changed to since the last message, if it differs from the one before. */
+	#changes(): void {
+		const model = this.#modelChange;
+		const level = this.#levelChange;
+		this.#modelChange = undefined;
+		this.#levelChange = undefined;
+		if (model !== undefined && `${model.provider}/${model.modelId}` !== this.#model) {
+			this.#model = `${model.provider}/${model.modelId}`;
+			this.#flush(false);
+			this.#push(`m:${model.id}`, [model], (key) => ({
+				kind: "marker",
+				key,
+				marker: { type: "model", provider: model.provider, modelId: model.modelId },
+			}));
+		}
+		if (level !== undefined && level.thinkingLevel !== this.#level) {
+			this.#level = level.thinkingLevel;
+			this.#flush(false);
+			this.#push(`m:${level.id}`, [level], (key) => ({
+				kind: "marker",
+				key,
+				marker: { type: "thinking", level: level.thinkingLevel },
+			}));
+		}
+	}
+
+	/** Ends the run being collected: its row, keyed after the row before it. `going`: the agent works on it now. */
+	#flush(going: boolean): void {
+		const steps = this.#steps;
+		if (steps.length === 0) return;
+		this.#steps = [];
+		let to = 0;
+		for (const step of steps) to = Math.max(to, step.at, step.kind === "call" ? (step.endedAt ?? 0) : 0);
+		this.#push(`run:${this.#rows.at(-1)!.key}`, [going, ...steps], (key) => ({
+			kind: "run",
+			key,
+			id: steps[0]!.id,
+			steps,
+			going,
+			from: steps[0]!.at,
+			to: going ? undefined : to,
+			waitingWords: undefined,
+		}));
+	}
+}
+
+type NestedRecord = NonNullable<ToolResultMessage["nestedCalls"]>["calls"][number];
+
+/** A script's call as its script's result recorded it: its arguments and how it ended, never its result. */
+function recordedCall(record: NestedRecord, at: number): Call {
+	return {
+		kind: "call",
+		id: record.id,
+		name: record.name,
+		args: record.arguments ?? {},
+		status: record.status === "ok" ? "done" : record.status === "error" ? "failed" : "stopped",
+		content: record.error === undefined ? NO_CONTENT : [{ type: "text", text: record.error }],
+		details: undefined,
+		durationMs: record.durationMs,
+		nested: NO_CALLS,
+		at,
+		endedAt: undefined,
+	};
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}

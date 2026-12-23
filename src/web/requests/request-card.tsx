@@ -1,0 +1,85 @@
+// From Pi Roam (apps/roam/plugins/things/request-card.tsx): the card's order (the question, the line under it, the
+// form) is kept; the request is pi's `UiRequest`, drawn only while it waits, so the status chip, the settled lines and
+// the role and elevation requests are gone, and the card is the sheet's dialog itself.
+//
+// A waiting request's card: the question as its title, at the head's end how many wait and how long it stays open,
+// the lines under the question, then the kind's own part. It takes the focus as it appears: its text field where the
+// kind has one, else the card itself, so that no key meant for the conversation answers. Escape answers `cancelled`.
+
+import { Heading } from "@earendil-works/elanor-react";
+import { type ReactNode, useId } from "react";
+import type { UiRequest } from "../../protocol/session.ts";
+import { type Answering, CANCELLED } from "./answering.ts";
+import { ConfirmRequest } from "./confirm-request.tsx";
+import { Countdown } from "./countdown.tsx";
+import { EditorRequest } from "./editor-request.tsx";
+import { FormRequest } from "./form-request.tsx";
+import { InputRequest } from "./input-request.tsx";
+import { messages } from "./messages.ts";
+import styles from "./request-card.module.css";
+import { requestWords } from "./request-words.ts";
+import { SelectRequest } from "./select-request.tsx";
+
+/** The card of `request`, the first of `count` that wait (see the file's head). */
+export function RequestCard({ request, count, ...answering }: Answering & { request: UiRequest; count: number }) {
+	const title = useId();
+	const lines = useId();
+	const { question, detail } = requestWords(request);
+	return (
+		<div
+			aria-describedby={detail === undefined ? undefined : lines}
+			aria-labelledby={title}
+			className={styles.card}
+			data-request-card={request.kind}
+			onKeyDown={(event) => {
+				if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+				event.preventDefault();
+				if (answering.sending === undefined) answering.onAnswer(CANCELLED);
+			}}
+			ref={takeFocus}
+			role="dialog"
+			tabIndex={-1}
+		>
+			<header className={styles.words}>
+				<div className={styles.head}>
+					<Heading className={styles.question} id={title} level={2}>
+						{question}
+					</Heading>
+					{count > 1 || request.timeoutAt !== undefined ? (
+						<p className={styles.aside}>
+							{count > 1 ? <span>{messages.position(1, count)}</span> : null}
+							{request.timeoutAt === undefined ? null : <Countdown timeoutAt={request.timeoutAt} />}
+						</p>
+					) : null}
+				</div>
+				{detail === undefined ? null : (
+					<p className={styles.detail} id={lines}>
+						{detail}
+					</p>
+				)}
+			</header>
+			<Kind request={request} {...answering} />
+		</div>
+	);
+}
+
+/** Moves the focus into a card as it appears: to the field its kind marks, else to the card. A tall card stays at its top. */
+function takeFocus(card: HTMLElement | null): void {
+	(card?.querySelector<HTMLElement>("[data-request-focus]") ?? card)?.focus({ preventScroll: true });
+}
+
+/** The part of the card a request's kind draws: its fields and its buttons. */
+function Kind({ request, ...answering }: Answering & { request: UiRequest }): ReactNode {
+	switch (request.kind) {
+		case "select":
+			return <SelectRequest request={request} {...answering} />;
+		case "confirm":
+			return <ConfirmRequest {...answering} />;
+		case "input":
+			return <InputRequest request={request} {...answering} />;
+		case "editor":
+			return <EditorRequest request={request} {...answering} />;
+		case "form":
+			return <FormRequest request={request} {...answering} />;
+	}
+}

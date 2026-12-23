@@ -1,0 +1,31 @@
+/* A session's screen (session-screen.tsx): the pane grid filling the main area, the containing block of what is asked
+ * over it; a failed open as its words and Retry at the column's start. Elanor's tokens only. */
+
+.session {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	min-block-size: 0;
+}
+
+.stopped {
+	flex: none;
+	margin: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-x-large);
+}
+
+.failed {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding: var(--semantic-dimension-space-padding-x-large);
+}
+
+.words {
+	margin: 0;
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}

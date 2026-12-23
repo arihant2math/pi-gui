@@ -1,0 +1,76 @@
+// The popups the page draws (after Pi Roam's overlay wrappers, apps/roam/src/api/v1/web/overlay-wrappers.ts and
+// popup.ts): `Menu`, `ContextMenu` and `Popover` are Elanor's namespaces with two of the page's rules added. A root
+// closes when the page moves Back or Forward, so no popup follows onto the screen the page lands on; a popup is a
+// modal command scope, so a key pressed inside it never runs a command of the view under it. Use these everywhere,
+// never Elanor's directly.
+
+import {
+	type ContextMenuRootProps,
+	ContextMenu as ElanorContextMenu,
+	Menu as ElanorMenu,
+	Popover as ElanorPopover,
+	type MenuPopupProps,
+	type MenuRootProps,
+	type PopoverPopupProps,
+	type PopoverRootProps,
+} from "@earendil-works/elanor-react";
+import { type ComponentType, createElement, type Ref, type RefObject, useCallback, useEffect, useRef } from "react";
+import { ScopeContext, useScope } from "../commands/scope.ts";
+
+/** Elanor's `Menu`, closing on Back and Forward, its popup a modal command scope. */
+export const Menu: Omit<typeof ElanorMenu, "Root" | "Popup"> & {
+	Root: ComponentType<MenuRootProps>;
+	Popup: ComponentType<MenuPopupProps>;
+} = { ...ElanorMenu, Root: rootOf(ElanorMenu.Root), Popup: popupOf(ElanorMenu.Popup) };
+
+/** Elanor's `ContextMenu`, closing on Back and Forward, its popup a modal command scope. */
+export const ContextMenu: Omit<typeof ElanorContextMenu, "Root" | "Popup"> & {
+	Root: ComponentType<ContextMenuRootProps>;
+	Popup: ComponentType<MenuPopupProps>;
+} = { ...ElanorContextMenu, Root: rootOf(ElanorContextMenu.Root), Popup: popupOf(ElanorContextMenu.Popup) };
+
+/** Elanor's `Popover`, closing on Back and Forward, its popup a modal command scope. */
+export const Popover: Omit<typeof ElanorPopover, "Root" | "Popup"> & {
+	Root: ComponentType<PopoverRootProps>;
+	Popup: ComponentType<PopoverPopupProps>;
+} = { ...ElanorPopover, Root: rootOf(ElanorPopover.Root), Popup: popupOf(ElanorPopover.Popup) };
+
+type Actions = { close: () => void; unmount: () => void };
+
+/** A root that closes its popup when the page traverses. */
+function rootOf<P extends { actionsRef?: RefObject<Actions | null> | undefined }>(
+	Root: ComponentType<P>,
+): ComponentType<P> {
+	return function PopupRoot(props: P) {
+		const own = useRef<Actions | null>(null);
+		const actions = props.actionsRef ?? own;
+		useEffect(() => {
+			const popped = () => actions.current?.close();
+			window.addEventListener("popstate", popped);
+			return () => window.removeEventListener("popstate", popped);
+		}, [actions]);
+		return createElement(Root, { ...props, actionsRef: actions });
+	};
+}
+
+/** A popup drawn as a modal command scope. */
+function popupOf<P extends { ref?: Ref<HTMLDivElement> | undefined }>(Popup: ComponentType<P>): ComponentType<P> {
+	return function ScopedPopup(props: P) {
+		const { scope, ref: mark } = useScope({ modal: true });
+		const { ref: theirs } = props;
+		const ref = useCallback(
+			(element: HTMLDivElement | null) => {
+				const unmark = mark(element);
+				if (typeof theirs === "function") theirs(element);
+				else if (theirs) theirs.current = element;
+				return () => {
+					unmark();
+					if (typeof theirs === "function") theirs(null);
+					else if (theirs) theirs.current = null;
+				};
+			},
+			[mark, theirs],
+		);
+		return createElement(ScopeContext, { value: scope }, createElement(Popup, { ...props, ref }));
+	};
+}

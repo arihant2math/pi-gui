@@ -1,0 +1,113 @@
+// The page's one key listener (after Pi Roam's dispatcher, apps/roam/src/api/v1/web/key-dispatch.ts and
+// pending-key.ts, much reduced): a key press runs the command it is bound to, where the focus is. Nothing else on the
+// page listens for keys on `window` or `document`. A plain key runs no command while the focus is in a text field. A
+// two-step key waits for its second press, and says so in a hint at the window's foot; that second press is taken
+// before any widget sees it (the person began a key, so an arrow that ends it is not the tab list's).
+
+import { createElement, type ReactNode, useEffect, useSyncExternalStore } from "react";
+import { messages as noticeMessages } from "../notices/messages.ts";
+import { errorText, notify } from "../notices/notices.ts";
+import { type Command, type CommandHandler, declaredCommands, handlerOf, keyBindings } from "./commands.ts";
+import { appleDevice, isModifierKey, keyLabel, pressedOf, stepMatches } from "./key-events.ts";
+import { isPlainStep, type KeyStep } from "./key-names.ts";
+import { messages } from "./messages.ts";
+import { scopeChain } from "./scope.ts";
+
+/** A first step pressed, and the commands its second step may run. */
+interface Pending {
+	label: string;
+	seconds: { command: Command; step: KeyStep }[];
+}
+
+let pending: Pending | undefined;
+const listeners = new Set<() => void>();
+
+function setPending(next: Pending | undefined): void {
+	pending = next;
+	for (const changed of listeners) changed();
+}
+
+/** Run a command's handler; a failure shows as a notice. */
+export function runCommand(command: Command, handler: CommandHandler): void {
+	const failed = (error: unknown) => notify("error", noticeMessages.failed(command.title, errorText(error)));
+	try {
+		handler()?.catch(failed);
+	} catch (error) {
+		failed(error);
+	}
+}
+
+/** The second press of a two-step key, on the way down to its target: runs the command it completes. */
+function onSecondStep(event: KeyboardEvent): void {
+	const waited = pending;
+	if (waited === undefined || event.isComposing || isModifierKey(event.key)) return;
+	setPending(undefined);
+	const pressed = pressedOf(event);
+	const chain = scopeChain(document.activeElement);
+	for (const { command, step } of waited.seconds) {
+		if (!stepMatches(step, pressed, appleDevice())) continue;
+		const handler = handlerOf(command, chain);
+		if (handler === undefined) continue;
+		event.preventDefault();
+		// The one place a key is kept from its target: it belongs to the key the person began.
+		event.stopPropagation();
+		runCommand(command, handler);
+		return;
+	}
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+	if (event.defaultPrevented || event.isComposing || event.repeat || isModifierKey(event.key)) return;
+	const apple = appleDevice();
+	const pressed = pressedOf(event);
+	const chain = scopeChain(document.activeElement);
+	const typing = isTextField(document.activeElement);
+	const bindings = keyBindings();
+	const seconds: Pending["seconds"] = [];
+	let first: KeyStep | undefined;
+	for (const command of declaredCommands()) {
+		for (const steps of bindings.get(command.id) ?? []) {
+			if (!stepMatches(steps[0], pressed, apple) || (typing && isPlainStep(steps[0]))) continue;
+			const handler = handlerOf(command, chain);
+			if (handler === undefined) continue;
+			if (steps.length === 1) {
+				event.preventDefault();
+				runCommand(command, handler);
+				return;
+			}
+			first = steps[0];
+			seconds.push({ command, step: steps[1] });
+		}
+	}
+	if (first === undefined) return;
+	event.preventDefault();
+	setPending({ label: keyLabel([first], apple), seconds });
+}
+
+function isTextField(element: Element | null): boolean {
+	return element instanceof HTMLElement && (element.isContentEditable || element.matches("input, textarea, select"));
+}
+
+/** Listens for keys for the page's life, and shows the hint of a pending two-step key. Mount it once. */
+export function KeyDispatch(): ReactNode {
+	useEffect(() => {
+		window.addEventListener("keydown", onSecondStep, true);
+		window.addEventListener("keydown", onKeyDown);
+		return () => {
+			window.removeEventListener("keydown", onSecondStep, true);
+			window.removeEventListener("keydown", onKeyDown);
+		};
+	}, []);
+	const waiting = useSyncExternalStore(
+		(changed) => {
+			listeners.add(changed);
+			return () => listeners.delete(changed);
+		},
+		() => pending,
+	);
+	return createElement(
+		"div",
+		{ "data-key-pending": waiting === undefined ? undefined : "", role: "status" },
+		waiting === undefined ? null : messages.waitingForKey(waiting.label),
+	);
+}

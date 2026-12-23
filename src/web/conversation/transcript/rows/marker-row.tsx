@@ -1,0 +1,120 @@
+// A marker between messages (Elanor's `Marker`): the context compacted, a branch summarized, the model or the thinking
+// level changed, a run stopped; and the live one of a compaction going on, with its Cancel. A settled compaction's or
+// branch's marker is a button that opens its summary below. After Pi Roam's plugins/transcript/rows/marker-row.tsx.
+
+import { CallSplitIcon } from "@earendil-works/elanor-icons-react/call-split";
+import { CompressIcon } from "@earendil-works/elanor-icons-react/compress";
+import { ExpandMoreIcon } from "@earendil-works/elanor-icons-react/expand-more";
+import { NeurologyIcon } from "@earendil-works/elanor-icons-react/neurology";
+import { StopCircleIcon } from "@earendil-works/elanor-icons-react/stop-circle";
+import { SwapHorizIcon } from "@earendil-works/elanor-icons-react/swap-horiz";
+import { Collapsible, Marker } from "@earendil-works/elanor-react";
+import { memo, useState } from "react";
+import { ErrorLine } from "../../../kit/error-line.tsx";
+import { useServer } from "../../../transport/server.ts";
+import { useConversationPlace } from "../../conversation-place.ts";
+import type { Compacting, Marker as Marks, RowOf } from "../../model/rows.ts";
+import { AnswerMarkdown } from "../answer-markdown.tsx";
+import { messages } from "../messages.ts";
+import styles from "./rows.module.css";
+
+/**
+ * A live or settled marker. A compaction's two are one element (their rows share a key), so the marker says its end
+ * where it said its start.
+ */
+export const MarkerRow = memo(function MarkerRow({ row }: { readonly row: RowOf<"marker" | "compacting"> }) {
+	if (row.kind === "compacting") {
+		return (
+			<Collapsible.Root>
+				<Marker.Root className={styles.marker} active>
+					<Marker.Label>
+						{row.what === "branch" ? <CallSplitIcon /> : <CompressIcon />}
+						{row.what === "branch" ? messages.summarizingBranch : messages.compacting}
+					</Marker.Label>
+					<Cancel what={row.what} />
+				</Marker.Root>
+			</Collapsible.Root>
+		);
+	}
+	const { marker } = row;
+	if (marker.type === "compacted" || marker.type === "branch") return <SummaryMarker marker={marker} />;
+	return (
+		<Marker.Root className={styles.marker} placement="start">
+			<Marker.Label>
+				{marker.type === "stopped" ? (
+					<>
+						<StopCircleIcon />
+						{messages.stopped}
+					</>
+				) : marker.type === "model" ? (
+					<>
+						<SwapHorizIcon />
+						{messages.switchedTo} <bdi>{marker.modelId}</bdi>
+					</>
+				) : (
+					<>
+						<NeurologyIcon />
+						{messages.thinkingLevel(marker.level)}
+					</>
+				)}
+			</Marker.Label>
+		</Marker.Root>
+	);
+});
+
+/** A compaction's or a branch summary's marker: its words a button, its summary below while open. */
+function SummaryMarker({ marker }: { readonly marker: Extract<Marks, { type: "compacted" | "branch" }> }) {
+	const compacted = marker.type === "compacted";
+	return (
+		<Collapsible.Root>
+			<Marker.Root className={styles.marker}>
+				<Marker.Label
+					render={
+						<Collapsible.Trigger
+							className={styles.markerPress}
+							aria-label={compacted ? messages.compactedLabel : messages.branchSummaryLabel}
+						/>
+					}
+				>
+					{compacted ? <CompressIcon /> : <CallSplitIcon />}
+					{compacted ? messages.compacted : messages.branchSummary}
+					<ExpandMoreIcon className={`${styles.markerChevron} ${styles.fold}`} />
+				</Marker.Label>
+			</Marker.Root>
+			<Collapsible.Panel>
+				<div className={styles.summary}>
+					<AnswerMarkdown
+						text={
+							compacted ? `${messages.compactedFrom(marker.tokensBefore)}\n\n${marker.summary}` : marker.summary
+						}
+					/>
+				</div>
+			</Collapsible.Panel>
+		</Collapsible.Root>
+	);
+}
+
+/** A running compaction's or branch summary's Cancel; a cancel that failed says so below the marker. */
+function Cancel({ what }: { readonly what: Compacting }) {
+	const server = useServer();
+	const { session, composer } = useConversationPlace();
+	const [failed, setFailed] = useState<string>();
+	const cancel = () => {
+		composer.current?.focus();
+		server.call("session.abortWork", { session, what: what === "branch" ? "branchSummary" : "compaction" }).then(
+			() => setFailed(undefined),
+			(error: unknown) => setFailed(error instanceof Error ? error.message : String(error)),
+		);
+	};
+	return (
+		<>
+			<Marker.Action
+				aria-label={what === "branch" ? messages.cancelSummary : messages.cancelCompaction}
+				onClick={cancel}
+			>
+				{messages.cancel}
+			</Marker.Action>
+			{failed === undefined ? null : <ErrorLine text={messages.didntWork(messages.cancel, failed)} />}
+		</>
+	);
+}

@@ -1,0 +1,226 @@
+// The sessions the page has open: for each, its conversations' states (built from a snapshot, moved on by events),
+// the requests its agent waits on, and whether its host is up. `sessions.open` starts following a session;
+// `session.event` pushes move it on. A conversation's state is the conversation area's own: this store only keeps it.
+
+import { createContext, use, useEffect, useSyncExternalStore } from "react";
+import type { ConversationId, SessionEvent, SessionSnapshot, UiRequest, UiResponse } from "../../protocol/session.ts";
+import { applyEvent, type ConversationState, conversationSummary, createConversation } from "../conversation/index.ts";
+import { errorText, notify } from "../notices/notices.ts";
+import type { Server } from "../transport/server.ts";
+
+/** A request an agent waits on, and the conversation that asked. */
+export interface PendingRequest {
+	conversation: ConversationId;
+	request: UiRequest;
+}
+
+/** One open session as the page holds it. */
+export interface OpenSession {
+	/** `opening` until the first snapshot; `stopped` once its host is gone. */
+	status: "opening" | "open" | "failed" | "stopped";
+	/** Why it failed to open, or why its host stopped. */
+	error: string | undefined;
+	cwd: string | undefined;
+	conversations: ReadonlyMap<ConversationId, ConversationState>;
+	/** Oldest first. */
+	requests: readonly PendingRequest[];
+}
+
+/** What the rail and the title show of an open session: its main conversation's title and status. */
+export type LiveSummary = ReturnType<typeof conversationSummary>;
+
+/** The page's open sessions. */
+export interface OpenSessions {
+	read(session: string): OpenSession | undefined;
+	/** Each open session's summary, by id: the same map until a title or a status changes. */
+	summaries(): ReadonlyMap<string, LiveSummary>;
+	subscribe(changed: () => void): () => void;
+	/** Keep a session open while something shows it; the answer stops that. */
+	follow(session: string): () => void;
+	/** Open a session again: after a failed open, or once its host stopped. */
+	reopen(session: string): void;
+	/** Fetch a conversation of an open session that isn't held yet (the side chat, a subagent's). */
+	load(session: string, conversation: ConversationId): void;
+	/** Answer a request; it leaves the session's requests at once. */
+	respond(session: string, id: string, response: UiResponse): Promise<void>;
+	/** Calls `moved` when a host replaced a session by another (a fork, a clone). */
+	onReplaced(moved: (from: string, to: string) => void): () => void;
+	/** Open every followed session anew: the connection dropped and what they missed can't be known. */
+	reopenAll(): void;
+}
+
+const OPENING: OpenSession = {
+	status: "opening",
+	error: undefined,
+	cwd: undefined,
+	conversations: new Map(),
+	requests: [],
+};
+
+/** Follows the sessions the page opens. */
+export function openSessions(server: Server): OpenSessions {
+	const listeners = new Set<() => void>();
+	const replacedListeners = new Set<(from: string, to: string) => void>();
+	const sessions = new Map<string, OpenSession>();
+	const followers = new Map<string, number>();
+	// The last event number taken per conversation: an event at or below it is in the state already.
+	const seqs = new Map<string, number>();
+
+	let summaries: ReadonlyMap<string, LiveSummary> = new Map();
+
+	const set = (session: string, next: OpenSession) => {
+		sessions.set(session, next);
+		summarize(session);
+		for (const changed of listeners) changed();
+	};
+
+	// A streaming answer moves a state many times a second; the summary changes rarely, and its map only then.
+	const summarize = (session: string) => {
+		const main = sessions.get(session)?.conversations.get("main");
+		const before = summaries.get(session);
+		const now = main === undefined ? undefined : conversationSummary(main);
+		if (before?.title === now?.title && before?.status === now?.status) return;
+		const next = new Map(summaries);
+		if (now === undefined) next.delete(session);
+		else next.set(session, now);
+		summaries = next;
+	};
+
+	const take = (session: string, snapshot: SessionSnapshot) => {
+		const now = sessions.get(session) ?? OPENING;
+		seqs.set(`${session}\n${snapshot.conversation}`, snapshot.seq);
+		const conversations = new Map(now.conversations).set(snapshot.conversation, createConversation(snapshot));
+		// The snapshot says what its conversation waits on; the other conversations' requests stay.
+		const requests = [
+			...now.requests.filter((each) => each.conversation !== snapshot.conversation),
+			...snapshot.requests.map((request) => ({ conversation: snapshot.conversation, request })),
+		];
+		set(session, { ...now, status: "open", error: undefined, cwd: snapshot.cwd, conversations, requests });
+	};
+
+	const open = (session: string) => {
+		set(session, { ...(sessions.get(session) ?? OPENING), status: "opening", error: undefined });
+		server.call("sessions.open", { session }).then(
+			(snapshot) => {
+				if (followers.has(session)) take(session, snapshot);
+			},
+			(error: unknown) => {
+				if (followers.has(session)) set(session, { ...OPENING, status: "failed", error: errorText(error) });
+			},
+		);
+	};
+
+	const onEvent = (session: string, event: SessionEvent) => {
+		const now = sessions.get(session);
+		if (now === undefined) return;
+		if (event.type === "snapshot") {
+			take(session, event.snapshot);
+			return;
+		}
+		const key = `${session}\n${event.conversation}`;
+		if (event.seq <= (seqs.get(key) ?? -1)) return;
+		seqs.set(key, event.seq);
+		let { requests } = now;
+		if (event.type === "ui_request")
+			requests = [...requests, { conversation: event.conversation, request: event.request }];
+		else if (event.type === "ui_dismiss") requests = requests.filter((each) => each.request.id !== event.id);
+		else if (event.type === "notify") notify(event.level, event.message);
+		const state = now.conversations.get(event.conversation);
+		const conversations =
+			state === undefined
+				? now.conversations
+				: new Map(now.conversations).set(event.conversation, applyEvent(state, event));
+		if (requests !== now.requests || conversations !== now.conversations)
+			set(session, { ...now, requests, conversations });
+	};
+
+	server.on("session.event", (event, session) => {
+		if (session !== undefined) onEvent(session, event);
+	});
+	server.on("session.replaced", ({ to }, session) => {
+		if (session !== undefined) for (const moved of replacedListeners) moved(session, to);
+	});
+	server.on("session.closed", ({ error }, session) => {
+		const now = session === undefined ? undefined : sessions.get(session);
+		if (session !== undefined && now !== undefined) set(session, { ...now, status: "stopped", error, requests: [] });
+	});
+
+	return {
+		read: (session) => sessions.get(session),
+		summaries: () => summaries,
+		subscribe: (changed) => {
+			listeners.add(changed);
+			return () => listeners.delete(changed);
+		},
+		follow: (session) => {
+			const count = followers.get(session) ?? 0;
+			followers.set(session, count + 1);
+			if (count === 0) open(session);
+			return () => {
+				const left = (followers.get(session) ?? 1) - 1;
+				if (left > 0) {
+					followers.set(session, left);
+					return;
+				}
+				followers.delete(session);
+				sessions.delete(session);
+				summarize(session);
+				for (const changed of listeners) changed();
+				for (const key of [...seqs.keys()]) if (key.startsWith(`${session}\n`)) seqs.delete(key);
+				// Nobody shows it now; a failure to say so changes nothing the page shows.
+				server.call("sessions.close", { session }).catch(() => {});
+			};
+		},
+		reopen: open,
+		load: (session, conversation) => {
+			server.call("session.snapshot", { session, conversation }).then(
+				(snapshot) => {
+					if (followers.has(session)) take(session, snapshot);
+				},
+				(error: unknown) => notify("error", errorText(error)),
+			);
+		},
+		respond: async (session, id, response) => {
+			await server.call("session.uiRespond", { session, id, response });
+			const now = sessions.get(session);
+			if (now !== undefined)
+				set(session, { ...now, requests: now.requests.filter((each) => each.request.id !== id) });
+		},
+		onReplaced: (moved) => {
+			replacedListeners.add(moved);
+			return () => replacedListeners.delete(moved);
+		},
+		reopenAll: () => {
+			for (const session of followers.keys()) open(session);
+		},
+	};
+}
+
+/** The open sessions of the tree below. */
+export const OpenSessionsContext = createContext<OpenSessions | undefined>(undefined);
+
+/** The page's open sessions. */
+export function useOpenSessions(): OpenSessions {
+	const store = use(OpenSessionsContext);
+	if (store === undefined) throw new Error("useOpenSessions needs an OpenSessionsContext above it");
+	return store;
+}
+
+/** A session kept open while the caller is mounted, as the page holds it. */
+export function useOpenSession(session: string): OpenSession {
+	const store = useOpenSessions();
+	useEffect(() => store.follow(session), [store, session]);
+	return useSyncExternalStore(store.subscribe, () => store.read(session) ?? OPENING);
+}
+
+/** A conversation's state, once the page holds it; `undefined` until then. Asks for one the session's open didn't bring. */
+export function useConversation(session: string, conversation: ConversationId): ConversationState | undefined {
+	const store = useOpenSessions();
+	const open = useSyncExternalStore(store.subscribe, () => store.read(session));
+	const state = open?.conversations.get(conversation);
+	const wanted = open?.status === "open" && state === undefined;
+	useEffect(() => {
+		if (wanted) store.load(session, conversation);
+	}, [store, session, conversation, wanted]);
+	return state;
+}

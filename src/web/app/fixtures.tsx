@@ -1,0 +1,91 @@
+// The frame's fixtures: the page over a session (its panes, a request from its agent, a host that stopped, an open
+// that failed), an address with nothing at it, and the connection's states.
+
+import type { SessionSnapshot } from "../../protocol/session.ts";
+import { conversationFixtures } from "../conversation/index.ts";
+import { type Answers, type FakeServer, fails } from "../fixtures/fake-server.ts";
+import { defineFixture } from "../fixtures/fixtures.ts";
+import { fewProjects, session } from "../fixtures/sessions.ts";
+import { FixtureWorld } from "../fixtures/world.tsx";
+import { BASE } from "../rail/fixtures.tsx";
+import { App } from "./app.tsx";
+
+const ID = "s-checkout";
+
+/** The conversation the session shows: the conversation area's first named state. */
+function snapshot(): SessionSnapshot {
+	const sample = conversationFixtures[0];
+	if (sample === undefined) throw new Error("the frame's fixtures need a conversation fixture");
+	return { ...sample.snapshot, sessionId: ID, conversation: "main" };
+}
+
+const answers: Answers = {
+	...BASE,
+	"sessions.list": () => [...fewProjects(), session("s-new", "/Users/ann/code/webshop", 0)],
+	"sessions.open": snapshot,
+	"sessions.close": () => null,
+	"session.uiRespond": () => null,
+};
+
+function frame(id: string, more: Answers, then?: (server: FakeServer) => void, href = `/s/${ID}`) {
+	defineFixture({
+		id: `frame/${id}`,
+		render: () => (
+			<FixtureWorld answers={{ ...answers, ...more }} href={href}>
+				{(server) => {
+					if (then !== undefined) setTimeout(() => then(server), 200);
+					return <App />;
+				}}
+			</FixtureWorld>
+		),
+	});
+}
+
+frame("session", {});
+frame("session, a request waits", {}, (server) =>
+	server.push(
+		"session.event",
+		{
+			conversation: "main",
+			seq: 1_000_000,
+			type: "ui_request",
+			request: {
+				id: "r1",
+				timeoutAt: undefined,
+				kind: "confirm",
+				title: "Allow rm -rf build/?",
+				message: "The command deletes 214 files under ~/code/webshop/build.",
+			},
+		},
+		ID,
+	),
+);
+frame("session, its host stopped", {}, (server) =>
+	server.push("session.closed", { error: "The session's process ended (exit code 1)." }, ID),
+);
+frame("session, a notice", {}, (server) =>
+	server.push(
+		"session.event",
+		{
+			conversation: "main",
+			seq: 1_000_000,
+			type: "notify",
+			level: "warning",
+			message: "The project isn't trusted: its extensions didn't load.",
+		},
+		ID,
+	),
+);
+frame("session couldn't open", { "sessions.open": fails("The session's file couldn't be read.") });
+frame("session loading", { "sessions.open": undefined });
+frame("nothing at this address", {}, undefined, "/nowhere");
+
+for (const state of ["connecting", "waiting"] as const)
+	defineFixture({
+		id: `frame/${state === "connecting" ? "connecting" : "offline"}`,
+		render: () => (
+			<FixtureWorld answers={answers} connection={state} href={`/s/${ID}`}>
+				<App />
+			</FixtureWorld>
+		),
+	});

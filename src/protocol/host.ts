@@ -12,7 +12,10 @@ export type HostStart =
 	| { kind: "open"; file: string }
 	| { kind: "import"; path: string; cwd: string | undefined };
 
-/** What the server sends a host. `start` is the first message, exactly once. */
+/**
+ * What the server sends a host. `start` is the first message, exactly once. A host that cannot start says why on its
+ * standard error and exits with code 1; one that started sends nothing before `ready`.
+ */
 export type ToHost =
 	| { type: "start"; start: HostStart }
 	| { type: "request"; request: Request<keyof SessionMethods> }

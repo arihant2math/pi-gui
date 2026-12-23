@@ -1,0 +1,175 @@
+// The rail's rules, as pure functions of plain inputs: sessions are grouped into projects (a project is a session's
+// folder), projects stand by their latest activity, a project's sessions newest first with each fork under the
+// session it came from, and a project shows its newest few until the person asks for more.
+
+import type { SessionSummary } from "../../protocol/methods.ts";
+
+/** What a session row's end shows in the time's place; `idle` shows the time. */
+export type RailMark = "idle" | "working" | "waiting" | "unread" | "failed";
+
+/** One session row. */
+export interface RailSession {
+	id: string;
+	/** Its name, else its first message, on one line; `undefined` for a session with neither yet. */
+	name: string | undefined;
+	file: string;
+	/** When it was last active (epoch ms). */
+	at: number;
+	mark: RailMark;
+	/** How many sessions it was forked through: 0 for one that is no fork. */
+	depth: number;
+	selected: boolean;
+}
+
+/** One project: a folder and its sessions. */
+export interface RailProject {
+	cwd: string;
+	/** The folder's last path part, with enough of its parents to tell it from another project's. */
+	name: string;
+	folded: boolean;
+	/** The rows showing, in order. Empty while folded. */
+	rows: RailSession[];
+	/** How many of its sessions are not showing yet. */
+	more: number;
+	/** Whether a session of it is working or wants the person, said on its line while it is folded. */
+	mark: RailMark;
+}
+
+/** What the rail's model is made from. */
+export interface RailInput {
+	sessions: readonly SessionSummary[];
+	/** What the page knows of the sessions it has open, newer than the list's. */
+	live: ReadonlyMap<string, { title: string; status: SessionSummary["status"] }>;
+	unread: ReadonlySet<string>;
+	/** The session the main area shows. */
+	selected: string | undefined;
+	/** Folds the person set, by folder: true folded, false open. A folder without one folds by `foldedByDefault`. */
+	folds: Readonly<Record<string, boolean>>;
+	/** How many rows each project shows, by folder, where the person asked for more. */
+	shown: Readonly<Record<string, number>>;
+	now: number;
+}
+
+/** How many of a project's sessions show at first. */
+export const FIRST_PAGE = 5;
+
+/** How many more "Show more" adds. */
+export const NEXT_PAGE = 10;
+
+/** A project nobody worked in for this long starts folded. */
+const QUIET_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The rail's projects, in order (see the file's head). */
+export function railProjects(input: RailInput): RailProject[] {
+	const byFolder = Map.groupBy(input.sessions, (session) => session.cwd);
+	const names = folderNames([...byFolder.keys()]);
+	const projects = [...byFolder].map(([cwd, sessions]) => {
+		const latest = Math.max(...sessions.map((session) => session.modifiedAt));
+		const all = ordered(sessions).map(({ session, depth }) => row(session, depth, input));
+		const holdsSelected = all.findIndex((each) => each.selected);
+		const folded = input.folds[cwd] ?? (holdsSelected === -1 && input.now - latest > QUIET_AFTER_MS);
+		// The selected session always shows: its page is reached without asking.
+		const limit = Math.max(input.shown[cwd] ?? FIRST_PAGE, holdsSelected + 1);
+		const project: RailProject = {
+			cwd,
+			name: names.get(cwd) ?? cwd,
+			folded,
+			rows: folded ? [] : all.slice(0, limit),
+			more: folded ? 0 : Math.max(0, all.length - limit),
+			mark: projectMark(all),
+		};
+		return { project, latest };
+	});
+	return projects.sort((a, b) => b.latest - a.latest).map(({ project }) => project);
+}
+
+/** The mark a folded project carries for its sessions: the one that most wants the person. */
+function projectMark(rows: RailSession[]): RailMark {
+	for (const mark of ["failed", "waiting", "unread", "working"] as const)
+		if (rows.some((each) => each.mark === mark)) return mark;
+	return "idle";
+}
+
+function row(session: SessionSummary, depth: number, input: RailInput): RailSession {
+	const live = input.live.get(session.id);
+	const status = live?.status ?? session.status;
+	const selected = session.id === input.selected;
+	const mark: RailMark =
+		status === "working" || status === "waiting" || status === "failed"
+			? status
+			: input.unread.has(session.id) && !selected
+				? "unread"
+				: "idle";
+	return {
+		id: session.id,
+		// The page's own title while it has one: an open session nobody wrote in yet has none.
+		name: oneLine(live?.title) ?? oneLine(session.name) ?? oneLine(session.firstMessage),
+		file: session.file,
+		at: session.modifiedAt,
+		mark,
+		depth,
+		selected,
+	};
+}
+
+/** `text` on one line; `undefined` for none or only white space. */
+function oneLine(text: string | undefined): string | undefined {
+	const line = text?.replace(/\s+/g, " ").trim();
+	return line === undefined || line === "" ? undefined : line;
+}
+
+/**
+ * A project's sessions in the order their rows stand: those that are no fork (or whose origin is elsewhere) by the
+ * latest activity among them and their forks, each followed by its forks, newest first, one level deeper.
+ */
+function ordered(sessions: readonly SessionSummary[]): { session: SessionSummary; depth: number }[] {
+	const byFile = new Map(sessions.map((session) => [session.file, session]));
+	const forks = Map.groupBy(
+		sessions.filter((session) => session.parentFile !== undefined && byFile.has(session.parentFile)),
+		(session) => session.parentFile,
+	);
+	const latest = new Map<string, number>();
+	const latestOf = (session: SessionSummary): number => {
+		const known = latest.get(session.id);
+		if (known !== undefined) return known;
+		// Set before the forks are read: a file naming itself as its origin, or two naming each other, ends here.
+		latest.set(session.id, session.modifiedAt);
+		const at = Math.max(session.modifiedAt, ...(forks.get(session.file) ?? []).map(latestOf));
+		latest.set(session.id, at);
+		return at;
+	};
+	const rows: { session: SessionSummary; depth: number }[] = [];
+	const placed = new Set<string>();
+	const place = (level: readonly SessionSummary[], depth: number) => {
+		for (const session of level.toSorted((a, b) => latestOf(b) - latestOf(a))) {
+			if (placed.has(session.id)) continue;
+			placed.add(session.id);
+			rows.push({ session, depth });
+			place(forks.get(session.file) ?? [], depth + 1);
+		}
+	};
+	place(
+		sessions.filter((session) => session.parentFile === undefined || !byFile.has(session.parentFile)),
+		0,
+	);
+	// What a loop of origins left out still shows.
+	place(sessions, 0);
+	return rows;
+}
+
+/**
+ * Each folder's name in the rail: its last path part, with as many parents before it as tell it from every other
+ * folder ending the same way.
+ */
+export function folderNames(folders: readonly string[]): Map<string, string> {
+	const parts = new Map(folders.map((folder) => [folder, folder.split("/").filter((part) => part !== "")]));
+	const names = new Map<string, string>();
+	for (const [folder, own] of parts) {
+		let depth = 1;
+		const tail = (of: readonly string[]) => of.slice(-depth).join("/");
+		while (depth < own.length && [...parts].some(([other, theirs]) => other !== folder && tail(theirs) === tail(own)))
+			depth += 1;
+		names.set(folder, own.length === 0 ? folder : tail(own));
+	}
+	return names;
+}

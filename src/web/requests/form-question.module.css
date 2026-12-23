@@ -1,0 +1,21 @@
+/* A choice among a form's questions (form-question.tsx): its options one under the other, an option's description
+ * under its label in secondary text, the field of "Other" in line with the labels. Elanor's tokens only. */
+
+.options {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.description {
+	display: block;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.other {
+	align-self: stretch;
+	inline-size: auto;
+	margin-inline-start: calc(var(--semantic-dimension-size-small) + var(--semantic-dimension-space-gap-small));
+}
