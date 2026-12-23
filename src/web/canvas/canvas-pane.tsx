@@ -1,14 +1,16 @@
 // The Canvas pane: one canvas the agent showed, filling its pane, by its kind: a page in a sandboxed frame, a
 // document as Markdown, code and a patch as the conversation draws them, a picture. One pane per canvas, named by the
-// canvas's title; closing the pane hides the canvas, and the "+" of the grid lists the session's canvases. A pane
-// whose canvas the agent removed closes.
+// canvas's title; closing the pane hides the canvas, and the "+" of the grid lists the session's canvases. Remove
+// canvas, in a quiet line at the pane's foot, takes it out of the session, asked first in place. A pane whose canvas
+// is removed closes.
 
 import { PreviewIcon } from "@earendil-works/elanor-icons-react/preview";
-import { Text } from "@earendil-works/elanor-react";
+import { Button, Text } from "@earendil-works/elanor-react";
 import { useCallback, useEffect } from "react";
 import type { Canvas } from "../../protocol/session.ts";
 import { AnswerMarkdown } from "../conversation/transcript/answer-markdown.tsx";
 import { codeLanguage } from "../kit/code/code-language.ts";
+import { ConfirmPopover } from "../kit/confirm-popover.tsx";
 import { errorText, notify } from "../notices/notices.ts";
 import { definePane, type PaneProps, usePanes } from "../panes/panes.ts";
 import { useServer } from "../transport/server.ts";
@@ -35,9 +37,41 @@ function CanvasPane({ session, target }: PaneProps) {
 	return <CanvasView canvas={canvas} session={session} />;
 }
 
-/** `canvas` as its pane shows it; the words for a canvas that is gone, or whose file gave nothing. */
+/** `canvas` as its pane shows it, Remove canvas under it; the words for a canvas that is gone. */
 export function CanvasView({ canvas, session }: { canvas: Canvas | undefined; session: string }) {
 	if (canvas === undefined) return <Words>{messages.removed}</Words>;
+	return (
+		<section className={styles.pane}>
+			<div className={styles.view}>
+				<Content canvas={canvas} session={session} />
+			</div>
+			<Remove canvas={canvas} session={session} />
+		</section>
+	);
+}
+
+/** Remove canvas, at the pane's foot: asked in place, then the session's host removes it as the agent's own close does. */
+function Remove({ canvas, session }: { canvas: Canvas; session: string }) {
+	const server = useServer();
+	return (
+		<div className={styles.foot}>
+			<ConfirmPopover
+				act={messages.removeAct}
+				onConfirm={() => server.call("session.closeCanvas", { session, id: canvas.id })}
+				text={messages.removeText}
+				title={messages.removeTitle(canvas.title)}
+				trigger={
+					<Button className={styles.remove} data-canvas-remove="" density="compact" hierarchy="tertiary">
+						{messages.remove}
+					</Button>
+				}
+			/>
+		</div>
+	);
+}
+
+/** `canvas` by its kind; the words for one whose file gave nothing. */
+function Content({ canvas, session }: { canvas: Canvas; session: string }) {
 	if (canvas.error !== undefined) return <Words alert>{canvas.error}</Words>;
 	switch (canvas.kind) {
 		case "html":

@@ -1,11 +1,14 @@
 // Selecting an entry, step by step, as pi's tree does it: nothing for the leaf itself; pi's question when the move
 // leaves a branch behind (unless `branchSummary.skipPrompt`); then the move, with its summary being written and
 // cancellable; and a quiet line for how it ended when that isn't plain to see. The Tree pane and a message's "Edit
-// and resend" both go through it; what it holds shows under the entry it is about.
+// and resend" both go through it; what it holds shows under the entry it is about. On a phone, where one pane shows at
+// a time, a move ends in the conversation: the tree was the way there.
 
 import { useCallback, useMemo, useState } from "react";
 import type { SessionEntry } from "../../protocol/session.ts";
+import { useNarrowViewport } from "../kit/viewport.ts";
 import { errorText } from "../notices/notices.ts";
+import { CONVERSATION, viewOf } from "../panes/session-layout.ts";
 import { type Leaving, navigate } from "./acts.ts";
 import { holdOf } from "./hold.ts";
 import { messages } from "./messages.ts";
@@ -37,6 +40,7 @@ export interface LeavingSteps {
 
 /** The steps of selecting an entry of `session`; a message gone back to goes `into` the composer (`acts.ts`). */
 export function useLeaving(session: string, into: "offer" | "insert"): LeavingSteps {
+	const narrow = useNarrowViewport();
 	const [aside, setAside] = useState<Aside>();
 	const say = useCallback(
 		(entryId: string, text: string, failed = false) => setAside({ kind: "note", entryId, text, failed }),
@@ -53,11 +57,15 @@ export function useLeaving(session: string, into: "offer" | "insert"): LeavingSt
 				else if (moved.kind === "refused") say(entryId, messages.navigationRefused);
 				else if (moved.offered === false) say(entryId, messages.draftKept);
 				else setAside(undefined);
+				if (moved.kind === "moved" && narrow) {
+					const { kind, target } = viewOf(CONVERSATION);
+					hold.panes.open(kind, target);
+				}
 			} catch (error) {
 				say(entryId, errorText(error), true);
 			}
 		},
-		[session, into, say],
+		[session, into, say, narrow],
 	);
 	const select = useCallback(
 		(entry: SessionEntry) => {

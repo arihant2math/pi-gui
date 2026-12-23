@@ -1,6 +1,6 @@
-// pi's settings as the Pi section lists them: pi's `/settings` items that mean something outside a terminal, and the
-// settings its submenus and `settings.json` hold beside them (compaction, branch summaries, retries, the shell). Each
-// is one entry: its key in `settings.json`, pi's label, the control it takes, and pi's default (pi 1.10.0,
+// pi's settings as the General section lists them: pi's `/settings` items that mean something outside a terminal, and
+// the settings its submenus and `settings.json` hold beside them (compaction, branch summaries, retries, the shell).
+// Each is one entry: its key in `settings.json`, pi's label, the control it takes, and pi's default (pi 1.10.0,
 // `core/settings-defaults.js`). The order here is the order shown.
 
 import { messages } from "./messages.ts";

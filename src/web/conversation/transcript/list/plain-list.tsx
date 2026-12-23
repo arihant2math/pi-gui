@@ -1,7 +1,7 @@
 // From Pi Roam's plugins/transcript/list/plain-list.tsx, with its helpers beside it (edges, gesture, glide, keep-row,
 // row-index, rows-above). Changed: the imports; the nearness of gap rows, which this transcript has none of, is gone;
 // `pin` remembers the end it finds the list at; a position the browser reset is put back (see `onScroll`); and a
-// press that opens a part of a row holds the list in place while it opens (see `attach`). Its notes on the chrome's Back (`data-restoring`, `data-scroll-wanted`) describe attributes nothing sets here yet:
+// press that opens a part of a row holds the list in place while it opens (see `attach`); `Reveal` is exported. Its notes on the chrome's Back (`data-restoring`, `data-scroll-wanted`) describe attributes nothing sets here yet:
 // without them the list follows its end and the reader.
 //
 // The transcript's list: every row drawn is plain DOM, laid out by the browser, and no row is placed by hand. A row is
@@ -78,7 +78,7 @@ const STEER_FRAMES = 60;
 type Visit = { readonly entry: number; readonly resume: boolean; isPlaced(): boolean; placed(): void };
 
 /** What the list draws and reports. */
-type Reveal = { readonly visit: Visit; readonly key: string | undefined };
+export type Reveal = { readonly visit: Visit; readonly key: string | undefined };
 
 export type PlainListProps<R extends { readonly key: string }> = {
 	readonly rows: readonly R[];

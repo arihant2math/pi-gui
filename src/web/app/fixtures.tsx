@@ -106,9 +106,11 @@ frame("session couldn't open", { "sessions.open": fails("The session's file coul
 frame("session loading", { "sessions.open": undefined });
 frame("nothing at this address", {}, undefined, "/nowhere");
 
-for (const state of ["connecting", "waiting"] as const)
+const CONNECTIONS = { connecting: "connecting", waiting: "offline", refused: "server restarted" } as const;
+
+for (const state of ["connecting", "waiting", "refused"] as const)
 	defineFixture({
-		id: `frame/${state === "connecting" ? "connecting" : "offline"}`,
+		id: `frame/${CONNECTIONS[state]}`,
 		render: () => (
 			<FixtureWorld answers={answers} connection={state} href={`/s/${ID}`}>
 				<App />

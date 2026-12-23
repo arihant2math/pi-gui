@@ -85,6 +85,8 @@ export interface ModelDefaults {
 	/** Entries of `enabledModels` that name no model a signed-in provider offers, as they are written. */
 	unmatched: string[];
 	model: { provider: string; id: string } | undefined;
+	/** The model a new session starts on now: the default where it can be used, else the one pi falls back to. */
+	start: { provider: string; id: string } | undefined;
 	/** The saved level models start thinking at; none: pi's own, medium. */
 	thinkingLevel: ThinkingLevel | undefined;
 	/** The level a model starts at where it has one of its own, by `provider/id`. */
@@ -316,13 +318,23 @@ export interface ServerMethods {
 			piVersion: string;
 			agentDir: string;
 			home: string;
+			/** The folder the server was started in from a terminal, as `pi` is; absent where that says nothing. */
+			launchFolder?: string;
 			extensions: { name: string; source: string }[];
 		};
 	};
 	"sessions.list": { params: null; result: SessionSummary[] };
 	"sessions.search": { params: { query: string; cwd?: string }; result: SessionMatch[] };
 	/** Start a session in a folder. Nothing is written until its first message. */
-	"sessions.create": { params: { cwd: string }; result: SessionSnapshot };
+	"sessions.create": {
+		params: {
+			cwd: string;
+			/** The model to start on in place of pi's default, and the level to think at in place of the model's. */
+			model?: { provider: string; id: string };
+			thinkingLevel?: ThinkingLevel;
+		};
+		result: SessionSnapshot;
+	};
 	/** Open a session and follow its events. Answers a read-only snapshot at once; the live one follows as an event. */
 	"sessions.open": { params: { session: string }; result: SessionSnapshot };
 	/** Stop following a session's events. */
@@ -387,7 +399,7 @@ export interface ServerMethods {
 	"fs.find": { params: { cwd: string; query: string }; result: { path: string; folder: boolean }[] };
 	/** Folders the person worked in lately, newest first. */
 	"fs.recentFolders": { params: null; result: string[] };
-	/** Open a file with the application this machine opens its kind with. */
+	/** Open a document, a `.json` or `.html` file, with the application this machine opens its kind with. */
 	"fs.open": { params: { path: string }; result: null };
 
 	/** Start a shell on a pty, as one of `session`'s terminals when it names one. */

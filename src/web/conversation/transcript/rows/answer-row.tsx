@@ -1,7 +1,8 @@
 // The agent's answer: Elanor's Markdown in an article of its own, never a `Message` (a Message is what was said to
 // the model). The answer being written is the same row, keyed as its entry will be, so its elements stay when it
-// ends. Under a finished answer its foot: Copy, then the time. From Pi Roam's plugins/transcript/rows/answer-row.tsx
-// and answer-foot.tsx, without Quote and the read mark.
+// ends. Under a finished answer its foot: Copy, then the time; then what its turn's calls left to open again
+// (`turn-results.tsx`). From Pi Roam's plugins/transcript/rows/answer-row.tsx and answer-foot.tsx, without Quote and
+// the read mark.
 
 import { CopyButton, TextReveal, Tooltip } from "@earendil-works/elanor-react";
 import { memo, type ReactElement, useState } from "react";
@@ -14,6 +15,7 @@ import { messages } from "../messages.ts";
 import { useReveals } from "../transcript-context.ts";
 import { WrittenIn } from "../written-in.tsx";
 import styles from "./rows.module.css";
+import { TurnResults } from "./turn-results.tsx";
 
 /**
  * An answer, written in while it arrives before the reader (one there as the transcript opened shows as it is), and,
@@ -35,6 +37,7 @@ export const AnswerRow = memo(function AnswerRow({ row }: { readonly row: RowOf<
 				</WrittenIn>
 			)}
 			{row.final && !revealing ? <Foot arrived={reveal !== undefined} at={row.at} text={row.text} /> : null}
+			{row.final && !revealing ? <TurnResults calls={row.calls} /> : null}
 		</article>
 	);
 });

@@ -385,6 +385,33 @@
 	color: var(--semantic-color-text-negative);
 }
 
+/* What a turn's calls left to open again (`turn-results.tsx`), under the answer's foot; no room where none draws. */
+.results {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin-block-start: var(--semantic-dimension-space-gap-medium);
+}
+
+.results:empty {
+	display: none;
+}
+
+/* One of pi's notices (`notice-row.tsx`): one quiet line, its text the reader's to select. */
+.notice {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* Its link in the line's own size: Elanor's link is body text. */
+.notice a {
+	font: inherit;
+}
+
 /* An extension's message: its kind in a quiet line, then its words as an answer's. */
 .custom {
 	display: flex;

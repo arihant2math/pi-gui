@@ -156,7 +156,7 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 				// pi adds a model saved as the default to the models cycling goes through, when those are chosen.
 				host.patchState({ ...readModel(host.session), scopedModels: readScope(host.session) });
 			}
-			if (persist) host.settingsChanged();
+			if (persist) host.announce("settings");
 			return null;
 		},
 
@@ -172,7 +172,7 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 				host.session.setThinkingLevel(level, { persist });
 				host.patchState(readModel(host.session));
 			}
-			if (persist) host.settingsChanged();
+			if (persist) host.announce("settings");
 			return null;
 		},
 
@@ -201,7 +201,7 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			if (steering) host.session.setSteeringMode(steering);
 			if (followUp) host.session.setFollowUpMode(followUp);
 			host.patchState(readSettings(host.session));
-			host.settingsChanged();
+			host.announce("settings");
 			return null;
 		},
 
@@ -209,7 +209,7 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			if (compaction !== undefined) host.session.setAutoCompactionEnabled(compaction);
 			if (retry !== undefined) host.session.setAutoRetryEnabled(retry);
 			host.patchState(readSettings(host.session));
-			host.settingsChanged();
+			host.announce("settings");
 			return null;
 		},
 
@@ -297,6 +297,11 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			return { handled: true };
 		},
 
-		"session.blob": ({ blob }) => findBlob(host.session.sessionManager.getEntries(), blob),
+		"session.blob": ({ blob }) => {
+			// A subagent's blob comes after its path (`toAgentEntry`).
+			const slash = blob.lastIndexOf("/");
+			if (slash === -1) return findBlob(host.session.sessionManager.getEntries(), blob);
+			return beside(`agent:${blob.slice(0, slash)}`, "blob").blob(blob.slice(slash + 1));
+		},
 	};
 }

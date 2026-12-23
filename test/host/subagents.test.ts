@@ -306,6 +306,47 @@ test("subagents nest down to the depth limit, each under the path of its parents
 	}
 });
 
+test("an image a subagent read is a blob after the agent's path, at any depth", async () => {
+	// A 1x1 PNG.
+	const dot = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==";
+	const host = await startHost({
+		replies: [calls("agent", { description: "Outer", prompt: "Outer task" }), says("Done.")],
+		subagents: {
+			"Outer task": [
+				calls("read", { path: "dot.png" }),
+				calls("agent", { description: "Inner", prompt: "Inner task" }),
+				says("Outer done."),
+			],
+			"Inner task": [calls("read", { path: "dot.png" }), says("Inner done.")],
+		},
+		prepare: ({ agentDir, cwd }) => {
+			writeFileSync(join(cwd, "dot.png"), Buffer.from(dot, "base64"));
+			// The file's bytes as they are: nothing to resize.
+			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ images: { autoResize: false } }));
+		},
+	});
+	try {
+		await host.request("session.prompt", { text: "Go" });
+		await host.agent("agent_settled");
+		const [outer, inner] = host.others
+			.find((event) => event.conversation.includes("/"))
+			?.conversation.slice("agent:".length)
+			.split("/") ?? ["", ""];
+		const blobs = (entries: unknown) =>
+			[...JSON.stringify(entries).matchAll(/"blob":"([^"]+)"/g)].map(([, blob]) => blob as string);
+		for (const path of [outer, `${outer}/${inner}`]) {
+			const events = eventsOf(host, `agent:${path}`);
+			const after = await host.request("session.snapshot", { conversation: `agent:${path}` });
+			const [blob, ...more] = blobs(after.entries);
+			assert.ok(blob?.startsWith(`${path}/`) && more.length === 0, `one image, named after ${path}`);
+			assert.deepEqual(blobs(replay(firstSnapshot(events), events).entries), [blob], "named alike while it ran");
+			assert.deepEqual(await host.request("session.blob", { blob }), { mimeType: "image/png", data: dot });
+		}
+	} finally {
+		await host.stop();
+	}
+});
+
 test("an isolated agent works in a git worktree, which stays when it changed something", async () => {
 	const host = await startHost({
 		replies: [

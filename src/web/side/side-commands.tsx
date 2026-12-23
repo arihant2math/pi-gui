@@ -3,6 +3,8 @@
 // conversation, one that may only read files, and the two hand-overs.
 
 import { ForumIcon } from "@earendil-works/elanor-icons-react/forum";
+import { defineSessionBuiltin } from "../builtin/builtin.ts";
+import type { SessionWorld } from "../builtin/world.ts";
 import { defineCommand, useCommand } from "../commands/commands.ts";
 import { defineSlashCommand, type SlashCommand } from "../conversation/index.ts";
 import { messages } from "./messages.ts";
@@ -17,13 +19,15 @@ export const OpenSideChat = defineCommand({
 	searchTerms: ["btw", "aside"],
 });
 
-/** Handles Open side chat while `session` shows, and is where its slash commands act. */
-export function SideCommands({ session }: { session: string }) {
+/** Handles Open side chat while a session shows, and is where its slash commands act. */
+function SideCommands({ world: { session } }: { world: SessionWorld }) {
 	const chat = useSideChat(session);
 	useShownSideChat(session, chat);
 	useCommand(OpenSideChat, chat.open);
 	return null;
 }
+
+defineSessionBuiltin({ view: SideCommands });
 
 function slash(
 	name: string,

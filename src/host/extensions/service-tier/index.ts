@@ -119,12 +119,20 @@ function create(): Feature {
 				const picked = family && (["standard", ...family.tiers(model)] as const).find((each) => each === tier);
 				if (!model || !family || !picked) throw new Error("This model doesn't offer that tier.");
 				await writeChoice(session, family.id, picked);
+				host.announce("settings");
 				choice = { ...choice, [family.id]: picked };
 				served = undefined;
 				publish(host, model, session.modelRuntime.isUsingOAuth(model.provider));
 				return null;
 			},
 		}),
+		// A choice made in another session, or by the terminal's extensions, holds here too.
+		changed: (host, what) => {
+			if (what !== "settings") return;
+			const { model, settingsManager, sessionManager, modelRuntime } = host.session;
+			choice = readChoice({ ...settingsManager.getSettings() }, sessionManager.getEntries());
+			publish(host, model, model !== undefined && modelRuntime.isUsingOAuth(model.provider));
+		},
 	};
 }
 

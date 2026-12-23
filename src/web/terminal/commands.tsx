@@ -4,8 +4,8 @@
 
 import { AddIcon } from "@earendil-works/elanor-icons-react/add";
 import { useSyncExternalStore } from "react";
-import { defineCommand, useCommand } from "../commands/commands.ts";
-import { usePanes } from "../panes/panes.ts";
+import { defineSessionBuiltin } from "../builtin/builtin.ts";
+import { defineCommand } from "../commands/commands.ts";
 import { messages } from "./messages.ts";
 
 /**
@@ -39,13 +39,12 @@ export function takeNewAsked(session: string): void {
 	for (const changed of listeners) changed();
 }
 
-/** Handles New terminal while `session` shows, its Terminals pane open or not. */
-export function SessionTerminalCommands({ session }: { session: string }) {
-	const panes = usePanes();
-	useCommand(NewTerminal, () => {
+// Handled while a session shows, its Terminals pane open or not.
+defineSessionBuiltin({
+	command: NewTerminal,
+	run: ({ session, panes }) => {
 		asked.add(session);
 		for (const changed of listeners) changed();
 		panes.open("terminal");
-	});
-	return null;
-}
+	},
+});

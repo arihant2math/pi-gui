@@ -19,6 +19,68 @@
 	--semantic-font-family-ui: var(--primitive-font-family-sans-serif);
 }
 
+/* The sixteen basic terminal colours, for text an extension styled for a terminal (the host writes it as
+ * `var(--ansi-N)`): what `terminalPalette` (terminal/terminal-palette.ts) gives for the brand's canvas and primary
+ * text in each scheme, so a status line and a terminal agree. A change of that palette is mirrored here. */
+:root {
+	--ansi-0: #4e5458;
+	--ansi-1: #eb4655;
+	--ansi-2: #469f72;
+	--ansi-3: #b18206;
+	--ansi-4: #4495bb;
+	--ansi-5: #917acf;
+	--ansi-6: #3a9ba2;
+	--ansi-7: #a2aaae;
+	--ansi-8: #828c92;
+	--ansi-9: #d22740;
+	--ansi-10: #37875f;
+	--ansi-11: #976e00;
+	--ansi-12: #337fa2;
+	--ansi-13: #7d61be;
+	--ansi-14: #2b848a;
+	--ansi-15: #e8e9ea;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-color-scheme]) {
+		--ansi-0: #42484b;
+		--ansi-1: #ec666c;
+		--ansi-2: #56ac7f;
+		--ansi-3: #c18e13;
+		--ansi-4: #56a2c7;
+		--ansi-5: #9d8ad4;
+		--ansi-6: #49a8b0;
+		--ansi-7: #a4acb0;
+		--ansi-8: #717b80;
+		--ansi-9: #e98d8d;
+		--ansi-10: #73bd94;
+		--ansi-11: #d5a12d;
+		--ansi-12: #76b4d3;
+		--ansi-13: #aea1d9;
+		--ansi-14: #68bac0;
+		--ansi-15: #dcdedf;
+	}
+}
+
+:root[data-color-scheme="dark"] {
+	--ansi-0: #42484b;
+	--ansi-1: #ec666c;
+	--ansi-2: #56ac7f;
+	--ansi-3: #c18e13;
+	--ansi-4: #56a2c7;
+	--ansi-5: #9d8ad4;
+	--ansi-6: #49a8b0;
+	--ansi-7: #a4acb0;
+	--ansi-8: #717b80;
+	--ansi-9: #e98d8d;
+	--ansi-10: #73bd94;
+	--ansi-11: #d5a12d;
+	--ansi-12: #76b4d3;
+	--ansi-13: #aea1d9;
+	--ansi-14: #68bac0;
+	--ansi-15: #dcdedf;
+}
+
 /* The hint of a pending two-step key (commands/key-dispatch.ts): a small note at the window's bottom centre. From Pi
  * Roam's page.css. */
 [data-key-pending] {

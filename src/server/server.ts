@@ -14,7 +14,7 @@ import { answer } from "./dispatch.ts";
 import { handlers } from "./handlers.ts";
 import type { Host } from "./host.ts";
 import { Hosts } from "./hosts.ts";
-import { hasCookie, type Site, serve } from "./http.ts";
+import { hasCookie, isOwnHost, type Site, serve } from "./http.ts";
 import { Logins } from "./logins.ts";
 import { defaultAfterSignIn } from "./models.ts";
 import { type Page, pageOf, push } from "./page.ts";
@@ -31,6 +31,8 @@ export interface ServerOptions {
 	webDir: string;
 	/** The program a session's host runs. */
 	hostEntry: string;
+	/** The folder the server was started in from a terminal, which a new session is proposed in. */
+	launchFolder?: string;
 }
 
 /** A started server. */
@@ -66,7 +68,7 @@ async function listen(server: Server, port: number): Promise<number> {
 }
 
 /** Start the server on pi's agent directory. */
-export async function startServer({ port, webDir, hostEntry }: ServerOptions): Promise<RunningServer> {
+export async function startServer({ port, webDir, hostEntry, launchFolder }: ServerOptions): Promise<RunningServer> {
 	const agentDir = getAgentDir();
 	// What hosts and terminals start with: the person's own environment, taken before the line below changes it.
 	const env = { ...process.env };
@@ -105,6 +107,7 @@ export async function startServer({ port, webDir, hostEntry }: ServerOptions): P
 	const ptys = new Ptys(env);
 	const table = handlers({
 		agentDir,
+		launchFolder,
 		index,
 		hosts,
 		runtime,
@@ -121,6 +124,7 @@ export async function startServer({ port, webDir, hostEntry }: ServerOptions): P
 	const origins = [`http://127.0.0.1:${listening}`, `http://localhost:${listening}`];
 	const site: Site = {
 		webDir,
+		origins,
 		token: randomBytes(32).toString("base64url"),
 		cookie: `pi-gui-${listening}`,
 		blob: async (session, blob) => {
@@ -131,14 +135,21 @@ export async function startServer({ port, webDir, hostEntry }: ServerOptions): P
 			return readBlob(row.file, blob);
 		},
 	};
-	http.on("request", (request, response) => void serve(site, request, response));
+	// Whatever a request is made of, it ends that request and nothing else.
+	http.on("request", (request, response) => void serve(site, request, response).catch(() => response.destroy()));
 
 	const sockets = new WebSocketServer({ noServer: true });
 	http.on("upgrade", (request, socket, head) => {
 		const { origin } = request.headers;
 		// A browser names the page that opens a socket; only this server's own page may. Other programs name none.
-		const allowed = request.url === "/ws" && hasCookie(request, site) && (!origin || origins.includes(origin));
+		const allowed =
+			request.url === "/ws" &&
+			isOwnHost(request, site) &&
+			hasCookie(request, site) &&
+			(!origin || origins.includes(origin));
 		if (!allowed) {
+			// A client that leaves before it read the refusal is no failure of the server's.
+			socket.on("error", () => {});
 			socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
 			return;
 		}

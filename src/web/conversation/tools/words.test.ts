@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { Call, CallStatus, Step } from "../model/rows.ts";
 import { defineToolCard } from "./card.ts";
 import { messages } from "./messages.ts";
-import { callFailure, callLabel, runSummary } from "./words.ts";
+import { callFailure, callLabel, runSummary, speakerOf } from "./words.ts";
 
 const PLACE = { session: "s", cwd: "/work" };
 
@@ -79,6 +79,36 @@ test("tools sharing a summary count together", () => {
 test("a tool without a summary is named with its count", () => {
 	assert.equal(runSummary([call("web_fetch"), call("web_fetch"), call("web_fetch")]), "Used web_fetch 3 times");
 	assert.equal(runSummary([call("bash"), call("web_fetch")]), "Ran a command, used web_fetch");
+});
+
+defineToolCard("show", {
+	describe: (call) => ({ kind: "file", verb: "Showed", object: String(call.args.title) }),
+	summary: (count, place) => `${place === "first" ? "Showed" : "showed"} ${count}`,
+	family: "window",
+});
+defineToolCard("wait", { describe: () => ({ kind: "tool", verb: "Waited" }), family: "window" });
+
+function script(...nested: Call[]): Call {
+	return { ...call("script"), nested };
+}
+
+test("a script whose calls are all of one family is spoken for by its newest call", () => {
+	const plan = call("show", "done", { title: "Plan" });
+	const waited = call("wait");
+	assert.equal(speakerOf(script(plan, waited)), waited);
+	assert.equal(speakerOf(script(waited, plan)), plan);
+	// One still running speaks before one that is over.
+	const waiting = call("wait", "running");
+	assert.equal(speakerOf(script(waiting, plan)), waiting);
+	assert.equal(speakerOf(script(plan, call("bash"))), undefined);
+	assert.equal(speakerOf(script(call("bash"))), undefined);
+	assert.equal(speakerOf(script()), undefined);
+});
+
+test("a spoken-for script counts in a run's summary as its calls", () => {
+	const shows = script(call("show"), call("show"));
+	assert.equal(runSummary([shows, call("bash")]), "Showed 2, ran a command");
+	assert.equal(runSummary([script(call("show"), call("bash"))]), "Used script");
 });
 
 test("a run of only thinking says so", () => {

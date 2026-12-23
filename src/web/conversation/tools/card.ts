@@ -33,6 +33,12 @@ export interface ToolCardCall {
 	place: CallPlace;
 }
 
+/** What a card's `result` is given: the calls of one turn whose cards share it, in the order they were made. */
+export interface ToolCardResults {
+	calls: readonly Call[];
+	place: CallPlace;
+}
+
 /** A tool's card. Every part but `describe` is optional. */
 export interface ToolCard {
 	/** The call's words once it is over, in the past tense: "Ran npm test". */
@@ -49,6 +55,16 @@ export interface ToolCard {
 	detail?: ComponentType<ToolCardCall>;
 	/** A control at the end of its line among a script's calls, for a call that left something to open. */
 	action?: ComponentType<ToolCardCall>;
+	/**
+	 * Tools of one family speak for a script that calls only them: its line reads as its newest call's ("Showed
+	 * Release plan"), never "Ran a script".
+	 */
+	family?: string;
+	/**
+	 * What its finished calls of a turn left for the reader, under the turn's answer: something to open again. Cards
+	 * that share one are drawn once, with the calls of all of them; it draws nothing where nothing is left.
+	 */
+	result?: ComponentType<ToolCardResults>;
 }
 
 const cards = new Map<string, ToolCard>();

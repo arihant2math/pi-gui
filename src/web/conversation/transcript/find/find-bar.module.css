@@ -1,0 +1,44 @@
+/*
+ * Find in conversation (`find-bar.tsx`): a small bar over the conversation's top end corner, above the list's fade,
+ * pushing nothing: the field, how many rows hold what is looked for, the two steps and Close. In a narrow
+ * conversation it spans the width. Elanor's tokens only.
+ */
+
+.bar {
+	position: absolute;
+	inset-block-start: var(--semantic-dimension-space-padding-x-small);
+	inset-inline-end: var(--semantic-dimension-space-padding-small);
+	z-index: 3;
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	box-sizing: border-box;
+	inline-size: min(24rem, 100% - 2 * var(--semantic-dimension-space-padding-small));
+	padding: var(--semantic-dimension-space-padding-xx-small);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-canvas);
+}
+
+.search {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+/* How many, after the field: quiet, its figures in place as they change. */
+.count {
+	padding-inline: var(--semantic-dimension-space-padding-x-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* What is looked for, where the page draws it: the browser's highlight over the text, the text's own colour kept. */
+::highlight(conversation-find) {
+	background-color: var(--semantic-color-background-fill-secondary-warning);
+}
+
+.count:empty {
+	display: none;
+}

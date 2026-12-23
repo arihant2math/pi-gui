@@ -1,7 +1,8 @@
 // Session entries in wire form, and the read-only snapshot of a session file no host has opened.
 //
 // The wire carries pi's entries as they are, except that image data stays behind: each image becomes a `WireImage`
-// naming a blob, `<entry id>-<n>` for the n-th image of that entry, which `findBlob` resolves again.
+// naming a blob, `<entry id>-<n>` for the n-th image of that entry, which `findBlob` resolves again. In a subagent's
+// conversation the agent's path comes first, `<path>/<entry id>-<n>`, since the blob is asked of the session.
 
 import { readFile } from "node:fs/promises";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
@@ -50,6 +51,15 @@ export function toWireEntry(entry: SessionEntry): SessionEntry {
 		entry,
 		(image): WireImage => ({ type: "image", mimeType: image.mimeType, data: "", blob: `${entry.id}-${n++}` }),
 	);
+}
+
+/** A wire entry as a subagent's conversation carries it: each blob after the agent's `path`, where `session.blob` finds it. */
+export function toAgentEntry(entry: SessionEntry, path: string): SessionEntry {
+	return mapImages(entry, (image) => {
+		const { blob } = image as Partial<WireImage>;
+		// Whoever passed the entry on may have named the blob after a path of its own.
+		return blob === undefined ? image : { ...image, blob: `${path}/${blob.slice(blob.lastIndexOf("/") + 1)}` };
+	});
 }
 
 /** The image a blob names, looked up among `entries`. */

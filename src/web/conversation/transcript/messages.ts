@@ -6,6 +6,15 @@ const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: "long" });
 const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
 const DAY_IN_YEAR = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
 const NUMBER = new Intl.NumberFormat();
+// A notice's numbers: tokens short (45K, 1.2M), dollars to the cent, a small amount to two digits ($0.0012).
+const TOKENS = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+const CENTS = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" });
+const FRACTION = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumSignificantDigits: 2 });
+
+/** What a notice's request cost, after its tokens: nothing below a cent. */
+function about(cost: number): string {
+	return cost >= 0.01 ? ` (about ${CENTS.format(cost)})` : "";
+}
 
 /** `why` ending as a sentence does. */
 function sentence(why: string): string {
@@ -29,6 +38,8 @@ export const messages = {
 	working: "Working…",
 	steps: (count: number) => (count === 1 ? "1 step" : `${NUMBER.format(count)} steps`),
 	failures: (count: number) => (count === 1 ? "1 failed" : `${NUMBER.format(count)} failed`),
+	/** After a running call's words while several calls run at once. */
+	runningAtOnce: (count: number) => `${NUMBER.format(count)} running`,
 	elapsed: (seconds: number) =>
 		seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`,
 
@@ -71,6 +82,32 @@ export const messages = {
 		`${seconds <= 0 ? "Trying again now" : `Trying again in ${seconds}s`} (${attempt} of ${of})`,
 	didntWork: (what: string, why: string) => `${what} didn't work: ${sentence(why)}`,
 
+	cacheMiss: (tokens: number, cost: number, after: "switch" | number | undefined) =>
+		`${
+			after === undefined
+				? "Cache miss"
+				: after === "switch"
+					? "Cache miss after the model changed"
+					: `Cache miss after ${NUMBER.format(after)} minutes idle`
+		}: ${TOKENS.format(tokens)} tokens billed again${about(cost)}`,
+	cacheWarmed: (cost: number, note: string | undefined) =>
+		`Cache warmed${note === undefined ? "" : ` (${note})`}: ${(cost >= 1 ? CENTS : FRACTION).format(cost)}`,
+	summaryCost: (of: "compaction" | "branch", tokens: number, cost: number) =>
+		`${of === "compaction" ? "Compaction" : "Branch summary"}: ${TOKENS.format(tokens)} tokens billed${about(cost)}`,
+	reasoningDropped: (provider: string, what: "thinking" | "reasoning", count: number, reasons: readonly string[]) =>
+		`${provider} left out ${
+			what === "thinking"
+				? count === 1
+					? "1 thinking block"
+					: `${NUMBER.format(count)} thinking blocks`
+				: count === 1
+					? "1 reasoning item"
+					: `${NUMBER.format(count)} reasoning items`
+		}${reasons.length === 0 ? "" : `: ${reasons.join(", ")}`}`,
+	extraUsage:
+		"You're signed in to Anthropic with a Claude subscription. Use from this app is billed per token as extra usage, not against your plan's limits.",
+	manageExtraUsage: "Manage extra usage",
+
 	queuedSteer: "Queued (steer)",
 	queuedFollowUp: "Queued (follow-up)",
 	queuedHeld: "Queued (after compaction)",
@@ -108,6 +145,17 @@ export const messages = {
 	pictureNext: "Next image",
 
 	dropToAttach: "Drop pictures to attach",
+
+	find: "Find in conversation",
+	findPlaceholder: "Find",
+	/** Which of the rows that hold what is looked for is shown, of how many. */
+	findCount: (at: number, of: number) => `${NUMBER.format(at)} of ${NUMBER.format(of)}`,
+	findNone: "Not found",
+	findPrevious: "Previous match",
+	findNext: "Next match",
+	findClose: "Close",
+	previousPrompt: "Previous message of yours",
+	nextPrompt: "Next message of yours",
 
 	transcript: "Transcript",
 	detail: "Detail level",

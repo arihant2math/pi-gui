@@ -76,8 +76,8 @@ export class Hosts {
 	}
 
 	/** Start a session in a folder and follow it. */
-	async create(page: Page, cwd: string): Promise<SessionSnapshot> {
-		const host = this.start({ kind: "new", cwd }, cwd);
+	async create(page: Page, start: Extract<HostStart, { kind: "new" }>): Promise<SessionSnapshot> {
+		const host = this.start(start, start.cwd);
 		this.follow(host, page);
 		return host.ask("session.snapshot", { session: await this.ready(host) });
 	}

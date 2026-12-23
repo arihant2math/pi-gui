@@ -12,7 +12,8 @@
 // - WebKit has no CSS `app-region`: the app gives the pointer in the title row (`pointer`), and the page answers
 //   with the box of what is under it, or `null` where the window may drag: where `--app-region: drag` is inherited.
 // - `navigate` shows a route (a pressed notification's), `command` runs one of the page's commands (a menu item's),
-//   and the page's `notify` becomes a system notification.
+//   the page's `notify` becomes a system notification, and its `open` a web address opened in the person's browser:
+//   the app's web view opens no window of its own.
 //
 // In a browser there is no host: nothing here runs, the properties are absent and every rule falls back.
 
@@ -66,6 +67,16 @@ export function hostNotify(title: string, body?: string, session?: string, tag?:
 	if (host === undefined) return false;
 	const key = session === undefined ? null : hrefOf({ screen: "session", session });
 	send({ kind: "notify", title, body: body ?? "", key, tag: tag ?? null });
+	return true;
+}
+
+/**
+ * Opens a web address in the person's browser through the app the page is in. Answers false in a browser, which
+ * opens tabs itself, and for an address that is not the web's: the app opens no other.
+ */
+export function hostOpen(url: string): boolean {
+	if (host === undefined || !/^https?:\/\//i.test(url)) return false;
+	send({ kind: "open", url });
 	return true;
 }
 

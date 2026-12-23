@@ -1,7 +1,8 @@
 // Parts of pi its package does not export, loaded from its files. pi is pinned, so they stay where they are. Each is
 // typed here by what the server uses of it, because the package's export map hides their declarations too.
 
-import type { KeybindingsManager, SessionInfo } from "@earendil-works/pi-coding-agent";
+import type { Api, Model } from "@earendil-works/pi-ai";
+import type { KeybindingsManager, ModelRuntime, SessionInfo } from "@earendil-works/pi-coding-agent";
 
 const index = import.meta.resolve("@earendil-works/pi-coding-agent");
 
@@ -21,17 +22,16 @@ export const { KeybindingsManager: Keybindings } = await load<{
 	KeybindingsManager: { create(agentDir: string): KeybindingsManager };
 }>("./core/keybindings.js");
 
-/** pi's settings files behind the lock every pi process takes to write them. */
-export const { FileSettingsStorage } = await load<{
-	FileSettingsStorage: new (
-		cwd: string,
-		agentDir: string,
-	) => { withLock(scope: "global" | "project", change: (current: string | undefined) => string | undefined): void };
-}>("./core/settings-manager.js");
-
-/** The model pi starts each provider with, by the provider's id. */
-export const { defaultModelPerProvider } = await load<{
+/** The model pi starts each provider with, by the provider's id, and how pi finds the model a session starts on. */
+export const { defaultModelPerProvider, findInitialModel } = await load<{
 	defaultModelPerProvider: Partial<Record<string, string>>;
+	findInitialModel(options: {
+		scopedModels: [];
+		isContinuing: boolean;
+		defaultProvider: string | undefined;
+		defaultModelId: string | undefined;
+		modelRuntime: ModelRuntime;
+	}): Promise<{ model: Model<Api> | undefined }>;
 }>("./core/model-resolver.js");
 
 /** The search of pi's session picker: tokens, `"phrases"` and `re:` patterns over name, id, folder and messages. */

@@ -97,6 +97,7 @@ export const DEFAULTS: ModelDefaults = {
 	],
 	unmatched: ["openai-codex/gpt-6-luna"],
 	model: { provider: "anthropic", id: "claude-opus-5-5" },
+	start: { provider: "anthropic", id: "claude-opus-5-5" },
 	thinkingLevel: "high",
 	thinkingLevels: { "anthropic/claude-haiku-5-5": "low" },
 	modelsFile: `${HOME}/.pi/agent/models.json`,

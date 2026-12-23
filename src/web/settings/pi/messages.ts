@@ -1,10 +1,11 @@
-// The words of the Pi section of the settings modal: its rows' labels and descriptions, the scopes, the changelog.
+// The words of the General section of the settings modal (pi's own settings, as its `/settings` has them): its rows'
+// labels and descriptions, the scopes, the changelog.
 
 const NUMBER = new Intl.NumberFormat();
 
 /** Every string of this area, by key. */
 export const messages = {
-	title: "Pi",
+	title: "General",
 	search: "Search settings",
 	nothingFound: "Nothing found",
 	loading: "Loading…",

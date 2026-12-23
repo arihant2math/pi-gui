@@ -6,7 +6,7 @@ import type {
 	ExtensionFactory,
 	InlineExtension,
 } from "@earendil-works/pi-coding-agent";
-import type { ImageInput, SessionMethods } from "../protocol/methods.ts";
+import type { Events, ImageInput, SessionMethods } from "../protocol/methods.ts";
 import type {
 	ConversationId,
 	SessionEvent,
@@ -60,6 +60,8 @@ export interface ConversationSource {
 	setModel?(provider: string, id: string, persist: boolean): Promise<void>;
 	/** Change its thinking level (`session.setThinkingLevel`). */
 	setThinkingLevel?(level: Params<"session.setThinkingLevel">["level"], persist: boolean): void | Promise<void>;
+	/** The image one of its entries names by `blob` (`session.blob`). */
+	blob?(blob: string): Result<"session.blob"> | Promise<Result<"session.blob">>;
 }
 
 /** The event stream of a conversation a feature opened. */
@@ -89,7 +91,12 @@ export interface HostContext {
 	ask(question: UiQuestion, options?: { signal?: AbortSignal; timeout?: number }): Promise<UiResponse>;
 	/** Tell the person one line. */
 	notify(message: string, level?: "info" | "warning" | "error"): void;
+	/** Say that this host changed pi's settings, a sign-in or the model list: the other sessions and the pages re-read. */
+	announce(what: Changed): void;
 }
+
+/** What of pi's shared state changed. */
+export type Changed = Events["global.changed"]["what"];
 
 /** A built-in feature of the host: an extension, plus the session methods and state it owns. */
 export interface Feature {
@@ -98,4 +105,6 @@ export interface Feature {
 	extension(host: HostContext): InlineExtension | ExtensionFactory;
 	/** Handlers for the `session.*` methods this feature owns. */
 	methods?(host: HostContext): Partial<SessionHandlers>;
+	/** pi's shared state changed outside this host, which has re-read it: take what the feature keeps of it anew. */
+	changed?(host: HostContext, what: Changed): void;
 }

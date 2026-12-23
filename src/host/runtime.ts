@@ -48,9 +48,17 @@ function sessionDir(cwd: string, options: RuntimeOptions): string | undefined {
 	return process.env.PI_CODING_AGENT_SESSION_DIR || settingsFor(cwd, options).getSessionDir();
 }
 
-/** A subagent's sessions get what its start names, as pi's command line would give it: prompts, model, tools. */
-function factory(options: RuntimeOptions, subagent?: SubagentStart): CreateAgentSessionRuntimeFactory {
+/** What the person chose for a new session before it existed. */
+type Chosen = Pick<Extract<HostStart, { kind: "new" }>, "model" | "thinkingLevel">;
+
+/**
+ * A subagent's sessions get what its start names, as pi's command line would give it: prompts, model, tools. `chosen`
+ * holds for the first session alone: one that replaces it starts as pi starts any.
+ */
+function factory(options: RuntimeOptions, subagent?: SubagentStart, chosen?: Chosen): CreateAgentSessionRuntimeFactory {
 	return async ({ cwd, agentDir, sessionManager, sessionStartEvent }) => {
+		const picked = chosen;
+		chosen = undefined;
 		const scripted = scriptedModel(subagent !== undefined);
 		const services = await createAgentSessionServices({
 			cwd,
@@ -88,21 +96,29 @@ function factory(options: RuntimeOptions, subagent?: SubagentStart): CreateAgent
 			: { scopedModels: [], diagnostics: [] };
 		diagnostics.push(...scope.diagnostics);
 		const isNew = sessionManager.buildSessionContext().messages.length === 0;
-		const saved = scope.scopedModels.find(
-			({ model }) =>
-				model.provider === settingsManager.getDefaultProvider() && model.id === settingsManager.getDefaultModel(),
-		);
+		const listed = (provider: string | undefined, id: string | undefined) =>
+			scope.scopedModels.find(({ model }) => model.provider === provider && model.id === id);
+		const saved = listed(settingsManager.getDefaultProvider(), settingsManager.getDefaultModel());
 		const first = isNew ? (saved ?? scope.scopedModels[0]) : undefined;
 
 		const named = subagent?.model ? resolveCliModel({ cliModel: subagent.model, modelRuntime }) : undefined;
 		if (named?.error) throw new Error(named.error);
 
+		// The person's model thinks at the level its entry in the list pins, unless they chose a level too.
+		const wanted = picked?.model;
+		const own = wanted && {
+			model: modelRuntime.getModel(wanted.provider, wanted.id),
+			thinkingLevel: listed(wanted.provider, wanted.id)?.thinkingLevel,
+		};
+		if (wanted && !own?.model) throw new Error(`There is no model ${wanted.provider}/${wanted.id}.`);
+
 		const created = await createAgentSessionFromServices({
 			services,
 			sessionManager,
 			sessionStartEvent,
-			model: scripted?.model ?? named?.model ?? first?.model,
-			thinkingLevel: subagent?.thinking ?? named?.thinkingLevel ?? first?.thinkingLevel,
+			model: scripted?.model ?? named?.model ?? own?.model ?? first?.model,
+			thinkingLevel:
+				subagent?.thinking ?? named?.thinkingLevel ?? picked?.thinkingLevel ?? (own ?? first)?.thinkingLevel,
 			scopedModels: scope.scopedModels,
 			// An allowlist that names nothing leaves no tools at all.
 			tools: subagent?.tools?.length ? subagent.tools : undefined,
@@ -128,7 +144,11 @@ export async function createRuntime(start: HostStart, options: RuntimeOptions): 
 	switch (start.kind) {
 		case "new": {
 			const sessionManager = SessionManager.create(start.cwd, sessionDir(start.cwd, options));
-			return createAgentSessionRuntime(create, { cwd: start.cwd, agentDir, sessionManager });
+			return createAgentSessionRuntime(factory(options, undefined, start), {
+				cwd: start.cwd,
+				agentDir,
+				sessionManager,
+			});
 		}
 		case "open": {
 			const sessionManager = openSession(start.file, options);

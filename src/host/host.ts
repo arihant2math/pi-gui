@@ -30,6 +30,7 @@ import { equal } from "./equal.ts";
 import { toStateEvent, toWireEvent } from "./events.ts";
 import { features } from "./extensions/index.ts";
 import type {
+	Changed,
 	Conversation,
 	ConversationSource,
 	EventBody,
@@ -442,7 +443,7 @@ export class Host implements HostContext {
 	}
 
 	/** Something outside this host changed pi's settings, sign-ins or models. */
-	async changed(what: Events["global.changed"]["what"]): Promise<void> {
+	async changed(what: Changed): Promise<void> {
 		const session = this.session;
 		switch (what) {
 			case "settings":
@@ -476,11 +477,11 @@ export class Host implements HostContext {
 				// Read when they are next needed.
 				break;
 		}
+		for (const feature of features) feature.changed?.(this, what);
 	}
 
-	/** Tell the server that this host changed pi's settings. */
-	settingsChanged(): void {
-		this.post({ type: "changed", what: "settings" });
+	announce(what: Changed): void {
+		this.post({ type: "changed", what });
 	}
 
 	/** Whether a page follows the session. */

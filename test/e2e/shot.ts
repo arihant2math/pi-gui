@@ -12,6 +12,7 @@ const { values, positionals } = parseArgs({
 		height: { type: "string", default: "800" },
 		dark: { type: "boolean", default: false },
 		wait: { type: "string", default: "500" },
+		// biome-ignore lint/suspicious/noThenProperty: the name of a command-line flag
 		then: { type: "string" },
 		click: { type: "string", multiple: true, default: [] },
 		type: { type: "string" },

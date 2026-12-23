@@ -12,7 +12,7 @@ import type { Pane } from "./pane.ts";
 import { PaneChips } from "./pane-chips.tsx";
 import { PaneContents, usePaneElements } from "./pane-hosts.tsx";
 import { PaneSplits } from "./pane-splits.tsx";
-import { type Panes, PanesContext, type PaneTarget, paneView, paneViews, usePaneTargets } from "./panes.ts";
+import { type Panes, PanesContext, type PaneTarget, paneView, usePaneTargets } from "./panes.ts";
 import { CONVERSATION, paneId, viewOf } from "./session-layout.ts";
 import styles from "./session-panes.module.css";
 import { groupsOf, type PaneGroupId, type PaneId, panesOf, zoomedGroup } from "./tree.ts";
@@ -72,9 +72,6 @@ function Grid({ session, conversation }: { session: string; conversation: ReactN
 				<Form elementOf={elementOf} groupEnd={groupEnd} layout={layout} mounted={mounted} panes={panes} />
 				{/* After the form: a body holds its panes' elements before the panes' own effects run. */}
 				<PaneContents elementOf={elementOf} focused={focused} mounted={mounted} panes={panes} />
-				{paneViews().map(({ kind, commands: Commands }) =>
-					Commands === undefined ? null : <Commands key={kind} session={session} />,
-				)}
 			</div>
 		</PanesContext>
 	);

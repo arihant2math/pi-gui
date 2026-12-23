@@ -66,8 +66,10 @@ export function reloadModels(server: Server): void {
 	storeOf(server).load();
 }
 
-/** The page's models, followed while this component shows. */
-export function useModels(): Models {
+const unfollowed = () => () => {};
+
+/** The page's models, followed while this component shows; with `follow` off, only what is read already. */
+export function useModels(follow = true): Models {
 	const store = storeOf(useServer());
-	return useSyncExternalStore(store.subscribe, store.read);
+	return useSyncExternalStore(follow ? store.subscribe : unfollowed, store.read);
 }

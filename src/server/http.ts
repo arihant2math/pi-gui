@@ -1,5 +1,6 @@
 // What the server answers over HTTP: the built page, and the images sessions refer to. All of it sits behind the
-// token, which the launch URL carries once and a cookie carries afterwards.
+// token, which the launch URL carries once and a cookie carries afterwards, and is answered only to a request that
+// names the server by its own address, to a page of its own.
 
 import { timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -12,6 +13,8 @@ import { pipeline } from "node:stream";
 export interface Site {
 	/** The folder of the built page. */
 	webDir: string;
+	/** The addresses the server is opened at: `http://127.0.0.1:<port>` and `http://localhost:<port>`. */
+	origins: string[];
 	token: string;
 	/** The cookie that carries the token; named after the port, since cookies are not kept apart by port. */
 	cookie: string;
@@ -52,6 +55,14 @@ export function hasCookie(request: IncomingMessage, site: Site): boolean {
 	return cookies.some((cookie) => same(cookie, `${site.cookie}=${site.token}`));
 }
 
+/**
+ * Whether a request names this server as its host. A page of another name made to resolve here (DNS rebinding) names
+ * its own, and gets nothing.
+ */
+export function isOwnHost(request: IncomingMessage, site: Site): boolean {
+	return site.origins.includes(`http://${request.headers.host}`);
+}
+
 function refuse(response: ServerResponse, status: number, words: string): void {
 	response.writeHead(status, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }).end(words);
 }
@@ -71,8 +82,14 @@ async function sendFile(response: ServerResponse, file: string, cache: string, h
 
 /** Answer one HTTP request. */
 export async function serve(site: Site, request: IncomingMessage, response: ServerResponse): Promise<void> {
+	// Cookies are not kept apart by port: a page of another local server is sent with this one's cookie. It may
+	// neither frame this page nor load what is here into its own.
+	response.setHeader("X-Frame-Options", "SAMEORIGIN");
+	response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+	if (!isOwnHost(request, site)) return refuse(response, 421, "pi-gui answers only at its own address.");
 	if (request.method !== "GET" && request.method !== "HEAD") return refuse(response, 405, "Only GET is answered.");
-	const url = new URL(request.url ?? "/", "http://127.0.0.1");
+	const url = URL.parse(request.url ?? "/", "http://127.0.0.1");
+	if (!url) return refuse(response, 400, "That address can't be read.");
 	const given = url.searchParams.get("token");
 	if (url.pathname === "/" && given !== null && same(given, site.token)) {
 		const cookie = `${site.cookie}=${site.token}; HttpOnly; SameSite=Strict; Path=/`;
@@ -88,7 +105,8 @@ export async function serve(site: Site, request: IncomingMessage, response: Serv
 		return refuse(response, 400, "That address can't be read.");
 	}
 	const headOnly = request.method === "HEAD";
-	const blob = /^\/blob\/([^/]+)\/([^/]+)$/.exec(path);
+	// A subagent's blob has its path before it, slashes and all.
+	const blob = /^\/blob\/([^/]+)\/(.+)$/.exec(path);
 	if (blob) {
 		try {
 			const { mimeType, data } = await site.blob(blob[1] as string, blob[2] as string);

@@ -1,5 +1,5 @@
 // What extensions show beside the composer (`ctx.ui.setWidget`): quiet lines above the notices or below the footer.
-// Their plain text: the colours an extension chose are a terminal's.
+// In the colours the extension chose (the page's sixteen, page.css).
 
 import { memo } from "react";
 import type { ExtensionUi } from "../../../protocol/session.ts";
@@ -18,9 +18,13 @@ export const Widgets = memo(function Widgets({
 	return (
 		<div className={styles.widgets} data-composer-widgets={placement}>
 			{shown.map((widget) => (
-				<p className={styles.widget} key={widget.key}>
-					{widget.lines.map((line) => line.text).join("\n")}
-				</p>
+				<p
+					className={styles.widget}
+					key={widget.key}
+					// The host's HTML: escaped text in spans whose styles it built from numbers.
+					// biome-ignore lint/security/noDangerouslySetInnerHtml: see above.
+					dangerouslySetInnerHTML={{ __html: widget.lines.map((line) => line.html).join("\n") }}
+				/>
 			))}
 		</div>
 	);

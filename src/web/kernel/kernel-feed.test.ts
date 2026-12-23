@@ -14,7 +14,12 @@ function output(at: number, data: string): SessionEvent {
 test("output around the replay is drawn once, and only the session's own kernel's", async () => {
 	const server = fakeServer({ "session.kernelReplay": () => ({ data: "one two ", end: 8 }) });
 	const shown: boolean[] = [];
-	const feed = kernelFeed(server, "s", (any) => shown.push(any));
+	const feed = kernelFeed(
+		server,
+		"s",
+		(any) => shown.push(any),
+		() => {},
+	);
 	const replay = feed.replay();
 	// In the replay already, though its event comes after the call went out.
 	server.push("session.event", output(4, "two "), "s");

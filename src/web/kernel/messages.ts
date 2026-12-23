@@ -21,6 +21,9 @@ export const messages = {
 	loading: "Loading…",
 	notOpen: "This session isn't open.",
 	empty: "No scripts have run in this session",
+	/** What the kernel showed so far couldn't be read, then why. */
+	couldntShow: (why: string) => `Couldn't load the kernel's terminal: ${why}`,
+	retry: "Retry",
 	tasks: "Background tasks",
 	cancel: "Cancel",
 	cancelTask: (name: string) => `Cancel ${name}`,

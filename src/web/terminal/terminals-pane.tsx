@@ -13,7 +13,7 @@ import { ErrorLine } from "../kit/error-line.tsx";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { definePane, type PaneProps } from "../panes/panes.ts";
 import { useOpenSession } from "../stores/open-sessions.ts";
-import { SessionTerminalCommands, takeNewAsked, useNewAsked } from "./commands.tsx";
+import { takeNewAsked, useNewAsked } from "./commands.tsx";
 import { messages } from "./messages.ts";
 import styles from "./pane.module.css";
 import type { PaneControls } from "./pane-controls.ts";
@@ -193,5 +193,4 @@ definePane({
 	icon: TerminalIcon,
 	component: TerminalsPane,
 	keepMounted: true,
-	commands: SessionTerminalCommands,
 });

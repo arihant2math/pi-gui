@@ -16,8 +16,8 @@ defineSessionBuiltin({
 		searchTerms: ["Copy last message", "Copy reply"],
 	}),
 	slash: { name: "copy", description: messages.copySlash },
-	run: async (world) => {
-		const state = world.state();
+	run: async (world, _args, conversation) => {
+		const state = world.state(conversation);
 		const text = state === undefined ? undefined : lastAnswerText(branchOf(state.entries, state.leafId));
 		if (text === undefined) throw new Error(messages.nothingToCopy);
 		await navigator.clipboard.writeText(text);

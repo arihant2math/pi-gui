@@ -2,7 +2,13 @@
 // read (`pi-codex-fast`, `gemini-priority`) and one more of the same kind for Anthropic, so both front ends agree.
 // OpenAI's is also kept per session, as pi-codex-fast keeps it: a custom entry whose data is the mode.
 
-import type { AgentSession, SessionEntry, SettingsManager } from "@earendil-works/pi-coding-agent";
+import {
+	type AgentSession,
+	getAgentDir,
+	type SessionEntry,
+	type SettingsManager,
+} from "@earendil-works/pi-coding-agent";
+import { writeSetting } from "../../settings-file.ts";
 import { asObject, type FamilyId, type Tier } from "./families.ts";
 
 /** `{ mode: "off" | "fast" | "ultrafast" }`, or the older `{ enabled }`; also the type of the session's entries. */
@@ -43,22 +49,10 @@ export function readChoice(settings: Settings, entries: SessionEntry[]): Choice 
 	};
 }
 
-/** What pi's settings manager saves a key with. It has setters only for the keys pi itself knows. */
-interface Saving {
-	globalSettings: Record<string, unknown>;
-	markModified(key: string, field: string): void;
-	save(): void;
-}
-
-/** Set one field of a key of the person's settings: under pi's lock, leaving the rest of the file as it is. */
+/** Set one field of a key of the person's settings, and have the session's own settings read it. */
 async function save(manager: SettingsManager, key: string, field: string, value: unknown): Promise<void> {
-	const saving = manager as unknown as Saving;
-	saving.globalSettings[key] = { ...asObject(saving.globalSettings[key]), [field]: value };
-	saving.markModified(key, field);
-	saving.save();
-	await manager.flush();
-	const [failed] = manager.drainErrors();
-	if (failed) throw failed.error;
+	writeSetting(getAgentDir(), undefined, `${key}.${field}`, value);
+	await manager.reload();
 }
 
 /** Keep `tier` as the choice for `family`: for sessions to come, and for this one where the terminal looks for it. */

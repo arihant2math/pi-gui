@@ -3,7 +3,7 @@
 // A subagent the session started is the conversation `agent:<id>`. While it runs, its host's events are passed on under
 // that name, one for one, and its snapshot is the child's; afterwards the snapshot is read from its session file. A
 // subagent's host does the same for the agents it starts, so what it pushes about `agent:<b>` is passed on here as
-// `agent:<a>/<b>`: a path of ids names an agent at any depth.
+// `agent:<a>/<b>`: a path of ids names an agent at any depth. An entry's images are named after that path too.
 
 import type { SubagentStart } from "../../../protocol/host.ts";
 import type {
@@ -14,7 +14,7 @@ import type {
 	WireAgentEvent,
 } from "../../../protocol/session.ts";
 import type { Conversation, HostContext } from "../../feature.ts";
-import { readSnapshot } from "../../snapshot.ts";
+import { readBlob, readSnapshot, toAgentEntry } from "../../snapshot.ts";
 import { type Ending, type HostRun, runHost } from "./child.ts";
 import { listSubagents, sessionFile, subagentIds, subagentsDir } from "./files.ts";
 
@@ -136,6 +136,7 @@ export class Agents {
 		const conversation = this.host.open(`agent:${path}`, {
 			snapshot: () => this.snapshot(path),
 			abort: () => this.stop(path),
+			blob: (blob) => this.blob(path, blob),
 		});
 		known = { conversation, live: undefined, offset: undefined };
 		this.known.set(path, known);
@@ -152,11 +153,23 @@ export class Agents {
 		known.live = { run, conversation };
 		known.offset = known.conversation.seq + 1 - seq;
 		if (body.type === "snapshot") body.snapshot = this.renamed(body.snapshot, path, body.snapshot.seq + known.offset);
+		if (body.type === "agent" && body.event.type === "entry_appended") {
+			body.event.entry = toAgentEntry(body.event.entry, path);
+		}
 		known.conversation.emit(body);
 	}
 
 	private renamed(snapshot: SessionSnapshot, path: string, seq: number): SessionSnapshot {
-		return { ...snapshot, conversation: `agent:${path}`, seq };
+		const entries = snapshot.entries.map((entry) => toAgentEntry(entry, path));
+		return { ...snapshot, conversation: `agent:${path}`, entries, seq };
+	}
+
+	/** An image of the agent at `path`. Its file has it: pi writes an entry there before it tells of it. */
+	private async blob(path: string, blob: string): Promise<{ mimeType: string; data: string }> {
+		const { id, parent } = ends(path, this.session);
+		const file = sessionFile(subagentsDir(parent), id);
+		if (!file) throw new Error("That image is not in this session.");
+		return readBlob(file, blob);
 	}
 
 	/** The conversation of the agent at `path` as it is now: its host's while that runs, else its file's. */

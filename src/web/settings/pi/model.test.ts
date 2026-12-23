@@ -1,4 +1,4 @@
-// The Pi section's rules: the control a setting takes in each scope, where its value comes from, what a typed text
+// The General section's rules: the control a setting takes in each scope, where its value comes from, what a typed text
 // means, what a search finds, and the map of per-model levels written whole.
 
 import assert from "node:assert/strict";

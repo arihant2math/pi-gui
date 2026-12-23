@@ -6,8 +6,9 @@
 // it is a control.
 
 import { Button, SearchableDropdown, Skeleton, SkeletonText } from "@earendil-works/elanor-react";
-import { memo, useImperativeHandle, useMemo, useState } from "react";
-import type { ConversationId, ModelRef } from "../../../../protocol/session.ts";
+import { memo, useCallback, useImperativeHandle, useMemo, useState } from "react";
+import type { ModelInfo } from "../../../../protocol/methods.ts";
+import type { ModelRef } from "../../../../protocol/session.ts";
 import { ErrorLine } from "../../../kit/error-line.tsx";
 import { useModelDefaults } from "../../../models/defaults.ts";
 import { errorText } from "../../../notices/notices.ts";
@@ -32,25 +33,22 @@ const NO_ITEMS: readonly never[] = [];
 const NO_GROUPS: readonly ModelGroup[] = [];
 
 function ModelItem({ session, conversation, state }: FooterItemProps) {
+	const server = useServer();
 	const { model, routedModel, scopedModels } = state.session;
+	const pick = useCallback(
+		({ provider, id }: ModelInfo) =>
+			server.call("session.setModel", { session, conversation, provider, id, persist: false }),
+		[server, session, conversation],
+	);
 	// pi's placeholder for no model is a model whose provider is "unknown".
 	const chosen = model?.provider === "unknown" ? undefined : model;
 	// Before the session's host is up, its model is not known yet.
 	if (!state.live && chosen === undefined) return <LoadingModel />;
-	return (
-		<PickModel
-			chosen={chosen}
-			conversation={conversation}
-			live={state.live}
-			routed={routedModel}
-			scoped={scopedModels}
-			session={session}
-		/>
-	);
+	return <PickModel chosen={chosen} live={state.live} onPick={pick} routed={routedModel} scoped={scopedModels} />;
 }
 
-/** The trigger while the session's model isn't known, so the row keeps its height; inert. */
-function LoadingModel() {
+/** The trigger while the model isn't known, so the row keeps its height; inert. */
+export function LoadingModel() {
 	return (
 		<SearchableDropdown.Root items={NO_ITEMS}>
 			<SearchableDropdown.Trigger
@@ -66,22 +64,20 @@ function LoadingModel() {
 	);
 }
 
-/** The model's trigger and its list. The composer's handle may also open it as a tap does. */
-const PickModel = memo(function PickModel({
-	session,
-	conversation,
+/** The model's trigger and its list; `onPick` takes the pick. The composer's handle may also open it as a tap does. */
+export const PickModel = memo(function PickModel({
 	chosen,
 	routed,
 	scoped,
 	live,
+	onPick,
 }: {
-	session: string;
-	conversation: ConversationId;
 	chosen: ModelRef | undefined;
 	/** Under a virtual model: the model that answered last. */
 	routed: ModelRef | undefined;
 	scoped: readonly ModelRef[];
 	live: boolean;
+	onPick(model: ModelInfo): Promise<unknown>;
 }) {
 	const server = useServer();
 	const host = useFooterHost();
@@ -154,8 +150,8 @@ const PickModel = memo(function PickModel({
 			onValueChange={(next: ListedModel | null) => {
 				// Picking the current model again closes the list without asking.
 				if (next === null || next.key === chosenKey) return;
-				const { provider, id, name } = next.info;
-				server.call("session.setModel", { session, conversation, provider, id, persist: false }).then(
+				const { name } = next.info;
+				onPick(next.info).then(
 					() => focus.picked(messages.pickedModel(name, next.providerLabel)),
 					(error) => host.fail(messages.modelRefused(name, errorText(error))),
 				);

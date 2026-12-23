@@ -11,8 +11,9 @@ import { Popover } from "../kit/overlays.ts";
 import { messages } from "./messages.ts";
 import styles from "./speed.module.css";
 
-function SpeedItem({ state }: FooterItemProps) {
-	return <SpeedFigure speed={state.session.speed} />;
+function SpeedItem({ state, conversation }: FooterItemProps) {
+	// The side chat's answers aren't measured: no figure there, rather than a dash that never fills.
+	return conversation === "side" ? null : <SpeedFigure speed={state.session.speed} />;
 }
 
 /** The figure and its popover. */

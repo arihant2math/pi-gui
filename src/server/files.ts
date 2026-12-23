@@ -2,9 +2,9 @@
 
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
+import { readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { fuzzyMatch } from "@earendil-works/pi-tui";
 import type { ServerMethods, SessionSummary } from "../protocol/methods.ts";
@@ -87,11 +87,20 @@ export async function findFiles(agentDir: string, cwd: string, query: string): P
 	return scored.slice(0, mostFound).map(({ entry }) => entry);
 }
 
-/** Open a file with the application this machine opens its kind with. */
+/** The kinds of file the page has to open: pi's own JSON files and an exported session. */
+const opened = new Set([".json", ".html"]);
+
+/**
+ * Open a file with the application this machine opens its kind with. Only a document: "opening" a program, a script
+ * or an application runs it, so the file is one of the kinds above, by the name it really has, and nothing else.
+ */
 export async function openFile(path: string): Promise<void> {
-	await stat(path);
+	const file = await realpath(path);
+	if (!(await stat(file)).isFile() || !opened.has(extname(file).toLowerCase())) {
+		throw new Error("Only .json and .html files can be opened from here.");
+	}
 	const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
-	await promisify(execFile)(opener, [path]);
+	await promisify(execFile)(opener, [file]);
 }
 
 /** The folders of the newest sessions that still exist, newest first. */

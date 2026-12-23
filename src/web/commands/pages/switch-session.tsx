@@ -1,13 +1,14 @@
 // Switch session…: a page of the command menu that lists the sessions and goes to the one picked; pi's `/resume`
 // picker in the page. Typing searches names, ids, folders and messages (`sessions.search`, pi's own search: words,
 // "phrases", `re:` patterns). Under the field stand the picker's choices: this folder's sessions or all, only the
-// named ones, and the order (Threaded puts a fork under the session it came from). pi's keys work on the list: Tab
-// switches the scope, and the highlighted session is renamed or deleted in place. The session showing is marked.
+// named ones, and the order (Threaded puts a fork under the session it came from). As pi's picker, it opens on the
+// folder of the session showing, and on every folder where none shows. pi's keys work on the list: Tab switches the
+// scope, and the highlighted session is renamed or deleted in place. The session showing is marked.
 
 import { DeleteIcon } from "@earendil-works/elanor-icons-react/delete";
 import { EditIcon } from "@earendil-works/elanor-icons-react/edit";
 import { Checkbox, SegmentedControl } from "@earendil-works/elanor-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import type { SessionMatch, SessionSummary } from "../../../protocol/methods.ts";
 import { hrefOf, usePlace } from "../../app/router.ts";
 import { stored, useStored } from "../../kit/stored.ts";
@@ -41,18 +42,40 @@ const Rename = defineCommand({ id: "app.session.rename", title: messages.renameS
 const Delete = defineCommand({ id: "app.session.delete", title: messages.deleteHighlighted });
 const DeleteWhenEmpty = defineCommand({ id: "app.session.deleteNoninvasive", title: messages.deleteHighlighted });
 
+type Scope = ListOptions["scope"];
+
 /** How the list is narrowed and ordered, kept on this device. */
-const listOptions = stored<ListOptions>(
+const listOptions = stored<Omit<ListOptions, "scope">>(
 	"pi-gui.session-list",
-	{ scope: "all", named: false, sort: "threaded", paths: false },
+	{ named: false, sort: "threaded", paths: false },
 	(raw) => {
 		if (typeof raw !== "object" || raw === null) return undefined;
-		const { scope, named, sort, paths } = raw as Record<string, unknown>;
+		const { named, sort, paths } = raw as Record<string, unknown>;
 		const known = SORTS.find((each) => each === sort);
-		if ((scope !== "folder" && scope !== "all") || known === undefined) return undefined;
-		return { scope, named: named === true, sort: known, paths: paths === true };
+		return known === undefined ? undefined : { named: named === true, sort: known, paths: paths === true };
 	},
 );
+
+/** The scope picked while the page shows; none: the one it opens on. The page and its tools share it. */
+let pickedScope: Scope | undefined;
+const scopeFollowers = new Set<() => void>();
+
+function pickScope(scope: Scope | undefined): void {
+	pickedScope = scope;
+	for (const changed of scopeFollowers) changed();
+}
+
+function followScope(changed: () => void): () => void {
+	scopeFollowers.add(changed);
+	return () => scopeFollowers.delete(changed);
+}
+
+/** The list's scope: the one picked, else this folder while a session shows and every folder otherwise. */
+function useScope(): Scope {
+	const { route } = usePlace();
+	const picked = useSyncExternalStore(followScope, () => pickedScope);
+	return picked ?? (route.screen === "session" ? "folder" : "all");
+}
 
 /** How long the field rests before a search is asked for. */
 const REST_MS = 150;
@@ -93,12 +116,16 @@ function SwitchSessionPage({ query, setQuery }: MenuPageProps) {
 	const info = useInfo();
 	const actions = useSessionActions();
 	const { route } = usePlace();
-	const [options, setOptions] = useStored(listOptions);
+	const [kept, setOptions] = useStored(listOptions);
+	const scope = useScope();
+	const options: ListOptions = { ...kept, scope };
 	const folder = useThisFolder();
 	const [act, setAct] = useState<Act>();
 	const [found, setFound] = useState<Found>({ kind: "searching" });
 	const wanted = act === undefined ? query.trim() : "";
-	const inFolder = options.scope === "folder" ? folder : undefined;
+	const inFolder = scope === "folder" ? folder : undefined;
+	// The next opening starts where the page starts, not where this one was left.
+	useEffect(() => () => pickScope(undefined), []);
 	useEffect(() => {
 		if (wanted === "") return;
 		let stale = false;
@@ -123,7 +150,7 @@ function SwitchSessionPage({ query, setQuery }: MenuPageProps) {
 				? listMatches(found.matches, options)
 				: undefined;
 
-	const toggleScope = () => setOptions({ ...options, scope: options.scope === "all" ? "folder" : "all" });
+	const toggleScope = () => pickScope(scope === "all" ? "folder" : "all");
 	const startAct = (kind: Act["kind"]) => () => {
 		const session = highlighted(rows ?? []);
 		if (session === undefined) return;
@@ -132,10 +159,10 @@ function SwitchSessionPage({ query, setQuery }: MenuPageProps) {
 	};
 	const listing = act === undefined;
 	useCommand(ToggleSort, () => {
-		setOptions({ ...options, sort: SORTS[(SORTS.indexOf(options.sort) + 1) % SORTS.length] ?? "threaded" });
+		setOptions({ ...kept, sort: SORTS[(SORTS.indexOf(kept.sort) + 1) % SORTS.length] ?? "threaded" });
 	});
-	useCommand(ToggleNamed, () => setOptions({ ...options, named: !options.named }));
-	useCommand(TogglePaths, () => setOptions({ ...options, paths: !options.paths }));
+	useCommand(ToggleNamed, () => setOptions({ ...kept, named: !kept.named }));
+	useCommand(TogglePaths, () => setOptions({ ...kept, paths: !kept.paths }));
 	useCommand(Rename, listing ? startAct("rename") : undefined);
 	useCommand(Delete, listing ? startAct("delete") : undefined);
 	// pi's second key for it: only while nothing is typed, so it never takes a word out of the search.
@@ -217,19 +244,20 @@ function SwitchSessionPage({ query, setQuery }: MenuPageProps) {
 /** The picker's choices under the field: the scope, the order, and only the named ones. */
 function SessionTools() {
 	const [options, setOptions] = useStored(listOptions);
+	const scope = useScope();
 	const folder = useThisFolder();
 	const named = useId();
 	return (
 		<>
 			{folder === undefined ? null : (
-				<SegmentedControl.Root<ListOptions["scope"]>
+				<SegmentedControl.Root<Scope>
 					aria-label={messages.scope}
 					data-session-scope=""
 					density="compact"
-					onValueChange={([scope]) => {
-						if (scope !== undefined) setOptions({ ...options, scope });
+					onValueChange={([picked]) => {
+						if (picked !== undefined) pickScope(picked);
 					}}
-					value={[options.scope]}
+					value={[scope]}
 				>
 					<SegmentedControl.Item value="folder">{messages.thisFolder}</SegmentedControl.Item>
 					<SegmentedControl.Item value="all">{messages.allFolders}</SegmentedControl.Item>

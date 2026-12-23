@@ -1,14 +1,18 @@
 // The page's WebSocket to the server (`/ws`): typed calls answered by id, pushes handed to their listeners, and a
 // reconnect with backoff when the socket drops. A call made while the socket is down waits for it; a call the drop
-// interrupted fails, since nobody can say whether the server ran it.
+// interrupted fails, since nobody can say whether the server ran it. A server started anew since the page loaded
+// takes none of this page's sockets (its token is new): the page says so instead of trying in silence.
 
 import type { Events, Methods } from "../../protocol/methods.ts";
 import type { ClientMessage, ServerMessage } from "../../protocol/wire.ts";
 import { messages } from "./messages.ts";
 import type { Server } from "./server.ts";
 
-/** Whether the page reaches its server: connecting for the first time, connected, or waiting to try again. */
-export type ConnectionState = "connecting" | "connected" | "waiting";
+/**
+ * Whether the page reaches its server: connecting for the first time, connected, waiting to try again, or refused by
+ * a server that was started anew.
+ */
+export type ConnectionState = "connecting" | "connected" | "waiting" | "refused";
 
 /** The server over a socket, with the socket's own state. */
 export interface Connection extends Server {
@@ -20,6 +24,15 @@ export interface Connection extends Server {
 
 /** How long to wait before each try, in milliseconds; the last one repeats. */
 const BACKOFF = [500, 1000, 2000, 4000, 8000];
+
+/** Whether a server answers at the page's address and refuses the page: a socket's own failure says neither. */
+async function isRefused(): Promise<boolean> {
+	try {
+		return (await fetch("/favicon.svg", { method: "HEAD", cache: "no-store" })).status === 401;
+	} catch {
+		return false;
+	}
+}
 
 /** Connects to the server at `url` and keeps the connection up for the page's life. */
 export function connect(url: string): Connection {
@@ -36,6 +49,7 @@ export function connect(url: string): Connection {
 	let everConnected = false;
 
 	const setState = (next: ConnectionState) => {
+		if (state === next) return;
 		state = next;
 		for (const changed of stateListeners) changed();
 	};
@@ -60,7 +74,11 @@ export function connect(url: string): Connection {
 				waiting.delete(id);
 				call.reject(new Error(messages.connectionLost));
 			}
-			setState("waiting");
+			// A refusal already told stays told while the tries go on: a sign-in from another tab ends it.
+			if (state !== "refused") setState("waiting");
+			void isRefused().then((refused) => {
+				if (socket === undefined) setState(refused ? "refused" : "waiting");
+			});
 			setTimeout(open, BACKOFF[Math.min(tries++, BACKOFF.length - 1)]);
 		};
 	};

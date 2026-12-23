@@ -14,6 +14,7 @@ import {
 import type { Feature } from "../feature.ts";
 import { btw } from "./btw/index.ts";
 import { codemode } from "./codemode/index.ts";
+import { extraUsage } from "./extra-usage/index.ts";
 import { gui } from "./gui/index.ts";
 import { guiTransport } from "./gui/transport.ts";
 import { mcp } from "./mcp/index.ts";
@@ -22,7 +23,7 @@ import { subagents } from "./subagents/index.ts";
 import { tokenSpeed } from "./token-speed/index.ts";
 
 /** The built-in features, in the order their extensions load. */
-export const features: Feature[] = [codemode, subagents, serviceTier, tokenSpeed, gui, btw, mcp];
+export const features: Feature[] = [codemode, subagents, serviceTier, tokenSpeed, gui, btw, mcp, extraUsage];
 
 /** Packages of the person's pi install that load unchanged, when they are installed. */
 const ALLOWED_PACKAGES = ["pi-web-access", "pi-ghostty"];

@@ -3,6 +3,7 @@
 
 import { KeyIcon } from "@earendil-works/elanor-icons-react/key";
 import { useEffect, useRef } from "react";
+import { openOutside } from "../../kit/open-outside.ts";
 import { shortPath, useInfo } from "../../stores/info.ts";
 import { useServer } from "../../transport/server.ts";
 import { LoadFailed, RowNote } from "../rows.tsx";
@@ -14,19 +15,12 @@ import { SignInSheet } from "./sign-in-sheet.tsx";
 import { useSignIn } from "./use-sign-in.ts";
 import { takeWanted } from "./wanted.ts";
 
-/** Opens the page a provider signs in on in a new tab of the browser; answers whether the browser let it. */
-function openPage(url: string): boolean {
-	const tab = window.open(url, "_blank");
-	// The page gets no handle on this one, as with `noopener`, which would also hide whether the tab opened.
-	if (tab !== null) tab.opener = null;
-	return tab !== null;
-}
-
 function Providers() {
 	const server = useServer();
 	const info = useInfo();
 	const providers = useProviders();
-	const signIn = useSignIn(openPage);
+	// The page a provider signs in on opens by itself, at once: where it can't, the sheet offers its link.
+	const signIn = useSignIn(openOutside);
 	// A sign-in asked for elsewhere on the page (a conversation's failure): offered once its provider is listed.
 	const wanted = useRef(takeWanted());
 	const listed = providers.kind === "ready" ? providers.providers : undefined;

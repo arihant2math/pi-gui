@@ -1,4 +1,4 @@
-// "Default thinking level per model" in the Pi section: a row folding one row per model open, each a pick of that
+// "Default thinking level per model" in the General section: a row folding one row per model open, each a pick of that
 // model's levels. A search that names a model shows its row without the fold. A level saved for the model the open
 // session runs on applies to that session at once, as in pi's `/settings`.
 

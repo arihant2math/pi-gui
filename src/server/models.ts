@@ -8,7 +8,7 @@ import { type ModelRuntime, resolveModelScopeWithDiagnostics, SettingsManager } 
 import { modelRef } from "../host/state.ts";
 import type { ModelDefaults, ModelInfo, ProviderInfo } from "../protocol/methods.ts";
 import type { ModelRef } from "../protocol/session.ts";
-import { defaultModelPerProvider } from "./pi-internal.ts";
+import { defaultModelPerProvider, findInitialModel } from "./pi-internal.ts";
 
 /** Every chat model pi knows, with whether its provider is signed in. */
 export function listModels(runtime: ModelRuntime): ModelInfo[] {
@@ -74,6 +74,21 @@ export async function readModelDefaults(runtime: ModelRuntime, agentDir: string)
 	const scope = patterns === undefined ? undefined : await resolve(patterns, runtime);
 	const provider = settings.getDefaultProvider();
 	const id = settings.getDefaultModel();
+	// As a host starts a session (`host/runtime.ts`): the default if the list holds it, else the list's first, and
+	// without a list whatever pi itself starts on.
+	const listed = scope?.scopedModels.map(({ model }) => model) ?? [];
+	const start =
+		listed.find((model) => model.provider === provider && model.id === id) ??
+		listed[0] ??
+		(
+			await findInitialModel({
+				scopedModels: [],
+				isContinuing: false,
+				defaultProvider: provider,
+				defaultModelId: id,
+				modelRuntime: runtime,
+			})
+		).model;
 	return {
 		enabled: scope?.scopedModels.map(({ model, thinkingLevel }) => ({
 			provider: model.provider,
@@ -82,6 +97,7 @@ export async function readModelDefaults(runtime: ModelRuntime, agentDir: string)
 		})),
 		unmatched: scope?.diagnostics.filter(({ code }) => code === "no-match").map(({ pattern }) => pattern) ?? [],
 		model: provider !== undefined && id !== undefined ? { provider, id } : undefined,
+		start: start && { provider: start.provider, id: start.id },
 		thinkingLevel: settings.getDefaultThinkingLevel(),
 		thinkingLevels: settings.getAllModelThinkingLevels(),
 		modelsFile: join(agentDir, "models.json"),

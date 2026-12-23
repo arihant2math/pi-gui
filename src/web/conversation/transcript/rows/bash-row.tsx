@@ -17,7 +17,7 @@ export const OwnCommandContext = createContext<string | undefined>(undefined);
 /** A command of the person's, running or over. */
 export const BashRow = memo(function BashRow({ row }: { readonly row: RowOf<"bash"> }) {
 	const server = useServer();
-	const { session } = useConversationPlace();
+	const { session, conversation } = useConversationPlace();
 	const own = use(OwnCommandContext);
 	const command = row.command ?? (row.running ? own : undefined);
 	const failed = row.exitCode !== undefined && row.exitCode !== 0;
@@ -45,7 +45,7 @@ export const BashRow = memo(function BashRow({ row }: { readonly row: RowOf<"bas
 								density="compact"
 								hierarchy="tertiary"
 								aria-label={messages.stopCommand}
-								onClick={() => void server.call("session.abortBash", { session })}
+								onClick={() => void server.call("session.abortBash", { session, conversation })}
 							>
 								{messages.stop}
 							</Button>

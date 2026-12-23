@@ -1,5 +1,5 @@
-// The rules of the Pi section, as pure functions over what `settings.json` holds: which value a row shows and where
-// it comes from, which control it takes in each scope, what a typed text means, and which rows a search finds.
+// The rules of the General section, as pure functions over what `settings.json` holds: which value a row shows and
+// where it comes from, which control it takes in each scope, what a typed text means, and which rows a search finds.
 //
 // pi merges two files: the person's (Global) and a trusted project's, key by key, the project's winning. Global's
 // rows show and change the person's file. A project's rows show what holds in the project and change the project's

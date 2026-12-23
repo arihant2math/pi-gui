@@ -126,11 +126,12 @@ function summaryMarkdown(summary: string): string {
 /** A running compaction's or branch summary's Cancel; a cancel that failed says so below the marker. */
 function Cancel({ what }: { readonly what: Compacting }) {
 	const server = useServer();
-	const { session, composer } = useConversationPlace();
+	const { session, conversation, composer } = useConversationPlace();
 	const [failed, setFailed] = useState<string>();
 	const cancel = () => {
 		composer.current?.focus();
-		server.call("session.abortWork", { session, what: what === "branch" ? "branchSummary" : "compaction" }).then(
+		const work = what === "branch" ? "branchSummary" : "compaction";
+		server.call("session.abortWork", { session, conversation, what: work }).then(
 			() => setFailed(undefined),
 			(error: unknown) => setFailed(error instanceof Error ? error.message : String(error)),
 		);

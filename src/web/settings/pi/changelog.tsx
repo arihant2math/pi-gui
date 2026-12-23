@@ -1,5 +1,5 @@
-// "What's new": pi's changelog in a sheet, opened from the Pi section, by its command (pi's `/changelog`) and, after
-// an update, by itself. pi keeps the last version whose notes it showed in its settings, shared with the terminal:
+// "What's new": pi's changelog in a sheet, opened from the General section, by its command (pi's `/changelog`) and,
+// after an update, by itself. pi keeps the last version whose notes it showed in its settings, shared with the terminal:
 // when the pi this app runs is newer than that, the new notes show once (as one line, a notice, where "Collapse
 // changelog" is on) and the version is saved, as pi does. A first run saves the version and shows nothing.
 

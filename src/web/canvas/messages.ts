@@ -1,6 +1,30 @@
 // The words of the canvases: their pane, what the agent's window tools say on a run's line, and what the page says
 // when the agent opens a link or notifies.
 
+import type { Canvas } from "../../protocol/session.ts";
+
+/** Where a part of a run's summary stands: "Showed a canvas" first, "…, showed a canvas" later. */
+type Place = "first" | "later";
+
+/** A summary's part: `verb` in its place's case, then one thing (`one`) or several (`many`, after their count). */
+function part(verb: string, one: string, many: string): (count: number, place: Place) => string {
+	return (count, place) =>
+		`${place === "first" ? verb : verb.toLowerCase()} ${count === 1 ? one : `${count} ${many}`}`;
+}
+
+/** A summary's part that reads the same for any count. */
+function always(words: string): (count: number, place: Place) => string {
+	return (_count, place) => (place === "first" ? words : `${words[0]!.toLowerCase()}${words.slice(1)}`);
+}
+
+const KINDS: Record<Canvas["kind"], string> = {
+	html: "Page",
+	markdown: "Document",
+	image: "Picture",
+	code: "Code",
+	diff: "Changes",
+};
+
 /** Every string of this area, by key. */
 export const messages = {
 	canvas: "Canvas",
@@ -49,4 +73,24 @@ export const messages = {
 	sessionFacts: "the session's facts",
 	named: "Named",
 	theSession: "the session",
+	// Their calls' parts of a run's summary.
+	showedCanvases: part("Showed", "a canvas", "canvases"),
+	updatedCanvases: part("Updated", "a canvas", "canvases"),
+	removedCanvases: part("Removed", "a canvas", "canvases"),
+	readCanvases: part("Read", "a canvas", "canvases"),
+	listedCanvases: always("Listed the canvases"),
+	waitedForCanvas: always("Waited for a canvas"),
+	askedQuestions: always("Asked you"),
+	sentNotifications: part("Sent", "a notification", "notifications"),
+	openedThings: part("Opened", "something", "things"),
+	readSession: always("Read the session's facts"),
+	namedSession: always("Named the session"),
+	// Under an answer, the canvases its turn showed: each one's kind beside its title, and what a press does.
+	kind: (kind: Canvas["kind"]) => KINDS[kind],
+	shown: "Canvases shown",
+	// Removing a canvas, at its pane's foot.
+	remove: "Remove canvas…",
+	removeTitle: (title: string) => `Remove “${title}”?`,
+	removeText: "It leaves this session, and its pane closes.",
+	removeAct: "Remove",
 };

@@ -9,7 +9,8 @@ import type { Push, Request, Response } from "./wire.ts";
 
 /** How a host gets its session. */
 export type HostStart =
-	| { kind: "new"; cwd: string }
+	/** A new session, on the model and at the thinking level the person chose for it where they chose. */
+	| { kind: "new"; cwd: string; model?: { provider: string; id: string }; thinkingLevel?: ThinkingLevel }
 	| { kind: "open"; file: string }
 	| { kind: "import"; path: string; cwd: string | undefined }
 	| SubagentStart;

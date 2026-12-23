@@ -1,4 +1,4 @@
-// The Pi section's fixtures: the person's settings over the start screen, a project's over a session, loading and
+// The General section's fixtures: the person's settings over the start screen, a project's over a session, loading and
 // failed, and the changelog's sheet.
 
 import { TuneIcon } from "@earendil-works/elanor-icons-react/tune";

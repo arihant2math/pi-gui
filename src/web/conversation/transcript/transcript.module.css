@@ -1,0 +1,13 @@
+/*
+ * A transcript (`transcript.tsx`): its list filling the room the conversation's view gives it, and the place Find's
+ * bar stands in. Elanor's tokens only.
+ */
+
+.transcript {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+}

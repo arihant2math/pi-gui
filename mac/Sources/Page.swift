@@ -13,8 +13,9 @@
 //   host → page  navigate {key, entry}          the route to show (a pressed notification's)
 //   page → host  notify {title, body, key, tag} a notification to show; `key` is the route a press leads to
 //   host → page  command {id}                   one of the page's commands to run (a menu item's)
+//   page → host  open {url}                     a web address to open in the person's browser
 //
-// The last two are this app's own. A document that never says `hello` (a picture opened by its address) is shown as
+// The last three are this app's own. A document that never says `hello` (a picture opened by its address) is shown as
 // it is once it loaded.
 
 import SwiftUI
@@ -213,6 +214,13 @@ final class Page {
 			Notifications.shared.post(
 				title: title, body: body["body"] as? String ?? "", route: Self.route(body["key"]),
 				tag: body["tag"] as? String)
+		case "open":
+			// What the page opens by itself (a sign-in's page), since this web view opens no window: a web address
+			// only, so the page can start no other program.
+			guard let address = body["url"] as? String, let url = URL(string: address),
+				["http", "https"].contains(url.scheme?.lowercased() ?? "")
+			else { return }
+			NSWorkspace.shared.open(url)
 		default:
 			break
 		}

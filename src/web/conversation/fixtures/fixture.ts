@@ -11,4 +11,6 @@ export interface ConversationFixture {
 	snapshot: SessionSnapshot;
 	/** Events applied on top of the snapshot, in order; the state shown is the one after the last. */
 	events?: SessionEvent[];
+	/** The person's pi settings where the state needs some: none are pi's defaults. */
+	settings?: Record<string, unknown>;
 }

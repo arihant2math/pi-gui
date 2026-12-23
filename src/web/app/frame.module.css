@@ -43,9 +43,17 @@
 	max-inline-size: 50%;
 }
 
-/* Collapsed, the sidebar is as wide as its foot's column. */
+/* Collapsed, the sidebar is as wide as its foot's column. In an app window that is narrower than the window's own
+ * buttons, which then stand over its border: the border starts below their row (one vertical gradient, sliced at the
+ * sides only, so it draws at whichever side is the inline end). */
 .sidebar[data-collapsed] {
+	--window-row: calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px));
 	inline-size: auto;
+	border-image: linear-gradient(
+			transparent var(--window-row),
+			var(--semantic-color-border-secondary) var(--window-row)
+		)
+		0 1;
 	/* In a short window, reaching the foot must scroll the rail, not the main area beside it. */
 	overflow-y: auto;
 	scrollbar-width: none;
@@ -175,6 +183,12 @@
 	padding-left: max(var(--bar-padding), var(--titlebar-area-x, 0px));
 }
 
+/* The titlebar area counts from the window's edge, the padding from the main area's: what stands before the main
+ * area (a collapsed rail, `100vw - 100%` wide) is room the title already has. */
+.main[data-rail-hidden]:dir(ltr) > .titleRow {
+	padding-left: max(var(--bar-padding), var(--titlebar-area-x, 0px) - (100vw - 100%));
+}
+
 /* A phone's row: a touch target tall, a tighter inset around ☰. */
 .main[data-narrow] {
 	--top-row: max(var(--titlebar-area-height, 0px), var(--semantic-dimension-size-x-large));
@@ -238,6 +252,12 @@
 .statusLabel {
 	color: var(--semantic-color-text-primary);
 	white-space: nowrap;
+}
+
+/* Said once the server was started anew: a line across the main area, above the screen it no longer serves. */
+.restarted {
+	flex: none;
+	margin: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-x-large);
 }
 
 /* What the main area shows below its title row: one screen, filling the rest. */

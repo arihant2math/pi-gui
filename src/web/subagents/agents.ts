@@ -1,6 +1,6 @@
 // A session's subagents as the summary and the list show them (after Pi Roam's plugins/subagents/agents.ts and
-// subagents-bar.tsx): grouped by what their runs came to, the newest first, counted, and the summary's words. Pure,
-// over `SessionState.subagents`.
+// subagents-bar.tsx): grouped by what their runs came to, the newest first, counted, and the summary's words; and the
+// few a short menu offers. Pure, over `SessionState.subagents`.
 
 import type { ModelRef, Subagent } from "../../protocol/session.ts";
 import { messages } from "./messages.ts";
@@ -39,6 +39,17 @@ export function grouped(agents: readonly Subagent[], query: string): Readonly<Re
 		if (matches(agent, query)) groups[groupOf(agent)].push(agent);
 	}
 	return groups;
+}
+
+/** How many subagents a short menu offers, unless more are running. */
+const OFFERED = 5;
+
+/** What a short menu offers of `agents`, the newest first: those running, and the latest of the rest while there's room. */
+export function offered<A extends Pick<Subagent, "status" | "startedAt">>(agents: readonly A[]): A[] {
+	let room = OFFERED - agents.filter((agent) => agent.status === "running").length;
+	return agents
+		.toSorted((a, b) => b.startedAt - a.startedAt)
+		.filter((agent) => agent.status === "running" || room-- > 0);
 }
 
 /** How many subagents are in each group. */

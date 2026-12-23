@@ -4,9 +4,11 @@ import { execFile } from "node:child_process";
 import { unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
+import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { type ModelRuntime, SessionManager, VERSION } from "@earendil-works/pi-coding-agent";
 import manifest from "../../package.json" with { type: "json" };
 import { readMcpConfig, writeMcpServer } from "../host/mcp-config.ts";
+import { writeSetting } from "../host/settings-file.ts";
 import type { Events } from "../protocol/methods.ts";
 import type { McpExposure } from "../protocol/session.ts";
 import { readChangelog } from "./changelog.ts";
@@ -20,12 +22,13 @@ import { readKeybindings } from "./pi-config.ts";
 import type { Ptys } from "./ptys.ts";
 import { listResources } from "./resources.ts";
 import type { SessionIndex } from "./session-index.ts";
-import { readSettings, writeSetting } from "./settings.ts";
+import { readSettings } from "./settings.ts";
 import type { Trust } from "./trust.ts";
 
 /** What the handlers work on. */
 export interface Parts {
 	agentDir: string;
+	launchFolder: string | undefined;
 	index: SessionIndex;
 	hosts: Hosts;
 	runtime: ModelRuntime;
@@ -51,7 +54,17 @@ async function discard(file: string): Promise<void> {
 }
 
 /** The handler of every method the server answers itself. */
-export function handlers({ agentDir, index, hosts, runtime, logins, trust, ptys, changed }: Parts): Handlers {
+export function handlers({
+	agentDir,
+	launchFolder,
+	index,
+	hosts,
+	runtime,
+	logins,
+	trust,
+	ptys,
+	changed,
+}: Parts): Handlers {
 	const trusted = (cwd: string | undefined) => cwd !== undefined && trust.decision(cwd) === true;
 	// Sign-ins and `models.json` change outside this process too: a pi in a terminal, a session's host. Reading them
 	// again takes a few milliseconds, so every answer is of what is on disk now, as when pi opens its model list.
@@ -65,12 +78,20 @@ export function handlers({ agentDir, index, hosts, runtime, logins, trust, ptys,
 			piVersion: VERSION,
 			agentDir,
 			home: homedir(),
+			launchFolder,
 			extensions: lockedExtensions(agentDir),
 		}),
 
 		"sessions.list": () => index.list(),
 		"sessions.search": ({ query, cwd }) => index.search(text(query, "query"), optionalText(cwd, "folder")),
-		"sessions.create": ({ cwd }, page) => hosts.create(page, folder(cwd)),
+		"sessions.create": ({ cwd, model, thinkingLevel }, page) =>
+			hosts.create(page, {
+				kind: "new",
+				cwd: folder(cwd),
+				model: model && { provider: text(model.provider, "provider"), id: text(model.id, "model") },
+				// pi takes the nearest level the model has.
+				thinkingLevel: optionalText(thinkingLevel, "thinking level") as ThinkingLevel | undefined,
+			}),
 		"sessions.open": ({ session }, page) => hosts.open(page, text(session, "session")),
 		"sessions.close": ({ session }, page) => {
 			hosts.close(page, text(session, "session"));

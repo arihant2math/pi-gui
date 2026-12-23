@@ -1,0 +1,23 @@
+/*
+ * The canvases a turn showed, under its answer (`shown-canvases.tsx`): at the start side, one beside the other while
+ * the column has room. After Pi Roam's results (plugins/transcript/rows/rows.module.css, `.results`). Elanor's tokens
+ * only.
+ */
+
+.shown {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.shown > li {
+	display: flex;
+	max-inline-size: 100%;
+}
+
+.card {
+	min-inline-size: 0;
+}

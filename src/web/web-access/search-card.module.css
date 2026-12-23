@@ -1,0 +1,20 @@
+/*
+ * One query's part of a web search's step: the query in the step's type, stressed as a call's verb is, over what it
+ * gave. Elanor's tokens only.
+ */
+
+.query {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+.asked {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}

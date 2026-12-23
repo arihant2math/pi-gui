@@ -212,8 +212,8 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 						.call("session.abort", { session, conversation })
 						.then((queued) => takeBack([...queued.steering, ...queued.followUp]))
 				: what === "bash"
-					? server.call("session.abortBash", { session })
-					: server.call("session.abortWork", { session, what });
+					? server.call("session.abortBash", { session, conversation })
+					: server.call("session.abortWork", { session, conversation, what });
 		stopped.catch(fail(messages.notStopped));
 	}, [server, takeBack, fail]);
 	useCommand(Stop, stopping === undefined ? undefined : stop);

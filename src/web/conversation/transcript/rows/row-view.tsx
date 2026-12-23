@@ -11,6 +11,7 @@ import { CustomRow } from "./custom-row.tsx";
 import { EdgeRow } from "./edge-row.tsx";
 import { FailedRow, QueuedRow, RetryRow } from "./live-rows.tsx";
 import { MarkerRow } from "./marker-row.tsx";
+import { NoticeRow } from "./notice-row.tsx";
 import { RunRow } from "./run-row.tsx";
 import { StepRow } from "./step-row.tsx";
 import { ThoughtRow } from "./thought-row.tsx";
@@ -35,6 +36,8 @@ export function renderRow(row: Row): ReactNode {
 		case "marker":
 		case "compacting":
 			return <MarkerRow row={row} />;
+		case "notice":
+			return <NoticeRow row={row} />;
 		case "custom":
 			return <CustomRow row={row} />;
 		case "bash":

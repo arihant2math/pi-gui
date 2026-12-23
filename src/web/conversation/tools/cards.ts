@@ -3,6 +3,7 @@
 
 import "../../canvas/tool-cards.ts";
 import "../../subagents/agent-cards.tsx";
+import "../../web-access/tool-cards.ts";
 import "./bash-card.tsx";
 import "./codemode-card.tsx";
 import "./edit-card.tsx";

@@ -4,8 +4,7 @@
 
 import { Dropdown } from "@earendil-works/elanor-react";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
-import { memo } from "react";
-import type { ConversationId } from "../../../../protocol/session.ts";
+import { memo, useCallback } from "react";
 import { errorText } from "../../../notices/notices.ts";
 import { useServer } from "../../../transport/server.ts";
 import { useFooterHost } from "../footer-host.ts";
@@ -15,10 +14,16 @@ import styles from "./model-item.module.css";
 import { useReturnFocus } from "./return-focus.ts";
 
 function ThinkingItem({ session, conversation, state }: FooterItemProps) {
+	const server = useServer();
 	const { thinkingLevel, thinkingLevels } = state.session;
+	const pick = useCallback(
+		(level: ThinkingLevel) =>
+			server.call("session.setThinkingLevel", { session, conversation, level, persist: false }),
+		[server, session, conversation],
+	);
 	// A model that doesn't think has "off" alone; before the session's host is up, none.
 	if (thinkingLevels.length < 2) return null;
-	return <PickLevel conversation={conversation} level={thinkingLevel} levels={thinkingLevels} session={session} />;
+	return <PickLevel level={thinkingLevel} levels={thinkingLevels} onPick={pick} />;
 }
 
 /**
@@ -36,19 +41,16 @@ function LevelText({ level }: { level: ThinkingLevel }) {
 	);
 }
 
-/** The level's trigger and list. The level shown, picked again, changes nothing. */
-const PickLevel = memo(function PickLevel({
-	session,
-	conversation,
+/** The level's trigger and list; `onPick` takes the pick. The level shown, picked again, changes nothing. */
+export const PickLevel = memo(function PickLevel({
 	level,
 	levels,
+	onPick,
 }: {
-	session: string;
-	conversation: ConversationId;
 	level: ThinkingLevel;
 	levels: readonly ThinkingLevel[];
+	onPick(level: ThinkingLevel): Promise<unknown>;
 }) {
-	const server = useServer();
 	const host = useFooterHost();
 	const focus = useReturnFocus(host.focus);
 	return (
@@ -58,7 +60,7 @@ const PickLevel = memo(function PickLevel({
 			}}
 			onValueChange={(next: ThinkingLevel | null) => {
 				if (next === null || next === level) return;
-				server.call("session.setThinkingLevel", { session, conversation, level: next, persist: false }).then(
+				onPick(next).then(
 					() => focus.picked(messages.pickedLevel(next)),
 					(error) => host.fail(messages.levelRefused(next, errorText(error))),
 				);

@@ -16,6 +16,8 @@ export const messages = {
 	resizeRail: "Resize sidebar",
 	connecting: "Connecting…",
 	offline: "Offline",
+	restarted: "Pi was restarted.",
+	reload: "Reload",
 	viewFailed: "This view stopped with an error.",
 	details: "Details",
 	notFound: "There is nothing at this address.",

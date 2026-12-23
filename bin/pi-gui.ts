@@ -3,6 +3,7 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -26,10 +27,14 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 if (values.watch) await watchWeb();
 else if (!existsSync(join(webDir, "index.html"))) await buildWeb();
 
+// Started in a folder, as `pi` is, a new session is proposed there. The home folder says nothing: it is where a
+// terminal opens, and where the Mac app starts this.
+const launchFolder = process.cwd() === homedir() ? undefined : process.cwd();
 const server = await startServer({
 	port,
 	webDir,
 	hostEntry: fileURLToPath(new URL("../src/host/main.ts", import.meta.url)),
+	launchFolder,
 });
 console.log(server.url);
 if (process.platform === "darwin" && !values["no-open"]) spawn("open", [server.url], { stdio: "ignore" }).unref();

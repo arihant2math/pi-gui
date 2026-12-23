@@ -59,7 +59,7 @@ export function SessionBuiltins({ session }: { session: string }) {
 			...page,
 			session,
 			panes,
-			state: () => open.read(session)?.conversations.get("main"),
+			state: (conversation = "main") => open.read(session)?.conversations.get(conversation),
 			models: () => models.current,
 		}),
 		[page, session, panes, open],

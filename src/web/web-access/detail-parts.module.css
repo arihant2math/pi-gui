@@ -1,0 +1,109 @@
+/*
+ * The parts of the web tools' steps (`detail-parts.tsx`), in a step's type: lists without marks, each item's quiet
+ * second line under it (a page's site, how often a text was found), a page's failure in the negative colour and its
+ * passages as quiet quotes; Markdown a step down, as a subagent's report, its headings in its text's size; the toggle
+ * of a shortened part as a code block's (`code-block.module.css`). Elanor's tokens only.
+ */
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.words {
+	margin: 0;
+	white-space: pre-wrap;
+}
+
+.words,
+.asked,
+.link {
+	min-inline-size: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.asked,
+.link {
+	display: flex;
+	flex-direction: column;
+}
+
+/* A page and its site are two lines: more room between two pages than between a page's lines. */
+.links {
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+/* As wide as its words (the pointer is a hand over the title only, not over the row), in the step's type. */
+.link > a {
+	align-self: flex-start;
+	font: inherit;
+}
+
+.note,
+.failure,
+.passage {
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.note,
+.passage {
+	color: var(--semantic-color-text-secondary);
+}
+
+.failure {
+	color: var(--semantic-color-text-negative);
+}
+
+.passage {
+	margin-block-start: var(--semantic-dimension-space-gap-xx-small);
+}
+
+/* Its headings in its text's size, stressed: a page's own never outrank the step's words. */
+.written {
+	--web-heading:
+		var(--semantic-font-weight-ui-selected) var(--semantic-typography-prose-secondary-font-size) /
+		var(--semantic-typography-prose-secondary-line-height) var(--semantic-typography-ui-secondary-font-family);
+	--semantic-typography-prose-primary-font-size: var(--semantic-typography-prose-secondary-font-size);
+	--semantic-typography-prose-primary-line-height: var(--semantic-typography-prose-secondary-line-height);
+	--semantic-typography-prose-primary-letter-spacing: var(--semantic-typography-prose-secondary-letter-spacing);
+	--semantic-typography-heading-app-4: var(--web-heading);
+	--semantic-typography-heading-app-5: var(--web-heading);
+	--semantic-typography-heading-app-6: var(--web-heading);
+	--semantic-typography-heading-app-4-letter-spacing: var(--semantic-typography-prose-secondary-letter-spacing);
+	--semantic-typography-heading-app-5-letter-spacing: var(--semantic-typography-prose-secondary-letter-spacing);
+	--semantic-typography-heading-app-6-letter-spacing: var(--semantic-typography-prose-secondary-letter-spacing);
+
+	min-inline-size: 0;
+}
+
+.toggle {
+	--semantic-color-background-fill-ghost-hover: var(--semantic-color-background-fill-ghost-neutral-hover);
+	--semantic-color-background-fill-ghost-active: var(--semantic-color-background-fill-ghost-neutral-active);
+	align-self: flex-start;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	padding-inline: 0;
+	min-block-size: var(--semantic-dimension-size-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+@media (width < 48rem) {
+	.toggle {
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+}
+
+@media (hover: hover) {
+	.toggle:hover {
+		color: var(--semantic-color-text-primary);
+	}
+}

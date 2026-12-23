@@ -1,5 +1,6 @@
-// codemode's card: "Ran a script" with the count of its calls, described by why it failed or the background task it
-// goes on as, else by what it is for (its first line when that is a comment). Its step shows the script, with the way
+// codemode's card: "Ran a script" with the count of its calls, or the words of the call that speaks for it where all
+// its calls are of one family (`speakerOf`: "Showed Release plan"), described by why it failed or the background task
+// it goes on as, else by what it is for (its first line when that is a comment). Its step shows the script, with the way
 // to the Kernel pane where it ran, the calls it made (`nested-calls.tsx`), then its output without pi's header
 // (`script-result.ts`). After Pi Roam's plugins/transcript/codemode-card.ts and script-detail.tsx.
 
@@ -7,17 +8,21 @@ import { Button } from "@earendil-works/elanor-react";
 import { usePanes } from "../../panes/panes.ts";
 import type { Call } from "../model/rows.ts";
 import { firstLine, resultDetail, resultTexts, stringArg } from "./call-text.ts";
-import { defineToolCard, type Label, type ToolCardCall } from "./card.ts";
+import { type CallPlace, defineToolCard, type Label, type ToolCardCall } from "./card.ts";
 import { CodeBlock } from "./code-block.tsx";
 import styles from "./codemode-card.module.css";
 import { CallPictures, Note, Part } from "./detail-parts.tsx";
 import { messages } from "./messages.ts";
 import { NestedCalls } from "./nested-calls.tsx";
 import { type ScriptResult, scriptResult } from "./script-result.ts";
+import { callLabel, speakerOf } from "./words.ts";
 
-function label(call: Call, verb: string): Label {
+function label(call: Call, place: CallPlace, verb: string): Label {
 	const count = call.nested.length;
-	return count === 0 ? { kind: "script", verb } : { kind: "script", verb, extra: messages.calls(count) };
+	const speaker = speakerOf(call);
+	const words: Label = speaker === undefined ? { kind: "script", verb } : callLabel(speaker, place);
+	// One call that speaks for its script says it all.
+	return count === 0 || (speaker !== undefined && count === 1) ? words : { ...words, extra: messages.calls(count) };
 }
 
 function resultOf(call: Call): ScriptResult {
@@ -37,8 +42,8 @@ function purpose(call: Call): string | undefined {
 }
 
 defineToolCard("codemode", {
-	describe: (call) => label(call, messages.ranScript),
-	running: (call) => label(call, messages.runningScript),
+	describe: (call, place) => label(call, place, messages.ranScript),
+	running: (call, place) => label(call, place, messages.runningScript),
 	description: (call) => {
 		const { error, task } = resultOf(call);
 		return firstLine(error ?? "") ?? (task === undefined ? purpose(call) : messages.continuesAs(task));

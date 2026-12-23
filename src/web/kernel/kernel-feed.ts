@@ -9,8 +9,16 @@ import type { Server } from "../transport/server.ts";
 
 type Output = Extract<SessionEvent, { type: "kernel_output" }>;
 
-/** The feed of `session`'s kernel. `onShown` is told whether the terminal has anything to show, once that is known. */
-export function kernelFeed(server: Server, session: string, onShown: (shown: boolean) => void): TerminalFeed {
+/**
+ * The feed of `session`'s kernel. `onShown` is told whether the terminal has anything to show, once that is known;
+ * `onFailed` why what it showed so far couldn't be had.
+ */
+export function kernelFeed(
+	server: Server,
+	session: string,
+	onShown: (shown: boolean) => void,
+	onFailed: (error: unknown) => void,
+): TerminalFeed {
 	/** How much of the stream the terminal has. */
 	let end = 0;
 	let draw: ((data: string) => void) | undefined;
@@ -39,7 +47,10 @@ export function kernelFeed(server: Server, session: string, onShown: (shown: boo
 				// A subagent has a kernel of its own, whose output comes under the subagent's conversation.
 				if (of === session && event.conversation === "main" && event.type === "kernel_output") take(event);
 			});
-			const replay = await server.call("session.kernelReplay", { session });
+			const replay = await server.call("session.kernelReplay", { session }).catch((error: unknown) => {
+				onFailed(error);
+				throw error;
+			});
 			end = replay.end;
 			onShown(replay.data !== "");
 			return replay.data;

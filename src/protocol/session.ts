@@ -318,6 +318,8 @@ export interface SessionState {
 	diagnostics: Diagnostic[];
 	/** Whether project resources of the session's folder load. */
 	projectTrusted: boolean;
+	/** The model runs on an Anthropic subscription, where use from an app like this one is billed as extra usage. */
+	extraUsage?: boolean;
 	/** The MCP servers the session runs with, as they are connected now. */
 	mcp: McpServers;
 }

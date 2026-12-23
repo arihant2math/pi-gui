@@ -1,6 +1,10 @@
 // The token gate: nothing is answered without the token's cookie, over HTTP or the WebSocket.
 
 import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
+import { connect } from "node:net";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { WebSocket } from "ws";
 import { type Harness, start } from "./harness.ts";
@@ -46,6 +50,58 @@ test("the WebSocket is refused without the cookie and from another site's page",
 	assert.equal(await upgrade({}), "401");
 	assert.equal(await upgrade({ Cookie: server.cookie, Origin: "http://elsewhere.example" }), "401");
 	assert.equal(await upgrade({ Cookie: server.cookie, Origin: server.origin }), "open");
+});
+
+test("an address that cannot be read is refused, and the server goes on", async () => {
+	assert.equal((await fetch(`${server.origin}//`, { headers: { Cookie: server.cookie } })).status, 400);
+	assert.equal((await fetch(`${server.origin}/`, { headers: { Cookie: server.cookie } })).status, 200);
+});
+
+test("a client that leaves while its socket is refused does not end the server", async () => {
+	const port = Number(new URL(server.origin).port);
+	const upgrade = `GET /ws HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`;
+	for (let wait = 0; wait < 30; wait++) {
+		await new Promise<void>((resolve) => {
+			const socket = connect(port, "127.0.0.1", () => {
+				socket.write(upgrade);
+				setTimeout(() => socket.resetAndDestroy(), wait % 3);
+			});
+			socket.on("error", () => {}).on("close", () => resolve());
+		});
+	}
+	// The server hears of a reset a moment after the client made it; an error nobody takes there fails this run.
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	assert.equal((await fetch(`${server.origin}/`, { headers: { Cookie: server.cookie } })).status, 200);
+});
+
+test("a page of another name that resolves here is answered nothing, and no other page may frame this one", async () => {
+	const { port } = new URL(server.origin);
+	const named = (host: string) =>
+		new Promise<number | undefined>((resolve) => {
+			const headers = { Host: host, Cookie: server.cookie };
+			request({ port, host: "127.0.0.1", path: "/", headers }, (response) => resolve(response.statusCode)).end();
+		});
+	assert.equal(await named(`rebound.example:${port}`), 421);
+	assert.equal(await named(`localhost:${port}`), 200);
+	assert.equal(await upgrade({ Cookie: server.cookie, Host: `rebound.example:${port}` }), "401");
+
+	const page = await fetch(`${server.origin}/`, { headers: { Cookie: server.cookie } });
+	assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN");
+	assert.equal(page.headers.get("cross-origin-resource-policy"), "same-origin");
+});
+
+test("only a document is opened: never a program, a folder, or a link to one under a document's name", async () => {
+	const page = await server.connect();
+	const script = join(server.workDir, "run.command");
+	writeFileSync(script, "#!/bin/sh\n");
+	chmodSync(script, 0o755);
+	mkdirSync(join(server.workDir, "Some.app"));
+	symlinkSync(script, join(server.workDir, "notes.json"));
+	for (const name of ["run.command", "Some.app", "notes.json"]) {
+		await assert.rejects(page.call("fs.open", { path: join(server.workDir, name) }), /Only \.json and \.html files/);
+	}
+	await assert.rejects(page.call("fs.open", { path: "https://example.com/x.html" }), /doesn't exist/);
+	page.close();
 });
 
 test("a request the server cannot read is answered in words", async () => {

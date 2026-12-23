@@ -1,4 +1,4 @@
-// The Pi section of the settings modal: pi's settings, grouped under quiet headings, each row saved at once to the
+// The General section of the settings modal: pi's settings, grouped under quiet headings, each row saved at once to the
 // person's file (Global) or, over a session in a trusted folder, to the project's. A search above them filters the
 // rows. What a row is and shows is the model's (model.ts); this file gathers and draws.
 

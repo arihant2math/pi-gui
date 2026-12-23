@@ -2,9 +2,10 @@
 // line is pressed, over a server that answers what the composer asks and does nothing.
 
 import { type ReactNode, useMemo, useState } from "react";
-import { type Answers, fakeServer } from "../../fixtures/fake-server.ts";
+import type { Answers } from "../../fixtures/fake-server.ts";
+import { FixtureWorld } from "../../fixtures/world.tsx";
 import { type Panes, PanesContext } from "../../panes/panes.ts";
-import { ServerContext } from "../../transport/server.ts";
+import { useOpenSession } from "../../stores/open-sessions.ts";
 import { ConversationView } from "../conversation-view.tsx";
 import { applyEvent } from "../model/events.ts";
 import { createConversation } from "../model/state.ts";
@@ -55,13 +56,27 @@ function model(provider: string, id: string, name: string, contextWindow: number
 
 const [StepsPane] = conversationPanes.map((view) => view.component);
 
+/** Keeps the fixture's session among the page's open ones, where features read what a conversation's view isn't given. */
+function Opened({ session }: { readonly session: string }) {
+	useOpenSession(session);
+	return null;
+}
+
 /** `fixture`'s conversation in the state after its last event. */
 export function ConversationFixtureView({ fixture }: { readonly fixture: ConversationFixture }): ReactNode {
 	const state = useMemo(
 		() => (fixture.events ?? []).reduce(applyEvent, createConversation(fixture.snapshot)),
 		[fixture],
 	);
-	const server = useMemo(() => fakeServer(ANSWERS), []);
+	const answers = useMemo<Answers>(() => {
+		const merged = fixture.settings ?? {};
+		return {
+			...ANSWERS,
+			"global.settings": () => ({ merged, global: merged, project: {} }),
+			"sessions.open": () => fixture.snapshot,
+			"sessions.close": () => null,
+		};
+	}, [fixture]);
 	const [steps, setSteps] = useState<string>();
 	const panes = useMemo<Panes>(
 		() => ({
@@ -71,8 +86,9 @@ export function ConversationFixtureView({ fixture }: { readonly fixture: Convers
 		[],
 	);
 	return (
-		<ServerContext value={server}>
+		<FixtureWorld answers={answers}>
 			<PanesContext value={panes}>
+				<Opened session={state.sessionId} />
 				<div className={styles.session}>
 					<div className={styles.conversation}>
 						<ConversationView session={state.sessionId} conversation={state.conversation} state={state} />
@@ -84,6 +100,6 @@ export function ConversationFixtureView({ fixture }: { readonly fixture: Convers
 					)}
 				</div>
 			</PanesContext>
-		</ServerContext>
+		</FixtureWorld>
 	);
 }

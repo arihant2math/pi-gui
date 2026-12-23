@@ -1,11 +1,11 @@
-// The subagents' model: the groups and their order, the summary's words, a row's model, a conversation's path, and
-// what a call's result text says.
+// The subagents' model: the groups and their order, the summary's words, what a short menu offers, a row's model, a
+// conversation's path, and what a call's result text says.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ModelRef, Subagent } from "../../protocol/session.ts";
 import { failureOf, reportOf, runOf } from "./agent-result.ts";
-import { countsOf, grouped, otherModel, summaryWords } from "./agents.ts";
+import { countsOf, grouped, offered, otherModel, summaryWords } from "./agents.ts";
 import { agentPath, conversationOf, ownerOf } from "./paths.ts";
 
 function agent(id: string, status: Subagent["status"], startedAt: number, description = id): Subagent {
@@ -54,6 +54,16 @@ test("the summary counts the running ones while any runs, else all, and then the
 	assert.deepEqual(words(AGENTS), ["1 running", "1 failed"]);
 	assert.deepEqual(words([AGENTS[0]!, AGENTS[3]!]), ["2"]);
 	assert.deepEqual(words([AGENTS[0]!, AGENTS[2]!, AGENTS[3]!]), ["3", "1 failed"]);
+});
+
+test("a short menu offers the running subagents and the latest of the rest, five in all", () => {
+	const ids = (agents: Subagent[]) => offered(agents).map((a) => a.id);
+	const finished = [1, 2, 3, 4, 5, 6, 7].map((at) => agent(`f${at}`, at === 6 ? "failed" : "completed", at));
+	assert.deepEqual(ids(AGENTS), ["d", "c", "b", "a"]);
+	assert.deepEqual(ids(finished), ["f7", "f6", "f5", "f4", "f3"]);
+	assert.deepEqual(ids([agent("r", "running", 0), ...finished]), ["f7", "f6", "f5", "f4", "r"]);
+	const running = [1, 2, 3, 4, 5, 6].map((at) => agent(`r${at}`, "running", at));
+	assert.deepEqual(ids([...finished, ...running]), ["r6", "r5", "r4", "r3", "r2", "r1"]);
 });
 
 test("a row names its model only where it differs from the session's", () => {

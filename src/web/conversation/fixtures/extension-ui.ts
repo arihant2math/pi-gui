@@ -1,7 +1,7 @@
 // What extensions put around the composer: two statuses, a widget above the editor and one below, and their own
-// words for "working".
+// words for "working" and for a thought behind a run's line.
 
-import { activity, ago, assistant, clock, entries, snapshot, system, text, user } from "./build.ts";
+import { activity, ago, assistant, clock, entries, snapshot, system, text, thinking, user } from "./build.ts";
 import type { ConversationFixture } from "./fixture.ts";
 
 const t = clock(ago(44));
@@ -15,7 +15,10 @@ export const extensionUi: ConversationFixture = {
 		entries(
 			system(t(0)),
 			user(t(0), "Is the staging deploy done?"),
-			assistant(t(1), [text("Not yet. The deploy job is at the migration step.")]),
+			assistant(t(1), [
+				thinking("The deploy log is the place to look."),
+				text("Not yet. The deploy job is at the migration step."),
+			]),
 			user(t(30), "Tell me when it is."),
 		),
 		{
@@ -52,7 +55,7 @@ export const extensionUi: ConversationFixture = {
 				title: "webshop: staging deploy",
 				workingMessage: "Watching the deploy…",
 				workingVisible: true,
-				hiddenThinkingLabel: undefined,
+				hiddenThinkingLabel: "Pondering",
 			},
 		},
 	),

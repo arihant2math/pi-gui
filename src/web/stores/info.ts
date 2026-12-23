@@ -10,20 +10,26 @@ export type Info = Methods["global.info"]["result"];
 
 const asked = new WeakMap<Server, Promise<Info>>();
 
+/** The installation's facts as `server` answers them: asked once, and again after a call that failed. */
+export function askInfo(server: Server): Promise<Info> {
+	let answer = asked.get(server);
+	if (answer === undefined) {
+		answer = server.call("global.info", null);
+		asked.set(server, answer);
+		answer.catch(() => asked.delete(server));
+	}
+	return answer;
+}
+
 /** The installation's facts; `undefined` until they are in (and for good if the call fails: paths then show whole). */
 export function useInfo(): Info | undefined {
 	const server = useServer();
 	const [info, setInfo] = useState<Info>();
 	useEffect(() => {
-		let answer = asked.get(server);
-		if (answer === undefined) {
-			answer = server.call("global.info", null);
-			asked.set(server, answer);
-		}
 		let gone = false;
-		answer.then(
+		askInfo(server).then(
 			(value) => (gone ? undefined : setInfo(value)),
-			() => asked.delete(server),
+			() => {},
 		);
 		return () => {
 			gone = true;

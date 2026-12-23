@@ -12,7 +12,7 @@ import { useConversation, useOpenSession, useOpenSessions } from "../stores/open
 import { HandOver } from "./hand-over.tsx";
 import { messages } from "./messages.ts";
 import { type SideChat, takeFocusAsked, useFocusAsked, useSideChat } from "./side-chat.ts";
-import { SideCommands } from "./side-commands.tsx";
+import "./side-commands.tsx";
 import styles from "./side-pane.module.css";
 
 /** The side chat of `session`. */
@@ -92,4 +92,4 @@ function useMainAtWork(session: string): boolean {
 	);
 }
 
-definePane({ kind: "side", title: messages.sideChat, icon: ForumIcon, component: SidePane, commands: SideCommands });
+definePane({ kind: "side", title: messages.sideChat, icon: ForumIcon, component: SidePane });

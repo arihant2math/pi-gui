@@ -1,8 +1,10 @@
-// The folder a new session starts in: the one the address names, else the one used last on this device, else the
-// one the person worked in most recently, else the home folder.
+// The folder a new session starts in: the one the address names, else the one the server was started in from a
+// terminal (as `pi` works where it is run), else the one used last on this device, else the one the person worked in
+// most recently, else the home folder.
 
 import { useEffect, useState } from "react";
 import { stored } from "../kit/stored.ts";
+import { askInfo } from "../stores/info.ts";
 import { useServer } from "../transport/server.ts";
 
 /** The folder the last new session started in, on this device. */
@@ -16,14 +18,15 @@ export type StartFolder = { kind: "loading" } | { kind: "none" } | { kind: "read
 /** The folder to start in; `named` is the address's. */
 export function useStartFolder(named: string | undefined): StartFolder {
 	const server = useServer();
-	const known = named ?? lastFolder.read() ?? undefined;
 	const [found, setFound] = useState<StartFolder>({ kind: "loading" });
 	useEffect(() => {
-		if (known !== undefined) return;
+		if (named !== undefined) return;
 		let gone = false;
-		server
-			.call("fs.recentFolders", null)
-			.then(async ([recent]) => recent ?? (await server.call("global.info", null)).home)
+		askInfo(server)
+			.then(
+				async ({ launchFolder, home }) =>
+					launchFolder ?? lastFolder.read() ?? (await server.call("fs.recentFolders", null))[0] ?? home,
+			)
 			.then(
 				(cwd) => (gone ? undefined : setFound({ kind: "ready", cwd })),
 				() => (gone ? undefined : setFound({ kind: "none" })),
@@ -31,6 +34,6 @@ export function useStartFolder(named: string | undefined): StartFolder {
 		return () => {
 			gone = true;
 		};
-	}, [server, known]);
-	return known === undefined ? found : { kind: "ready", cwd: known };
+	}, [server, named]);
+	return named === undefined ? found : { kind: "ready", cwd: named };
 }

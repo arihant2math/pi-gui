@@ -3,6 +3,7 @@
 // plain function; a slash command finds the world of the session it was typed in.
 
 import type { ModelInfo } from "../../protocol/methods.ts";
+import type { ConversationId } from "../../protocol/session.ts";
 import type { Router } from "../app/router.ts";
 import type { ConversationState } from "../conversation/index.ts";
 import type { Panes } from "../panes/panes.ts";
@@ -21,8 +22,8 @@ export interface PageWorld {
 export interface SessionWorld extends PageWorld {
 	session: string;
 	panes: Panes;
-	/** The session's main conversation as the page holds it now. */
-	state(): ConversationState | undefined;
+	/** A conversation of the session as the page holds it now: the main one unless another is named. */
+	state(conversation?: ConversationId): ConversationState | undefined;
 	/** The models a person can choose, as far as they are read. */
 	models(): readonly ModelInfo[];
 }

@@ -2,16 +2,19 @@
 // it starts, then what it writes, as a terminal draws it; a line typed there runs as a script in the same process,
 // and Ctrl+C stops the script running in the foreground. Above the terminal, while there are any, the background
 // tasks with what each is doing and a Cancel; below it, while the process runs, Reset kernel. Before a session's
-// first script the empty state takes the terminal's place. The pane stays drawn behind another tab, so its terminal
-// keeps its scrollback.
+// first script the empty state takes the terminal's place, and where what the kernel showed couldn't be read, why
+// and Retry. The pane stays drawn behind another tab, so its terminal keeps its scrollback.
 
 import { CodeIcon } from "@earendil-works/elanor-icons-react/code";
 import { Button, EmptyState, Text } from "@earendil-works/elanor-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { Kernel } from "../../protocol/session.ts";
-import { defineCommand, useCommand } from "../commands/commands.ts";
+import { defineSessionBuiltin } from "../builtin/builtin.ts";
+import { defineCommand } from "../commands/commands.ts";
 import { ConfirmPopover } from "../kit/confirm-popover.tsx";
-import { definePane, type PaneProps, usePanes } from "../panes/panes.ts";
+import { ErrorLine } from "../kit/error-line.tsx";
+import { errorText } from "../notices/notices.ts";
+import { definePane, type PaneProps } from "../panes/panes.ts";
 import { useConversation, useOpenSession } from "../stores/open-sessions.ts";
 import { Terminal } from "../terminal/terminal.tsx";
 import { useServer } from "../transport/server.ts";
@@ -35,17 +38,33 @@ export function KernelView({ session, kernel }: { session: string; kernel: Kerne
 	const server = useServer();
 	// Whether the terminal has anything to show, once its past is known: a kernel that never ran leaves the pane empty.
 	const [shown, setShown] = useState<boolean>();
-	const feed = useMemo(() => kernelFeed(server, session, setShown), [server, session]);
+	const [failure, setFailure] = useState<string>();
+	const follow = () => kernelFeed(server, session, setShown, (error) => setFailure(errorText(error)));
+	// A feed is a terminal: Retry starts a new one.
+	const [feed, setFeed] = useState(follow);
+	const retry = () => {
+		setFailure(undefined);
+		setFeed(follow());
+	};
 	const empty = shown === false && !kernel.running;
 	return (
 		<section className={styles.pane} data-kernel-pane="">
 			<TaskList session={session} tasks={kernel.tasks} />
-			<div className={styles.body}>
-				<div className={styles.terminal} data-kernel-terminal="" inert={empty}>
-					<Terminal feed={feed} label={messages.terminal} />
+			{failure === undefined ? (
+				<div className={styles.body}>
+					<div className={styles.terminal} data-kernel-terminal="" inert={empty}>
+						<Terminal feed={feed} label={messages.terminal} />
+					</div>
+					{empty ? <Empty /> : null}
 				</div>
-				{empty ? <Empty /> : null}
-			</div>
+			) : (
+				<div className={styles.failed} data-kernel-failed="">
+					<ErrorLine text={messages.couldntShow(failure)} />
+					<Button hierarchy="secondary" onClick={retry}>
+						{messages.retry}
+					</Button>
+				</div>
+			)}
 			{kernel.running ? (
 				<div className={styles.foot}>
 					<ConfirmPopover
@@ -86,18 +105,7 @@ function Empty() {
 /** Open kernel: the session's Kernel pane, shown. The pane never opens by itself. */
 export const OpenKernel = defineCommand({ id: "kernel.open", title: messages.open, icon: CodeIcon });
 
-/** Handles Open kernel while a session shows, its Kernel pane open or not. */
-function KernelCommands() {
-	const panes = usePanes();
-	useCommand(OpenKernel, () => panes.open("kernel"));
-	return null;
-}
+// Handled while a session shows, its Kernel pane open or not.
+defineSessionBuiltin({ command: OpenKernel, run: ({ panes }) => panes.open("kernel") });
 
-definePane({
-	kind: "kernel",
-	title: messages.title,
-	icon: CodeIcon,
-	component: KernelPane,
-	keepMounted: true,
-	commands: KernelCommands,
-});
+definePane({ kind: "kernel", title: messages.title, icon: CodeIcon, component: KernelPane, keepMounted: true });

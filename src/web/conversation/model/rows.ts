@@ -3,7 +3,8 @@
 // The rows are the current branch, from the root to the leaf, then the message being written, then what is going on
 // now. A run of the agent's work between two texts (its tool calls and thinking) is one `run` row; its steps are never
 // rows of their own below detail 3. The grouping follows Pi Roam's plugins/transcript/rows.ts, over pi's entries.
-// Every row and step comes from the cache: one built from the same inputs is the same object.
+// pi's notices stand after the rows they are about, never inside a run (`notices.ts`). Every row and step comes from
+// the cache: one built from the same inputs is the same object.
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, ImageContent, TextContent, ToolCall, ToolResultMessage } from "@earendil-works/pi-ai";
@@ -11,6 +12,7 @@ import type { Activity, SessionEntry } from "../../../protocol/session.ts";
 import { branchOf } from "./branch.ts";
 import { answerOf, branchSummaryText, imagesOf, skillOf, textOf } from "./content.ts";
 import type { KeptValues } from "./kept.ts";
+import { cacheMisses, droppedReasoning, NO_NOTICES, type Notice, type NoticeChoice, summaryCost } from "./notices.ts";
 import { parsePartialJson } from "./partial-json.ts";
 import type { ConversationState, ToolRun } from "./state.ts";
 
@@ -108,6 +110,8 @@ export type Row =
 			readonly writing: boolean;
 			/** Its turn ended with it: no calls follow. */
 			readonly final: boolean;
+			/** Its turn's calls, for what they left the reader to open; none unless it is `final`. */
+			readonly calls: readonly Call[];
 	  }
 	| {
 			readonly kind: "run";
@@ -121,11 +125,15 @@ export type Row =
 			readonly to: number | undefined;
 			/** An extension's words for the wait before the first step, in place of "Working…". */
 			readonly waitingWords: string | undefined;
+			/** An extension's words for a thought behind the line, in place of "Thinking…" and "Thought". */
+			readonly thoughtWords: string | undefined;
 	  }
 	| { readonly kind: "thought"; readonly key: string; readonly thought: Thought; readonly open: boolean }
 	| { readonly kind: "step"; readonly key: string; readonly call: Call }
 	| { readonly kind: "marker"; readonly key: string; readonly marker: Marker }
 	| { readonly kind: "compacting"; readonly key: string; readonly what: Compacting }
+	/** One of pi's opt-in notices, or its extra-usage warning. */
+	| { readonly kind: "notice"; readonly key: string; readonly notice: Notice }
 	| {
 			readonly kind: "custom";
 			readonly key: string;
@@ -185,16 +193,17 @@ export function thoughtId(at: number): string {
 }
 
 /**
- * The transcript's rows for `state` at `detail`. `held` are messages the page keeps until a compaction ends. `kept`
- * gives unchanged rows and steps their objects back; it changes nothing else.
+ * The transcript's rows for `state` at `detail`. `held` are messages the page keeps until a compaction ends, `notices`
+ * which of pi's notices show. `kept` gives unchanged rows and steps their objects back; it changes nothing else.
  */
 export function conversationRows(
 	state: ConversationState,
 	detail: Detail,
 	kept: KeptValues,
 	held: readonly string[] = NO_HELD,
+	notices: NoticeChoice = NO_NOTICES,
 ): readonly Row[] {
-	const pass = new Pass(state, detail, kept);
+	const pass = new Pass(state, detail, kept, notices);
 	const rows = pass.rows(held);
 	kept.sweep();
 	return rows;
@@ -205,11 +214,20 @@ class Pass {
 	readonly #state: ConversationState;
 	readonly #detail: Detail;
 	readonly #kept: KeptValues;
+	readonly #notices: NoticeChoice;
 	readonly #rows: Row[] = [];
 	readonly #keys = new Set<string>();
 	readonly #results = new Map<string, ToolResultMessage>();
 	readonly #nested = new Map<string, ToolRun[]>();
 	#steps: Step[] = [];
+	/** The calls made since the person's last message. */
+	#turn: Call[] = [];
+	/** Notices that wait for the run they came in to end: a run's line is never split for one. */
+	#due: { key: string; notice: Notice }[] = [];
+	/** The answers that paid for a cache miss, where those show. */
+	#misses: ReturnType<typeof cacheMisses> | undefined;
+	/** What the answer before left out of its request, as its provider counted: a higher count is a new loss. */
+	#dropped: Extract<Notice, { type: "reasoningDropped" }> | undefined;
 	#model: string | undefined;
 	#level: string | undefined;
 	#modelChange: Extract<SessionEntry, { type: "model_change" }> | undefined;
@@ -220,10 +238,11 @@ class Pass {
 	#said = 0;
 	readonly #saidAt = new Map<string, number>();
 
-	constructor(state: ConversationState, detail: Detail, kept: KeptValues) {
+	constructor(state: ConversationState, detail: Detail, kept: KeptValues, notices: NoticeChoice) {
 		this.#state = state;
 		this.#detail = detail;
 		this.#kept = kept;
+		this.#notices = notices;
 	}
 
 	rows(held: readonly string[]): readonly Row[] {
@@ -241,13 +260,21 @@ class Pass {
 			if (siblings === undefined) this.#nested.set(run.parent, [run]);
 			else siblings.push(run);
 		}
+		if (this.#notices.cacheMisses) {
+			const { cacheReadPrice } = this.#notices;
+			this.#misses = this.#kept.keep("misses", [state.entries, cacheReadPrice], () =>
+				cacheMisses(state.entries, cacheReadPrice),
+			);
+		}
 		this.#push("edge", [], (key) => ({ kind: "edge", key }));
 		for (const [index, entry] of branch.entries()) this.#entry(entry, branch[index + 1]);
 		if (state.streaming !== undefined) this.#assistant(state.streaming, true, false);
 		this.#changes();
 		this.#flush(activity.running);
+		this.#extraUsage();
 
-		const last = this.#rows.at(-1)!;
+		// A notice says nothing about where the run stands.
+		const last = this.#rows.findLast((row) => row.kind !== "notice")!;
 		// After these the run is over or speaks for itself: the activity flag lags them by an event.
 		const settled =
 			(last.kind === "run" && last.going) ||
@@ -266,6 +293,7 @@ class Pass {
 				from: undefined,
 				to: undefined,
 				waitingWords: ui.workingMessage,
+				thoughtWords: undefined,
 			}));
 		}
 		const compacting: Compacting | undefined =
@@ -352,6 +380,7 @@ class Pass {
 					key,
 					marker: { type: "compacted", summary: entry.summary, tokensBefore: entry.tokensBefore, kept },
 				}));
+				if (this.#notices.compactionCosts) this.#notice(`n:cost:${entry.id}`, summaryCost(entry));
 				break;
 			}
 			case "branch_summary":
@@ -361,6 +390,16 @@ class Pass {
 					key,
 					marker: { type: "branch", summary: branchSummaryText(entry.summary) },
 				}));
+				if (this.#notices.compactionCosts) this.#notice(`n:cost:${entry.id}`, summaryCost(entry));
+				break;
+			case "usage":
+				if (this.#notices.cacheWarming && entry.kind === "cache_warm") {
+					this.#notice(`n:warm:${entry.id}`, {
+						type: "cacheWarmed",
+						cost: entry.usage.cost.total,
+						note: entry.note,
+					});
+				}
 				break;
 			case "model_change":
 				if (this.#spoken) this.#modelChange = entry;
@@ -382,6 +421,7 @@ class Pass {
 				this.#changes();
 				this.#flush(false);
 				this.#spoken = true;
+				this.#turn = [];
 				const said = textOf(message.content);
 				const skill = skillOf(said);
 				this.#push(`u:${message.timestamp}`, [message], (key) => ({
@@ -400,6 +440,15 @@ class Pass {
 					(next?.type === "message" && next.message.role === "assistant") ||
 					(next === undefined && this.#state.session.activity.retry !== undefined);
 				this.#assistant(message, false, retried);
+				this.#notice(`n:miss:${message.timestamp}`, this.#misses?.get(message));
+				if (this.#notices.reasoningDrops) {
+					const dropped = droppedReasoning(message);
+					const before = this.#dropped;
+					this.#dropped = dropped;
+					// A provider lists a withheld block again with every request that replays it.
+					const again = before?.provider === dropped?.provider && (dropped?.count ?? 0) <= (before?.count ?? 0);
+					if (!again) this.#notice(`n:drop:${message.timestamp}`, dropped);
+				}
 				break;
 			}
 			case "bashExecution":
@@ -484,12 +533,23 @@ class Pass {
 			} else {
 				this.#flush(false);
 				const final = !writing && calls.length === 0;
-				this.#push(`a:${at}`, [text, writing, final], (key) => ({ kind: "answer", key, text, at, writing, final }));
+				const made = [...this.#turn];
+				const turn = final ? this.#kept.keep(`turn:${at}`, made, () => made) : NO_CALLS;
+				this.#push(`a:${at}`, [text, writing, final, turn], (key) => ({
+					kind: "answer",
+					key,
+					text,
+					at,
+					writing,
+					final,
+					calls: turn,
+				}));
 			}
 		}
 		for (const [index, part] of message.content.entries()) {
 			if (part.type !== "toolCall") continue;
 			const call = this.#call(part, at, writing ? this.#state.streamingArgs[index] : undefined);
+			this.#turn.push(call);
 			if (this.#detail === 4) this.#push(`s:${call.id}`, [call], (key) => ({ kind: "step", key, call }));
 			else this.#steps.push(call);
 		}
@@ -587,14 +647,62 @@ class Pass {
 		}
 	}
 
+	/** Says `notice` here, or once the run being collected has ended. */
+	#notice(key: string, notice: Notice | undefined): void {
+		if (notice === undefined) return;
+		this.#due.push({ key, notice });
+		if (this.#steps.length === 0) this.#sayDue();
+	}
+
+	/** The notices that waited, as rows. Cache warmings in a row with the same note are one line with their sum. */
+	#sayDue(): void {
+		for (const { key, notice } of this.#due) {
+			const last = this.#rows.at(-1);
+			if (
+				notice.type === "cacheWarmed" &&
+				last?.kind === "notice" &&
+				last.notice.type === "cacheWarmed" &&
+				last.notice.note === notice.note
+			) {
+				const cost = last.notice.cost + notice.cost;
+				this.#rows.pop();
+				this.#keys.delete(last.key);
+				this.#push(last.key, [cost, notice.note], (key) => ({
+					kind: "notice",
+					key,
+					notice: { type: "cacheWarmed", cost, note: notice.note },
+				}));
+			} else this.#push(key, [JSON.stringify(notice)], (key) => ({ kind: "notice", key, notice }));
+		}
+		this.#due = [];
+	}
+
+	/** pi's extra-usage warning, after the row it was due at and that row's own notices. */
+	#extraUsage(): void {
+		const after = this.#notices.extraUsageAfter;
+		let at = after === undefined ? -1 : this.#rows.findIndex((row) => row.key === after);
+		if (at === -1) return;
+		while (this.#rows[at + 1]?.kind === "notice") at++;
+		const row = this.#kept.keep<Row>("row:n:extra", [], () => ({
+			kind: "notice",
+			key: "n:extra",
+			notice: { type: "extraUsage" },
+		}));
+		this.#rows.splice(at + 1, 0, row);
+	}
+
 	/** Ends the run being collected: its row, keyed after the row before it. `going`: the agent works on it now. */
 	#flush(going: boolean): void {
 		const steps = this.#steps;
-		if (steps.length === 0) return;
+		if (steps.length === 0) {
+			this.#sayDue();
+			return;
+		}
 		this.#steps = [];
 		let to = 0;
 		for (const step of steps) to = Math.max(to, step.at, step.kind === "call" ? (step.endedAt ?? 0) : 0);
-		this.#push(`run:${this.#rows.at(-1)!.key}`, [going, ...steps], (key) => ({
+		const thoughtWords = this.#state.session.ui.hiddenThinkingLabel;
+		this.#push(`run:${this.#rows.at(-1)!.key}`, [going, thoughtWords, ...steps], (key) => ({
 			kind: "run",
 			key,
 			id: steps[0]!.id,
@@ -603,7 +711,9 @@ class Pass {
 			from: steps[0]!.at,
 			to: going ? undefined : to,
 			waitingWords: undefined,
+			thoughtWords,
 		}));
+		this.#sayDue();
 	}
 }
 

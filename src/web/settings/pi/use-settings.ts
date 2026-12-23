@@ -1,5 +1,5 @@
-// What pi's settings files hold, for the Pi section: the person's file and, in a trusted project, the project's, read
-// when the section opens and again whenever a setting changes anywhere; and a row's write of one key to one file.
+// What pi's settings files hold, for the General section: the person's file and, in a trusted project, the project's,
+// read when the section opens and again whenever a setting changes anywhere; and a row's write of one key to one file.
 
 import { useCallback, useEffect, useState } from "react";
 import { type Server, useServer } from "../../transport/server.ts";

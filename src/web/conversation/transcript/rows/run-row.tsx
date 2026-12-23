@@ -1,6 +1,7 @@
 // A run of the agent's work between two texts as one line, on Elanor's Ticker: while the agent works each step rolls
 // in as it happens, the newest in the present tense, the newest thought below the line; once over, a summary with its
-// step count, its failures and the run's time. The words are the tool cards': the transcript knows no tool by name.
+// step count, its failures and the run's time. Calls that run at once end in any order: the line shows the newest
+// still under way, with how many run when several do, never one that is over while another goes on. The words are the tool cards': the transcript knows no tool by name.
 // A press shows the run in the Steps pane. From Pi Roam's plugins/transcript/rows/activity-row.tsx.
 
 import { BuildIcon } from "@earendil-works/elanor-icons-react/build";
@@ -11,6 +12,7 @@ import { useConversationPlace } from "../../conversation-place.ts";
 import type { Call, RowOf, Step } from "../../model/rows.ts";
 import { useOpenSteps } from "../../steps/open-steps.ts";
 import { useRunShown } from "../../steps/shown.ts";
+import { isGoing } from "../../tools/call-text.ts";
 import { CallIcon, CallWords, NoteIcon, ThoughtIcon } from "../../tools/call-words.tsx";
 import type { CallPlace } from "../../tools/card.ts";
 import { callFailure, callLabel, runSummary } from "../../tools/words.ts";
@@ -31,7 +33,21 @@ export const RunRow = memo(function RunRow({ row }: { readonly row: RowOf<"run">
 	const [watched, setWatched] = useState(false);
 	if (going && !watched) setWatched(true);
 	const open = useRunShown(session, conversation, id);
-	const items = steps.map((step) => stepItem(step, session, cwd));
+	const underWay = going ? steps.filter((step) => step.kind === "call" && isGoing(step)) : NONE;
+	// The line shows its last item: the steps under way stand after those that are over.
+	const ordered = underWay.length === 0 ? steps : [...steps.filter((step) => !underWay.includes(step)), ...underWay];
+	const items = ordered.map((step) =>
+		step.kind === "call" ? (
+			callItem(step, session, cwd, underWay.length > 1 && step === underWay.at(-1) ? underWay.length : undefined)
+		) : (
+			<Ticker.Item key={step.id} value={step.id}>
+				{step.kind === "thought" ? <ThoughtIcon /> : <NoteIcon />}
+				{step.kind === "note"
+					? messages.noted
+					: (row.thoughtWords ?? (step.writing ? messages.thinking : messages.thought))}
+			</Ticker.Item>
+		),
+	);
 	if (going && items.length === 0) {
 		items.push(
 			<Ticker.Item key="waiting" value="waiting">
@@ -44,7 +60,8 @@ export const RunRow = memo(function RunRow({ row }: { readonly row: RowOf<"run">
 		const failed = steps.filter((step) => step.kind === "call" && step.status === "failed").length;
 		items.push(
 			<Ticker.Item key="done" value="done">
-				{runSummary(steps)}
+				{/* A run of nothing but thinking is summed up in the words its thoughts go by. */}
+				{(steps.every((step) => step.kind === "thought") ? row.thoughtWords : undefined) ?? runSummary(steps)}
 				<Extra>{messages.steps(steps.length)}</Extra>
 				{failed === 0 ? null : <Extra negative>{messages.failures(failed)}</Extra>}
 			</Ticker.Item>,
@@ -100,19 +117,14 @@ export function Extra({ children, negative }: { readonly children: ReactNode; re
 	);
 }
 
-/** A step's item: a call's words in its state, a thought's or a note's. */
-function stepItem(step: Step, session: string, cwd: string): ReactElement {
-	if (step.kind === "call") {
-		return (
-			<Ticker.Item key={step.id} value={step.id} semantic={step.status === "failed" ? "negative" : "neutral"}>
-				<CallLineWords call={step} session={session} cwd={cwd} />
-			</Ticker.Item>
-		);
-	}
+const NONE: readonly Step[] = [];
+
+/** A call's item: its words in its state; `running` when several calls run at once. */
+function callItem(call: Call, session: string, cwd: string, running: number | undefined): ReactElement {
 	return (
-		<Ticker.Item key={step.id} value={step.id}>
-			{step.kind === "thought" ? <ThoughtIcon /> : <NoteIcon />}
-			{step.kind === "note" ? messages.noted : step.writing ? messages.thinking : messages.thought}
+		<Ticker.Item key={call.id} value={call.id} semantic={call.status === "failed" ? "negative" : "neutral"}>
+			<CallLineWords call={call} session={session} cwd={cwd} />
+			{running === undefined ? null : <Extra>{messages.runningAtOnce(running)}</Extra>}
 		</Ticker.Item>
 	);
 }
