@@ -24,6 +24,8 @@ export interface OpenSession {
 	conversations: ReadonlyMap<ConversationId, ConversationState>;
 	/** Oldest first. */
 	requests: readonly PendingRequest[];
+	/** The conversations `load` asked for and couldn't have (a subagent that isn't this session's), until asked again. */
+	unavailable: ReadonlySet<ConversationId>;
 }
 
 /** How an open session's main conversation stands, as the rail marks it. */
@@ -55,6 +57,7 @@ const OPENING: OpenSession = {
 	cwd: undefined,
 	conversations: new Map(),
 	requests: [],
+	unavailable: new Set(),
 };
 
 /** Follows the sessions the page opens. */
@@ -172,11 +175,23 @@ export function openSessions(server: Server): OpenSessions {
 		},
 		reopen: open,
 		load: (session, conversation) => {
+			const mark = (unavailable: boolean) => {
+				const now = sessions.get(session);
+				if (now === undefined || now.unavailable.has(conversation) === unavailable) return;
+				const next = new Set(now.unavailable);
+				if (unavailable) next.add(conversation);
+				else next.delete(conversation);
+				set(session, { ...now, unavailable: next });
+			};
+			mark(false);
 			server.call("session.snapshot", { session, conversation }).then(
 				(snapshot) => {
 					if (followers.has(session)) take(session, snapshot);
 				},
-				(error: unknown) => notify("error", errorText(error)),
+				(error: unknown) => {
+					mark(true);
+					notify("error", errorText(error));
+				},
 			);
 		},
 		respond: async (session, id, response) => {

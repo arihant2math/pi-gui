@@ -1,0 +1,41 @@
+/*
+ * What stands under an entry while selecting it is under way (leave-aside.tsx): pi's question as a line of words over
+ * its answers, which wrap where the room ends; the instructions' field as wide as the room; a quiet line for how a
+ * move ended. Elanor's tokens only.
+ */
+
+.question {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	padding-block: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+}
+
+.words {
+	margin: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.answers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.instructions {
+	inline-size: 100%;
+	max-inline-size: var(--semantic-dimension-size-max-width-content-small);
+}
+
+.summarizing {
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+}
+
+.note {
+	display: block;
+	padding-block: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-x-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}

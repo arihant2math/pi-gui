@@ -12,6 +12,7 @@ import { SearchIcon } from "@earendil-works/elanor-icons-react/search";
 import { Chip, Drawer, KeyboardKey, SearchDialog } from "@earendil-works/elanor-react";
 import { type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from "react";
 import { hrefOf } from "../app/router.ts";
+import { keepFocus } from "../kit/keep-focus.ts";
 import { TimeAgo } from "../kit/time-ago.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { folderNames } from "../rail/rail-model.ts";
@@ -55,7 +56,9 @@ function Opened({ state }: { state: MenuState }) {
 	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (event.nativeEvent.isComposing) return;
 		const input = event.currentTarget;
-		if (event.key === "Backspace" && input.value === "" && page !== undefined) {
+		// Plain Backspace: with a modifier it is a key of the page's own (pi's Ctrl+Backspace deletes a session).
+		const plain = !(event.ctrlKey || event.metaKey || event.altKey);
+		if (event.key === "Backspace" && plain && input.value === "" && page !== undefined) {
 			event.preventDefault();
 			leaveMenuPage();
 		} else if (event.key === "Tab" && !event.shiftKey) {
@@ -99,6 +102,13 @@ function Opened({ state }: { state: MenuState }) {
 				/>
 				<SearchDialog.Close aria-label={messages.close} />
 			</SearchDialog.Form>
+			{page?.tools === undefined ? null : (
+				// A press on a control keeps the focus in the field: typing and the arrows go on.
+				// biome-ignore lint/a11y/noStaticElementInteractions: the controls inside are the controls.
+				<div className={styles.tools} data-menu-tools="" onMouseDown={keepFocus}>
+					<page.tools />
+				</div>
+			)}
 			<SearchDialog.Results>
 				<SearchDialog.List aria-label={messages.results}>
 					{page === undefined ? (

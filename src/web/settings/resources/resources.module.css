@@ -1,0 +1,41 @@
+/*
+ * The Resources section (resources.tsx, system-prompt.tsx): room between a session's rows and the search under them,
+ * a row's description kept to one line, the end of a row
+ * (where the resource comes from, then the button copying its path), and the system prompt's text in its sheet,
+ * wrapped and selectable. Elanor's tokens only.
+ */
+
+.search:not(:first-child) {
+	padding-block-start: var(--semantic-dimension-space-padding-medium);
+}
+
+.description {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.end {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+}
+
+.source {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.prompt {
+	margin: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-code-secondary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}

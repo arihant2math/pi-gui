@@ -6,14 +6,17 @@ import { homedir } from "node:os";
 import { promisify } from "node:util";
 import { type ModelRuntime, SessionManager, VERSION } from "@earendil-works/pi-coding-agent";
 import manifest from "../../package.json" with { type: "json" };
+import { readMcpConfig, writeMcpServer } from "../host/mcp-config.ts";
 import type { Events } from "../protocol/methods.ts";
+import type { McpExposure } from "../protocol/session.ts";
+import { readChangelog } from "./changelog.ts";
 import { count, folder, type Handlers, optionalText, text } from "./dispatch.ts";
 import { lockedExtensions } from "./extensions.ts";
-import { findFiles, listFolders, recentFolders } from "./files.ts";
+import { findFiles, listFolders, openFile, recentFolders } from "./files.ts";
 import type { Hosts } from "./hosts.ts";
 import type { Logins } from "./logins.ts";
-import { listModels, listProviders } from "./models.ts";
-import { readChangelog, readKeybindings, readMcpServers } from "./pi-config.ts";
+import { listModels, listProviders, readModelDefaults, saveDefaultModel } from "./models.ts";
+import { readKeybindings } from "./pi-config.ts";
 import type { Ptys } from "./ptys.ts";
 import { listResources } from "./resources.ts";
 import type { SessionIndex } from "./session-index.ts";
@@ -31,6 +34,15 @@ export interface Parts {
 	ptys: Ptys;
 	/** Tell pages and hosts that pi's shared state changed. */
 	changed(what: Events["global.changed"]["what"]): void;
+}
+
+const EXPOSURES: readonly McpExposure[] = ["codemode", "direct", "deferred", "hidden"];
+
+/** A field of a request that names how an MCP server's tools are exposed. */
+function exposureOf(value: unknown): McpExposure {
+	const exposure = EXPOSURES.find((each) => each === value);
+	if (!exposure) throw new Error("The request has no exposure.");
+	return exposure;
 }
 
 /** Move a file to the trash where the system has a `trash` command, else remove it, as pi's session picker does. */
@@ -84,6 +96,7 @@ export function handlers({ agentDir, index, hosts, runtime, logins, trust, ptys,
 		"sessions.delete": async ({ session }) => {
 			const row = index.get(text(session, "session"));
 			await hosts.stop(session);
+			ptys.closeOf(session);
 			if (!row) return null;
 			await discard(row.file);
 			index.unmark(session);
@@ -93,6 +106,10 @@ export function handlers({ agentDir, index, hosts, runtime, logins, trust, ptys,
 		"sessions.import": async ({ path, cwd }) => ({
 			session: await hosts.import(text(path, "file"), optionalText(cwd, "folder")),
 		}),
+		"sessions.stop": async ({ session }) => {
+			await hosts.stop(text(session, "session"));
+			return null;
+		},
 
 		"global.settings": ({ cwd }) => readSettings(agentDir, optionalText(cwd, "folder"), trusted(cwd)),
 		"global.setSetting": ({ key, value, scope, cwd }) => {
@@ -107,6 +124,12 @@ export function handlers({ agentDir, index, hosts, runtime, logins, trust, ptys,
 			return null;
 		},
 		"global.models": async () => listModels(await current()),
+		"global.modelDefaults": async () => readModelDefaults(await current(), agentDir),
+		"global.setDefaultModel": async ({ provider, id }) => {
+			await saveDefaultModel(await current(), agentDir, text(provider, "provider"), text(id, "model"));
+			changed("settings");
+			return null;
+		},
 		"global.providers": async () => listProviders(await current()),
 		"global.login": ({ provider, method }, page) => {
 			if (method !== "oauth" && method !== "api_key") throw new Error("The request has no way to sign in.");
@@ -129,24 +152,45 @@ export function handlers({ agentDir, index, hosts, runtime, logins, trust, ptys,
 		"global.keybindings": () => readKeybindings(agentDir),
 		"global.trust": ({ cwd }) => {
 			const decision = trust.decision(text(cwd, "folder"));
-			return { trusted: decision, needsDecision: decision === undefined };
+			return {
+				trusted: decision,
+				needsDecision: decision === undefined,
+				hasResources: trust.hasResources(cwd),
+				saved: trust.saved(cwd),
+			};
 		},
 		"global.setTrust": ({ cwd, trusted, remember, parent }) => {
 			trust.set(text(cwd, "folder"), trusted === true, remember === true, parent === true);
 			changed("settings");
 			return null;
 		},
-		"global.mcpServers": ({ cwd }) => readMcpServers(agentDir, optionalText(cwd, "folder"), trusted(cwd)),
+		"global.mcpServers": ({ cwd }) => readMcpConfig(agentDir, optionalText(cwd, "folder") ?? homedir(), trusted(cwd)),
+		"global.setMcpServer": ({ name, cwd, enabled, exposure, inProject }) => {
+			const patch = {
+				...(typeof enabled === "boolean" ? { enabled } : {}),
+				...(exposure === undefined ? {} : { exposure: exposureOf(exposure) }),
+			};
+			const project = optionalText(cwd, "folder") ?? homedir();
+			writeMcpServer(agentDir, project, trusted(cwd), text(name, "server"), patch, inProject === true);
+			// A project's first `mcp.json` makes its folder one that needs trust. It had it, and keeps it.
+			if (inProject === true && !trusted(cwd)) trust.set(project, true, true, false);
+			changed("mcp");
+			return null;
+		},
 		"global.resources": ({ cwd }) => listResources(agentDir, text(cwd, "folder"), trusted(cwd)),
-		"global.changelog": async () => ({ markdown: await readChangelog() }),
+		"global.changelog": () => readChangelog(agentDir),
 
 		"fs.folders": ({ path }) => listFolders(text(path, "folder")),
 		"fs.find": ({ cwd, query }) => findFiles(agentDir, text(cwd, "folder"), text(query, "query")),
 		"fs.recentFolders": () => recentFolders(index.list()),
+		"fs.open": async ({ path }) => {
+			await openFile(text(path, "file"));
+			return null;
+		},
 
-		"pty.open": ({ cwd, cols, rows }) => ({
-			id: ptys.open(folder(cwd), count(cols, "width"), count(rows, "height")),
-		}),
+		"pty.open": ({ cwd, cols, rows, session }) =>
+			ptys.open(folder(cwd), count(cols, "width"), count(rows, "height"), optionalText(session, "session")),
+		"pty.list": ({ session }) => ptys.list(text(session, "session")),
 		"pty.attach": ({ id }, page) => ptys.attach(page, text(id, "terminal")),
 		"pty.write": ({ id, data }) => {
 			ptys.write(text(id, "terminal"), text(data, "input"));

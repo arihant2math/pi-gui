@@ -20,4 +20,7 @@ export const messages = {
 	biggerText: "Bigger text",
 	resetTextSize: "Reset",
 	percent: (factor: number) => percent.format(factor),
+	piTheme: "Pi theme",
+	piThemeHint: "Colors exported sessions and what extensions show. Pi in the terminal uses it too.",
+	piThemes: { system: "App colors", dark: "Dark", light: "Light" },
 };

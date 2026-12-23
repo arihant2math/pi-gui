@@ -28,6 +28,8 @@ const commands = new Map<string, SlashCommand>();
 
 /** Adds a built-in slash command. Call it once per command, at a module's top level. */
 export function defineSlashCommand(command: SlashCommand): SlashCommand {
+	// One command per name: a second one would silently take the first one's place.
+	if (commands.has(command.name)) throw new Error(`The slash command /${command.name} is defined twice`);
 	commands.set(command.name, command);
 	return command;
 }

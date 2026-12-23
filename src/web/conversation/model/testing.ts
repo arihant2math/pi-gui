@@ -49,6 +49,7 @@ export function restingState(): SessionState {
 		gitBranch: undefined,
 		tools: [],
 		commands: [],
+		shortcuts: [],
 		ui: {
 			statuses: {},
 			widgets: [],
@@ -61,9 +62,11 @@ export function restingState(): SessionState {
 		speed: { live: undefined, last: undefined },
 		kernel: { running: false, tasks: [] },
 		subagents: [],
+		side: { mode: "contextual", exchanges: 0, busy: false },
 		canvases: [],
 		diagnostics: [],
 		projectTrusted: true,
+		mcp: { servers: [], userFile: "", projectFile: undefined, errors: [] },
 	};
 }
 
@@ -79,6 +82,7 @@ export function snapshotOf(entries: SessionEntry[], patch: Partial<SessionSnapsh
 		leafId: entries.at(-1)?.id ?? null,
 		state: restingState(),
 		streaming: undefined,
+		toolCalls: [],
 		requests: [],
 		seq: 0,
 		live: true,

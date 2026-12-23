@@ -1,12 +1,15 @@
 // The footer's model picker (from Pi Roam's plugins/providers/model-picker.tsx, its toolbar look alone, over pi's
 // models): Elanor's searchable dropdown behind a ghost trigger that shows the model's name. The scoped models stand
-// first, then the rest by provider; the search ranks them fuzzily. A pick changes this session's model only. A ghost
-// trigger has no ▾ (Max's Composer spec, its footer's pickers): its fill under the pointer says it is a control.
+// first, then the rest by provider; the search ranks them fuzzily. A pick changes this session's model only; the
+// model new sessions start on is marked, and making the one in use that default is an act of its own under the list
+// (pi's Ctrl+S). A ghost trigger has no ▾ (Max's Composer spec, its footer's pickers): its fill under the pointer says
+// it is a control.
 
-import { SearchableDropdown, Skeleton, SkeletonText } from "@earendil-works/elanor-react";
+import { Button, SearchableDropdown, Skeleton, SkeletonText } from "@earendil-works/elanor-react";
 import { memo, useImperativeHandle, useMemo, useState } from "react";
-import type { ModelRef } from "../../../../protocol/session.ts";
+import type { ConversationId, ModelRef } from "../../../../protocol/session.ts";
 import { ErrorLine } from "../../../kit/error-line.tsx";
+import { useModelDefaults } from "../../../models/defaults.ts";
 import { errorText } from "../../../notices/notices.ts";
 import { useServer } from "../../../transport/server.ts";
 import { useFooterHost } from "../footer-host.ts";
@@ -28,13 +31,22 @@ import { useReturnFocus } from "./return-focus.ts";
 const NO_ITEMS: readonly never[] = [];
 const NO_GROUPS: readonly ModelGroup[] = [];
 
-function ModelItem({ session, state }: FooterItemProps) {
+function ModelItem({ session, conversation, state }: FooterItemProps) {
 	const { model, routedModel, scopedModels } = state.session;
 	// pi's placeholder for no model is a model whose provider is "unknown".
 	const chosen = model?.provider === "unknown" ? undefined : model;
 	// Before the session's host is up, its model is not known yet.
 	if (!state.live && chosen === undefined) return <LoadingModel />;
-	return <PickModel chosen={chosen} live={state.live} routed={routedModel} scoped={scopedModels} session={session} />;
+	return (
+		<PickModel
+			chosen={chosen}
+			conversation={conversation}
+			live={state.live}
+			routed={routedModel}
+			scoped={scopedModels}
+			session={session}
+		/>
+	);
 }
 
 /** The trigger while the session's model isn't known, so the row keeps its height; inert. */
@@ -57,12 +69,14 @@ function LoadingModel() {
 /** The model's trigger and its list. The composer's handle may also open it as a tap does. */
 const PickModel = memo(function PickModel({
 	session,
+	conversation,
 	chosen,
 	routed,
 	scoped,
 	live,
 }: {
 	session: string;
+	conversation: ConversationId;
 	chosen: ModelRef | undefined;
 	/** Under a virtual model: the model that answered last. */
 	routed: ModelRef | undefined;
@@ -102,6 +116,20 @@ const PickModel = memo(function PickModel({
 	const all = useMemo(() => groups.flatMap((group) => group.models), [groups]);
 	const ranked = useMemo(() => rankedModels(groups, query), [groups, query]);
 	const chosenKey = chosen === undefined ? undefined : modelKey(chosen);
+	const defaults = useModelDefaults();
+	const saved = defaults.kind === "ready" ? defaults.defaults.model : undefined;
+	const defaultKey = saved === undefined ? undefined : modelKey(saved);
+	// Offered for the model in use while another is the default.
+	const makeDefault =
+		chosen === undefined || defaults.kind !== "ready" || chosenKey === defaultKey
+			? undefined
+			: () => {
+					setOpen(false);
+					server.call("global.setDefaultModel", { provider: chosen.provider, id: chosen.id }).then(
+						() => focus.picked(messages.defaultModelSet(chosen.name)),
+						(error) => host.fail(messages.defaultRefused(chosen.name, errorText(error))),
+					);
+				};
 	const selected = useMemo(() => all.find((each) => each.key === chosenKey) ?? null, [all, chosenKey]);
 	const routedName = routed === undefined || modelKey(routed) === chosenKey ? undefined : routed.name;
 	return (
@@ -127,7 +155,7 @@ const PickModel = memo(function PickModel({
 				// Picking the current model again closes the list without asking.
 				if (next === null || next.key === chosenKey) return;
 				const { provider, id, name } = next.info;
-				server.call("session.setModel", { session, provider, id, persist: false }).then(
+				server.call("session.setModel", { session, conversation, provider, id, persist: false }).then(
 					() => focus.picked(messages.pickedModel(name, next.providerLabel)),
 					(error) => host.fail(messages.modelRefused(name, errorText(error))),
 				);
@@ -159,7 +187,14 @@ const PickModel = memo(function PickModel({
 						onFocus={asTap ? (event) => event.preventBaseUIHandler() : undefined}
 						ref={focus.popup}
 					>
-						<ModelList groups={groups} offered={offered} ranked={ranked} />
+						<ModelList
+							chosenName={chosen?.name}
+							defaultKey={defaultKey}
+							groups={groups}
+							makeDefault={makeDefault}
+							offered={offered}
+							ranked={ranked}
+						/>
 					</SearchableDropdown.Popup>
 				</SearchableDropdown.Positioner>
 			</SearchableDropdown.Portal>
@@ -191,10 +226,18 @@ function ModelList({
 	offered,
 	groups,
 	ranked,
+	defaultKey,
+	chosenName,
+	makeDefault,
 }: {
 	offered: Models;
 	groups: readonly ModelGroup[];
 	ranked: readonly ListedModel[] | undefined;
+	/** The model new sessions start on. */
+	defaultKey: string | undefined;
+	chosenName: string | undefined;
+	/** Makes the model in use the default; none where it is, or where there is no model. */
+	makeDefault: (() => void) | undefined;
 }) {
 	if (offered.kind === "loading") {
 		return (
@@ -225,9 +268,11 @@ function ModelList({
 			<SearchableDropdown.Empty>{messages.noModelsFound}</SearchableDropdown.Empty>
 			<SearchableDropdown.List aria-label={messages.modelsTitle}>
 				{ranked !== undefined
-					? ranked.map((each) => <ModelRow key={each.key} model={each} />)
+					? ranked.map((each) => <ModelRow isDefault={each.key === defaultKey} key={each.key} model={each} />)
 					: groups.map((group) => {
-							const rows = group.models.map((each) => <ModelRow key={each.key} model={each} />);
+							const rows = group.models.map((each) => (
+								<ModelRow isDefault={each.key === defaultKey} key={each.key} model={each} />
+							));
 							// The scoped models stand first under no heading.
 							return group.provider === undefined ? (
 								<SearchableDropdown.Group key="">{rows}</SearchableDropdown.Group>
@@ -239,6 +284,13 @@ function ModelList({
 							);
 						})}
 			</SearchableDropdown.List>
+			{makeDefault === undefined || chosenName === undefined ? null : (
+				<div className={styles.makeDefault}>
+					<Button data-model-default="" density="compact" hierarchy="tertiary" onClick={makeDefault}>
+						{messages.defaultOffer(chosenName)}
+					</Button>
+				</div>
+			)}
 		</>
 	);
 }
@@ -247,11 +299,13 @@ function ModelList({
  * A model's row: its name, its provider's name after it, the check. Memoized: its model is the same object for as long
  * as the models are, so a keystroke renders only the rows that came or went.
  */
-const ModelRow = memo(function ModelRow({ model }: { model: ListedModel }) {
+const ModelRow = memo(function ModelRow({ model, isDefault }: { model: ListedModel; isDefault: boolean }) {
 	return (
 		<SearchableDropdown.Item className={styles.option} data-model={model.info.id} value={model}>
 			{model.info.name}
-			<span className={styles.provider}>{model.providerLabel}</span>
+			<span className={styles.provider}>
+				{isDefault ? messages.providerAndDefault(model.providerLabel) : model.providerLabel}
+			</span>
 			<SearchableDropdown.ItemIndicator />
 		</SearchableDropdown.Item>
 	);

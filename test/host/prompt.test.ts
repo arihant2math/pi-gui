@@ -62,6 +62,17 @@ test("a prompt streams in order and the events build what the snapshot holds", a
 			],
 			"system, user and assistant messages inside one turn",
 		);
+		const repeated = host.events.flatMap((event): unknown[] => {
+			if (event.type !== "agent") return [];
+			const { event: agent } = event;
+			if (agent.type === "turn_end" || agent.type === "agent_end") return [agent];
+			return agent.type === "message_end" && agent.message.role !== "assistant" ? [agent.message] : [];
+		});
+		assert.deepEqual(
+			repeated,
+			[{ role: "system" }, { role: "user" }, { type: "turn_end" }, { type: "agent_end", willRetry: false }],
+			"no event repeats a message the page gets as an entry",
+		);
 		const deltas = host.events.flatMap((event) =>
 			event.type === "agent" && event.event.type === "message_update" ? [event.event.assistantMessageEvent] : [],
 		);
@@ -118,6 +129,35 @@ test("a tool call runs and its result joins the transcript", async () => {
 		assert.deepEqual(roles, ["system", "user", "assistant", "toolResult", "assistant"]);
 		assert.equal(state.stats.toolCalls, 1);
 		assert.ok(state.tools.some((tool) => tool.name === "bash" && tool.active));
+	} finally {
+		await host.stop();
+	}
+});
+
+test("a snapshot taken during a tool call holds the call and what it has so far", async () => {
+	const command = "echo early; sleep 1; echo late";
+	const host = await startHost({ replies: [calls("bash", { command }), says("Done.")] });
+	try {
+		await host.request("session.prompt", { text: "Run it" });
+		await host.until(
+			(event) =>
+				event.type === "agent" &&
+				event.event.type === "tool_execution_update" &&
+				JSON.stringify(event.event.partialResult).includes("early"),
+		);
+		const during = await host.request("session.snapshot", {});
+		assert.equal(during.toolCalls.length, 1);
+		const [call] = during.toolCalls;
+		assert.deepEqual(
+			[call.toolCallId, call.toolName, call.args, call.parentToolCallId],
+			["call-bash", "bash", { command }, undefined],
+		);
+		assert.match(JSON.stringify(call.partialResult), /early/);
+		assert.ok(call.startedAt <= Date.now());
+
+		await host.agent("tool_execution_end");
+		assert.deepEqual((await host.request("session.snapshot", {})).toolCalls, []);
+		await host.agent("agent_settled");
 	} finally {
 		await host.stop();
 	}

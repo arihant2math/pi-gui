@@ -1,0 +1,43 @@
+/* The trust question's part of a request's card (trust-request.tsx): the folder's path in the code face, the sentence
+ * under it, then the answers between two hairlines as a choice's options are (select-request.module.css): one under
+ * the other, as wide as the card, their words at the start. Elanor's tokens only. */
+
+.words {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.folder,
+.meaning {
+	margin: 0;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.folder {
+	font: var(--semantic-typography-code-primary);
+}
+
+.meaning {
+	color: var(--semantic-color-text-secondary);
+}
+
+.answers {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	padding-inline: 0;
+	border-block: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	list-style: none;
+}
+
+.answer {
+	inline-size: 100%;
+	justify-content: flex-start;
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}

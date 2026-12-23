@@ -47,6 +47,8 @@ export interface ToolCard {
 	summary?(count: number, place: "first" | "later"): string;
 	/** What its step shows opened in the Steps pane. Left out: its arguments and its output as code. */
 	detail?: ComponentType<ToolCardCall>;
+	/** A control at the end of its line among a script's calls, for a call that left something to open. */
+	action?: ComponentType<ToolCardCall>;
 }
 
 const cards = new Map<string, ToolCard>();

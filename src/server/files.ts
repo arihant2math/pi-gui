@@ -87,6 +87,13 @@ export async function findFiles(agentDir: string, cwd: string, query: string): P
 	return scored.slice(0, mostFound).map(({ entry }) => entry);
 }
 
+/** Open a file with the application this machine opens its kind with. */
+export async function openFile(path: string): Promise<void> {
+	await stat(path);
+	const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+	await promisify(execFile)(opener, [path]);
+}
+
 /** The folders of the newest sessions that still exist, newest first. */
 export function recentFolders(sessions: SessionSummary[]): string[] {
 	const seen = new Set<string>();

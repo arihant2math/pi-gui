@@ -263,6 +263,22 @@
 	margin-inline-end: calc((var(--semantic-dimension-size-icon) - var(--semantic-dimension-size-small)) / 2);
 }
 
+/*
+ * A sent message's own actions (`data-quiet`: Edit and resend, Fork from here) where a pointer can rest: beside the
+ * bubble, in Elanor's place for a message's actions, so they take no room of their own, and unseen until the pointer
+ * or the focus is on the message. On a touch screen they stand under the bubble as a queued message's do.
+ */
+.messageActions[data-quiet] {
+	margin-inline: 0 var(--semantic-dimension-space-gap-x-small);
+	opacity: 0;
+	transition: opacity var(--semantic-transition-fade-content-duration)
+		var(--semantic-transition-fade-content-timing-function);
+}
+
+[data-transcript-user]:is(:hover, :focus-within) .messageActions[data-quiet] {
+	opacity: 1;
+}
+
 /* Every icon at the row's size: Copy's sit inside spans of their own, out of reach of the icon button's own sizing. */
 :is(.answerActions, .messageActions) svg {
 	inline-size: var(--semantic-dimension-size-icon);

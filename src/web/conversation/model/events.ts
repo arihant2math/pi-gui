@@ -19,7 +19,7 @@ export function applyEvent(state: ConversationState, event: SessionEvent): Conve
 		case "agent":
 			return applyAgentEvent(next, event.event);
 		case "state":
-			return withSession(next, event.patch);
+			return withSession(next, event.patch, event.cleared);
 		case "snapshot":
 			return {
 				...createConversation(event.snapshot),
@@ -37,8 +37,14 @@ export function applyEvent(state: ConversationState, event: SessionEvent): Conve
 	}
 }
 
-function withSession(state: ConversationState, patch: Partial<SessionState>): ConversationState {
-	const session = { ...state.session, ...patch };
+function withSession(
+	state: ConversationState,
+	patch: Partial<SessionState>,
+	cleared: readonly (keyof SessionState)[],
+): ConversationState {
+	// JSON cannot say that a field is `undefined` now, so the event names those.
+	const gone = Object.fromEntries(cleared.map((field) => [field, undefined]));
+	const session: SessionState = { ...state.session, ...patch, ...gone };
 	// A `!` command that starts has written nothing yet.
 	const started = session.activity.bash && !state.session.activity.bash;
 	return { ...state, session, bashOutput: started ? "" : state.bashOutput };
@@ -51,7 +57,7 @@ function withActivity(state: ConversationState, patch: Partial<Activity>): Conve
 function applyAgentEvent(state: ConversationState, event: WireAgentEvent): ConversationState {
 	switch (event.type) {
 		case "agent_start":
-			return { ...withActivity(state, { running: true }), failure: undefined };
+			return { ...withActivity(state, { running: true }), failure: undefined, cancelled: undefined };
 		case "agent_settled":
 			return { ...withActivity(state, { running: false }), streaming: undefined, streamingArgs: [] };
 		case "message_start":
@@ -97,11 +103,12 @@ function applyAgentEvent(state: ConversationState, event: WireAgentEvent): Conve
 				session: { ...state.session, queue: { steering: [...event.steering], followUp: [...event.followUp] } },
 			};
 		case "compaction_start":
-			return { ...withActivity(state, { compacting: event.reason }), failure: undefined };
+			return { ...withActivity(state, { compacting: event.reason }), failure: undefined, cancelled: undefined };
 		case "compaction_end":
 			return {
 				...withActivity(state, { compacting: undefined }),
 				failure: event.aborted ? undefined : event.errorMessage,
+				cancelled: event.aborted ? event.reason : undefined,
 			};
 		case "entry_appended":
 			return appendEntry(state, event.entry);

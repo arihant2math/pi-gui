@@ -28,6 +28,12 @@ export class Held {
 		return this.messages.filter((message) => message.behavior === behavior).map((message) => message.text);
 	}
 
+	/** Take out the message at `index` among those held for one of pi's two queues. */
+	remove(behavior: HeldMessage["behavior"], index: number): void {
+		const message = this.messages.filter((each) => each.behavior === behavior)[index];
+		this.messages = this.messages.filter((each) => each !== message);
+	}
+
 	/**
 	 * Send what is held: the first message starts a run and the rest queue behind it, or all of them queue into the
 	 * run a compaction is about to retry. The promise of the run that is started is handed to `started`.

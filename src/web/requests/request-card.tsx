@@ -9,6 +9,7 @@
 import { Heading } from "@earendil-works/elanor-react";
 import { type ReactNode, useId } from "react";
 import type { UiRequest } from "../../protocol/session.ts";
+import { TrustRequest } from "../trust/trust-request.tsx";
 import { type Answering, CANCELLED } from "./answering.ts";
 import { ConfirmRequest } from "./confirm-request.tsx";
 import { Countdown } from "./countdown.tsx";
@@ -72,6 +73,9 @@ function takeFocus(card: HTMLElement | null): void {
 function Kind({ request, ...answering }: Answering & { request: UiRequest }): ReactNode {
 	switch (request.kind) {
 		case "select":
+			// The question whether to trust a folder has words of its own for pi's answers.
+			if (request.trust !== undefined)
+				return <TrustRequest options={request.options} trust={request.trust} {...answering} />;
 			return <SelectRequest request={request} {...answering} />;
 		case "confirm":
 			return <ConfirmRequest {...answering} />;

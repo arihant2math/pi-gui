@@ -65,8 +65,8 @@ function Foot({ text, at, arrived }: { readonly text: string; readonly at: numbe
 	);
 }
 
-/** An action of an answer's foot with `label` as its tooltip on a desktop; none on a phone, where no pointer rests. */
-function ActionTip({ label, children }: { readonly label: string; readonly children: ReactElement }) {
+/** An action under an answer or a message with `label` as its tooltip on a desktop; none on a phone, where no pointer rests. */
+export function ActionTip({ label, children }: { readonly label: string; readonly children: ReactElement }) {
 	const narrow = useNarrowViewport();
 	return (
 		<Tooltip.Root disabled={narrow}>

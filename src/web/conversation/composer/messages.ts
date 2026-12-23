@@ -113,6 +113,13 @@ export const messages = {
 	modelName: (name: string, routed: string | undefined) =>
 		routed === undefined ? `Model: ${name}` : `Model: ${name}, answered by ${routed}`,
 	pickedModel: (name: string, provider: string) => `Model: ${name} (${provider})`,
+	/** A listed model's provider, on the model new sessions start on. */
+	providerAndDefault: (provider: string) => `${provider} · Default`,
+	defaultOffer: (name: string) => `Make ${name} the default`,
+	defaultModelSet: (name: string) => `Default model: ${name}`,
+	defaultRefused: (name: string, why: string) => `${name} wasn't made the default. ${sentence(why)}`,
+	noProviderSignedIn: "No provider is signed in",
+	signIn: "Sign in",
 	thinkingLevel: "Thinking level",
 	level: (level: ThinkingLevel) => LEVELS[level],
 	shortLevel: (level: ThinkingLevel) => SHORT_LEVELS[level],
@@ -131,6 +138,8 @@ export const messages = {
 	contextFree: "Free",
 	contextOf: (size: number) => `of ${TOKENS.format(size)}`,
 	compactsAutomatically: "Compacts automatically",
+	contextCompacted: "Compacted",
+	times: (count: number) => (count === 1 ? "1 time" : `${NUMBER.format(count)} times`),
 	tokenCount: (count: number) => TOKENS.format(count),
 	/** The newest request's cache hit rate ("CH 99%"; no request yet: "CH –"). */
 	cacheFigure: (rate: number | undefined) => `CH ${rate === undefined ? "–" : PERCENT.format(rate)}`,

@@ -89,11 +89,62 @@ test("a sign-in asks the page for what it needs, stores the answer, and sign-out
 	assert.equal(await signedIn(), "environment");
 });
 
-test("a folder's resources are what pi would load there, with the fixed extensions", async () => {
-	const resources = await page.call("global.resources", { cwd: server.workDir });
-	const named = (kind: string) => resources.filter((resource) => resource.kind === kind).map(({ name }) => name);
-	assert.deepEqual(named("context"), ["AGENTS.md"]);
-	assert.deepEqual(named("prompt"), ["review"]);
-	assert.equal(resources.find(({ kind }) => kind === "prompt")?.description, "Review the change");
-	assert.ok(named("extension").includes("subagents"));
+test("a folder's resources are what pi would load there, each with where it comes from", async () => {
+	const skill = (description: string) => `---\nname: deploy\ndescription: ${description}\n---\nDeploy it.`;
+	mkdirSync(join(server.agentDir, "skills", "deploy"), { recursive: true });
+	writeFileSync(join(server.agentDir, "skills", "deploy", "SKILL.md"), skill("Ship the app"));
+	writeFileSync(join(server.agentDir, "APPEND_SYSTEM.md"), "Answer in English.");
+	writeFileSync(join(server.workDir, "AGENTS.md"), "Run the tests.");
+	// A trusted project's own skill of the same name is the one pi loads; the person's is warned of.
+	mkdirSync(join(server.workDir, ".pi", "skills", "deploy"), { recursive: true });
+	writeFileSync(join(server.workDir, ".pi", "skills", "deploy", "SKILL.md"), skill("Ship it another way"));
+	await page.call("global.setTrust", { cwd: server.workDir, trusted: true, remember: true, parent: false });
+
+	const { resources, warnings } = await page.call("global.resources", { cwd: server.workDir });
+	const of = (kind: string) => resources.filter((resource) => resource.kind === kind);
+	assert.deepEqual(
+		of("context").map(({ path, source }) => [path, source]),
+		[
+			[join(server.agentDir, "AGENTS.md"), { from: "person" }],
+			[join(server.workDir, "AGENTS.md"), { from: "project" }],
+		],
+	);
+	assert.deepEqual(
+		of("append-system-prompt").map(({ name, source }) => [name, source]),
+		[["APPEND_SYSTEM.md", { from: "person" }]],
+	);
+	// The person's `~/.agents/skills` load whatever the pi folder is, so only this test's skill is looked at.
+	const deploy = of("skill").filter(({ name }) => name === "deploy");
+	const mine = join(server.workDir, ".pi", "skills", "deploy", "SKILL.md");
+	assert.deepEqual(
+		deploy.map(({ path, description, source }) => [path, description, source]),
+		[[mine, "Ship it another way", { from: "project" }]],
+	);
+	assert.deepEqual(
+		of("prompt").map(({ name, description, source }) => [name, description, source]),
+		[["review", "Review the change", { from: "person" }]],
+	);
+	const subagents = of("extension").find(({ name }) => name === "subagents");
+	assert.deepEqual(subagents?.source, { from: "builtin", app: "pi-gui" });
+	assert.deepEqual(
+		warnings.filter(({ shadowedBy }) => shadowedBy === mine).map(({ kind, path }) => [kind, path]),
+		[["skill", join(server.agentDir, "skills", "deploy", "SKILL.md")]],
+	);
+});
+
+test("the changelog is whole, and new only above the version pi last showed", async () => {
+	const { piVersion } = await page.call("global.info", null);
+	const saved = (value: string | null) =>
+		page.call("global.setSetting", { key: "lastChangelogVersion", value, scope: "global" });
+	// No version saved yet: pi would save its own and show nothing.
+	const first = await page.call("global.changelog", null);
+	assert.deepEqual([first.unseen, first.recorded], [undefined, false]);
+	assert.match(first.markdown, new RegExp(`^## \\[${piVersion.replaceAll(".", "\\.")}\\]`));
+
+	await saved("0.0.1");
+	assert.equal((await page.call("global.changelog", null)).unseen, first.markdown);
+	await saved(piVersion);
+	const seen = await page.call("global.changelog", null);
+	assert.deepEqual([seen.unseen, seen.recorded], [undefined, true]);
+	await saved(null);
 });

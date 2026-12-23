@@ -11,7 +11,7 @@ import type { AgentSession } from "@earendil-works/pi-coding-agent";
 /** Upload the session and answer the address of its page. */
 export async function share(session: AgentSession): Promise<string> {
 	if (session.settingsManager.getSessionShareDestination() === "radius") {
-		throw new Error("pi-gui cannot share to Radius. Set pi's share destination to gist.");
+		throw new Error("Sharing to Radius isn't available here. Set pi's share destination to gist.");
 	}
 	const dir = await mkdtemp(join(tmpdir(), "pi-share-"));
 	try {

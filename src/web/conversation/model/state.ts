@@ -49,18 +49,18 @@ export interface ConversationState {
 	readonly streaming: AssistantMessage | undefined;
 	/** The JSON text of each streaming tool call's arguments, by its place in the message's content. */
 	readonly streamingArgs: readonly (string | undefined)[];
-	/** Tool executions seen since the snapshot, by call id. */
+	/** Tool executions running at the snapshot or seen since, by call id. */
 	readonly runs: ReadonlyMap<string, ToolRun>;
 	/** What the person's `!` command has written so far; `undefined` when none runs or its message is in the entries. */
 	readonly bashOutput: string | undefined;
 	/** Why the last compaction failed, until the next run or compaction. */
 	readonly failure: string | undefined;
+	/** The compaction the person stopped last, by what had started it, until the next run or compaction. */
+	readonly cancelled: NonNullable<SessionState["activity"]["compacting"]> | undefined;
 	/** What the host waits for the person to decide, oldest first. */
 	readonly requests: readonly UiRequest[];
 	readonly editor: EditorPut | undefined;
 }
-
-const NO_RUNS: ReadonlyMap<string, ToolRun> = new Map();
 
 /** The state a snapshot describes. */
 export function createConversation(snapshot: SessionSnapshot): ConversationState {
@@ -76,9 +76,23 @@ export function createConversation(snapshot: SessionSnapshot): ConversationState
 		session: snapshot.state,
 		streaming: snapshot.streaming,
 		streamingArgs: [],
-		runs: NO_RUNS,
+		runs: new Map(
+			snapshot.toolCalls.map((call) => [
+				call.toolCallId,
+				{
+					id: call.toolCallId,
+					name: call.toolName,
+					args: call.args,
+					parent: call.parentToolCallId,
+					status: "running",
+					result: call.partialResult,
+					durationMs: undefined,
+				},
+			]),
+		),
 		bashOutput: undefined,
 		failure: undefined,
+		cancelled: undefined,
 		requests: snapshot.requests,
 		editor: undefined,
 	};

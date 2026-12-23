@@ -1,10 +1,11 @@
 // What the person does besides writing to the model: a `!` command, and answering a question an extension asks.
 
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { startHost } from "./harness.ts";
+import type { StyledText } from "../../src/protocol/session.ts";
+import { startHost, type TestHost } from "./harness.ts";
 
 test("a ! command streams its output and joins the transcript", async () => {
 	const host = await startHost();
@@ -32,7 +33,6 @@ test("a ! command streams its output and joins the transcript", async () => {
 	}
 });
 
-// An extension in the place of an allowed package: the lock loads it by its path.
 const EXTENSION = `
 export default function (pi) {
 	pi.registerCommand("pick", {
@@ -42,21 +42,30 @@ export default function (pi) {
 			ctx.ui.setStatus("pick", ctx.ui.theme.fg("accent", String(choice)));
 		},
 	});
+	pi.registerShortcut("ctrl+shift+y", {
+		description: "Say hello",
+		handler: (ctx) => ctx.ui.setStatus("pick", ctx.ui.theme.fg("accent", "hello")),
+	});
 }
 `;
 
+/** Put `EXTENSION` in the place of an allowed package: the lock loads it by its path. */
+function installExtension(agentDir: string): void {
+	const dir = join(agentDir, "npm", "node_modules", "pi-ghostty");
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "pi-ghostty", pi: { extensions: ["./index.js"] } }));
+	writeFileSync(join(dir, "index.js"), EXTENSION);
+}
+
+/** The next `pick` status an extension shows. */
+async function nextStatus(host: TestHost): Promise<StyledText | undefined> {
+	const shown = await host.until((event) => event.type === "state" && event.patch.ui !== undefined);
+	assert.ok(shown.type === "state");
+	return shown.patch.ui?.statuses.pick;
+}
+
 test("an extension's question reaches the person and takes the answer", async () => {
-	const host = await startHost({
-		prepare: ({ agentDir }) => {
-			const dir = join(agentDir, "npm", "node_modules", "pi-ghostty");
-			mkdirSync(dir, { recursive: true });
-			writeFileSync(
-				join(dir, "package.json"),
-				JSON.stringify({ name: "pi-ghostty", pi: { extensions: ["./index.js"] } }),
-			);
-			writeFileSync(join(dir, "index.js"), EXTENSION);
-		},
-	});
+	const host = await startHost({ prepare: ({ agentDir }) => installExtension(agentDir) });
 	try {
 		const { state } = await host.request("session.snapshot", {});
 		assert.ok(state.commands.some((command) => command.name === "pick" && command.kind === "extension"));
@@ -72,16 +81,46 @@ test("an extension's question reaches the person and takes the answer", async ()
 		assert.deepEqual(await handled, { disposition: "handled" });
 		const dismissed = await host.until((event) => event.type === "ui_dismiss");
 		assert.ok(dismissed.type === "ui_dismiss" && dismissed.id === asked.request.id);
-		const shown = await host.until((event) => event.type === "state" && event.patch.ui !== undefined);
-		assert.ok(shown.type === "state");
-		const status = shown.patch.ui?.statuses.pick;
+		const status = await nextStatus(host);
 		assert.equal(status?.text, "green");
-		assert.match(status?.html ?? "", /^<span style="color:rgb\(\d+,\d+,\d+\)">green<\/span>$/);
+		// No theme is set, so the colour is one of the basic sixteen, which the page draws in its own.
+		assert.match(status?.html ?? "", /^<span style="color:var\(--ansi-\d+,#[0-9a-f]{6}\)">green<\/span>$/);
 		assert.equal(host.summaries.at(-1)?.status, "idle");
 		await assert.rejects(
 			host.request("session.uiRespond", { id: asked.request.id, response: { kind: "cancelled" } }),
 			/no longer open/,
 		);
+	} finally {
+		await host.stop();
+	}
+});
+
+test("an extension's shortcut runs, coloured by pi's theme setting as it is and as it becomes", async () => {
+	const settings = (agentDir: string, theme: string, steeringMode = "one-at-a-time") =>
+		writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ theme, steeringMode }));
+	const host = await startHost({
+		prepare: ({ agentDir }) => {
+			installExtension(agentDir);
+			settings(agentDir, "light");
+		},
+	});
+	try {
+		const { state } = await host.request("session.snapshot", {});
+		assert.deepEqual(state.shortcuts, [{ key: "ctrl+shift+y", description: "Say hello" }]);
+		assert.deepEqual(await host.request("session.shortcut", { key: "ctrl+x" }), { handled: false });
+
+		const colour = /^<span style="color:(rgb\(\d+,\d+,\d+\))">hello<\/span>$/;
+		assert.deepEqual(await host.request("session.shortcut", { key: "Ctrl+Shift+Y" }), { handled: true });
+		const light = (await nextStatus(host))?.html.match(colour)?.[1];
+		assert.ok(light, "a named theme has colours of its own");
+
+		// The other setting only tells when the host has read the file again.
+		settings(host.agentDir, "dark", "all");
+		host.changed("settings");
+		await host.until((event) => event.type === "state" && event.patch.steeringMode === "all");
+		await host.request("session.shortcut", { key: "ctrl+shift+y" });
+		const dark = (await nextStatus(host))?.html.match(colour)?.[1];
+		assert.ok(dark && dark !== light);
 	} finally {
 		await host.stop();
 	}
@@ -100,19 +139,12 @@ test("a folder with its own pi resources is not trusted until the person says so
 		assert.ok(!before.state.commands.some((command) => command.name === "local"));
 		const [question] = before.requests;
 		assert.ok(question.kind === "select");
-		assert.match(question.title, /^Trust project folder\?/);
-		assert.deepEqual(
-			question.options.map((option) => option.replace(/ \(\/.*\)$/, "")),
-			[
-				"Trust",
-				"Trust parent folder",
-				"Trust (this session only)",
-				"Do not trust",
-				"Do not trust (this session only)",
-			],
-		);
+		// Marked as the trust question: the page words its five answers, which are pi's.
+		assert.equal(question.trust?.folder, realpathSync(before.cwd));
+		assert.equal(question.trust?.parent, dirname(realpathSync(before.cwd)));
+		assert.deepEqual(question.options, ["trust", "trustParent", "trustOnce", "distrust", "distrustOnce"]);
 
-		await host.request("session.uiRespond", { id: question.id, response: { kind: "value", value: "Trust" } });
+		await host.request("session.uiRespond", { id: question.id, response: { kind: "value", value: "trust" } });
 		const reloaded = await host.until((event) => event.type === "snapshot");
 		assert.ok(reloaded.type === "snapshot");
 		assert.equal(reloaded.snapshot.state.projectTrusted, true);

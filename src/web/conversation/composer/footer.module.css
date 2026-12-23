@@ -23,3 +23,13 @@
 	justify-content: flex-end;
 	margin-inline-start: auto;
 }
+
+/*
+ * A narrow composer (the figures' own measure) hides what could give way at the end side, the extensions' statuses:
+ * there the pickers alone shrink, or the figures would slide over them.
+ */
+@container (inline-size <= 40rem) {
+	.details {
+		flex-shrink: 0;
+	}
+}

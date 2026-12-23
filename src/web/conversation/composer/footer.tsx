@@ -6,6 +6,8 @@ import "./footer/model-item.tsx";
 import "./footer/thinking-item.tsx";
 import "./footer/statuses-item.tsx";
 import "./footer/figures-item.tsx";
+import "../../service-tier/service-tier-item.tsx";
+import "../../speed/speed-item.tsx";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import styles from "./footer.module.css";
 import { type FooterItemProps, footerItems } from "./footer-items.ts";

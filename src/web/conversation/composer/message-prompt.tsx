@@ -17,13 +17,18 @@ function listShows(prompt: HTMLElement): boolean {
 	return list?.querySelector('[role="option"]') != null;
 }
 
-/** The field: `sendAs` sends what is written, `history` is what the arrow keys recall, oldest first. */
+/**
+ * The field: `sendAs` sends what is written, `history` is what the arrow keys recall, oldest first; `placeholder`
+ * stands in the empty field where the conversation has words of its own for it.
+ */
 export const MessagePrompt = memo(function MessagePrompt({
 	history,
 	sendAs,
+	placeholder = messages.placeholder,
 }: {
 	readonly history: readonly Message[];
 	readonly sendAs: (how: Behavior) => void;
+	readonly placeholder?: string;
 }) {
 	const actions = Composer.useActions<PasteChip>();
 	const recall = Composer.useRecall(history);
@@ -48,11 +53,6 @@ export const MessagePrompt = memo(function MessagePrompt({
 		} else recall(event);
 	};
 	return (
-		<Composer.Prompt
-			aria-label={messages.message}
-			data-message=""
-			onKeyDown={onKeyDown}
-			placeholder={messages.placeholder}
-		/>
+		<Composer.Prompt aria-label={messages.message} data-message="" onKeyDown={onKeyDown} placeholder={placeholder} />
 	);
 });

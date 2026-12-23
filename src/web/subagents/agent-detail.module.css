@@ -1,0 +1,54 @@
+/*
+ * A subagent call's step (`agent-detail.tsx`) beside the parts it shares with every step: its run's figures, a quiet
+ * line with a middle dot between them, and the way to its conversation, a button as wide as its words. Elanor's
+ * tokens only.
+ */
+
+.facts {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* A dot between two figures; a screen reader reads a comma. */
+.facts > * + *::before {
+	content: " · " / ", ";
+}
+
+/* A report in a step: its prose a step down, as the step's other texts are beside the transcript's. */
+.written {
+	--semantic-typography-prose-primary-font-size: var(--semantic-typography-prose-secondary-font-size);
+	--semantic-typography-prose-primary-line-height: var(--semantic-typography-prose-secondary-line-height);
+	--semantic-typography-prose-primary-letter-spacing: var(--semantic-typography-prose-secondary-letter-spacing);
+
+	min-inline-size: 0;
+}
+
+/* As a block's toggle beside it (`code-block.module.css`): its words start where the step's texts start, in their type. */
+.open {
+	align-self: flex-start;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	padding-inline: 0;
+	min-block-size: var(--semantic-dimension-size-small);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+@media (width < 48rem) {
+	.open {
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+}
+
+/* In a script's call's line: as quiet as the line's icon and its size, and no taller than the line's words. */
+.openNested {
+	margin-block: calc((1lh - var(--semantic-dimension-size-small)) / 2);
+	color: var(--semantic-color-icon-secondary);
+}
+
+.openNested > svg {
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+}

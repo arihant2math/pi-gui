@@ -1,12 +1,15 @@
-// codemode's card: "Ran a script" with the count of its calls, described by why it failed, else by what it is for
-// (its first line when that is a comment). Its step shows the script, the calls it made (`nested-calls.tsx`), then
-// its output without pi's header (`script-result.ts`). After Pi Roam's plugins/transcript/codemode-card.ts and
-// script-detail.tsx.
+// codemode's card: "Ran a script" with the count of its calls, described by why it failed or the background task it
+// goes on as, else by what it is for (its first line when that is a comment). Its step shows the script, with the way
+// to the Kernel pane where it ran, the calls it made (`nested-calls.tsx`), then its output without pi's header
+// (`script-result.ts`). After Pi Roam's plugins/transcript/codemode-card.ts and script-detail.tsx.
 
+import { Button } from "@earendil-works/elanor-react";
+import { usePanes } from "../../panes/panes.ts";
 import type { Call } from "../model/rows.ts";
 import { firstLine, resultDetail, resultTexts, stringArg } from "./call-text.ts";
 import { defineToolCard, type Label, type ToolCardCall } from "./card.ts";
 import { CodeBlock } from "./code-block.tsx";
+import styles from "./codemode-card.module.css";
 import { CallPictures, Note, Part } from "./detail-parts.tsx";
 import { messages } from "./messages.ts";
 import { NestedCalls } from "./nested-calls.tsx";
@@ -36,10 +39,29 @@ function purpose(call: Call): string | undefined {
 defineToolCard("codemode", {
 	describe: (call) => label(call, messages.ranScript),
 	running: (call) => label(call, messages.runningScript),
-	description: (call) => firstLine(resultOf(call).error ?? "") ?? purpose(call),
+	description: (call) => {
+		const { error, task } = resultOf(call);
+		return firstLine(error ?? "") ?? (task === undefined ? purpose(call) : messages.continuesAs(task));
+	},
 	summary: messages.ranScripts,
 	detail: ScriptDetail,
 });
+
+/** The way from a script's step to the terminal it ran in: the Kernel pane, which never opens by itself. */
+function ShowInKernel() {
+	const panes = usePanes();
+	return (
+		<Button
+			className={styles.showInKernel}
+			data-tools-show-in-kernel=""
+			density="compact"
+			hierarchy="tertiary"
+			onClick={() => panes.open("kernel")}
+		>
+			{messages.showInKernel}
+		</Button>
+	);
+}
 
 /** codemode's step: the script, its calls, its output and pictures, its error, then where its whole output is. */
 function ScriptDetail({ call, place }: ToolCardCall) {
@@ -50,8 +72,9 @@ function ScriptDetail({ call, place }: ToolCardCall) {
 	return (
 		<>
 			{code === undefined ? null : (
-				<CodeBlock label={messages.script} code={code} language="javascript" keep="start" />
+				<CodeBlock label={messages.script} code={code} language="typescript" keep="start" />
 			)}
+			<ShowInKernel />
 			{call.nested.length === 0 ? null : (
 				<Part label={messages.calls(call.nested.length, failed)}>
 					<NestedCalls calls={call.nested} place={place} />

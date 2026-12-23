@@ -1,0 +1,67 @@
+/*
+ * The background tasks over the Kernel pane's terminal (task-list.tsx): compact lines in the small size, a hairline
+ * under the last parting them from the terminal. A task's name stays whole; what it is doing takes the room left and
+ * is cut with an ellipsis; its time and Cancel keep their place at the end. The list scrolls past a few lines, so
+ * the terminal keeps most of the pane. Elanor's tokens only.
+ */
+
+.tasks {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	max-block-size: 30%;
+	margin: 0;
+	padding: 0 var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-xx-small);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	list-style: none;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.task {
+	display: flex;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-inline-size: 0;
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+}
+
+.name {
+	flex: none;
+	max-inline-size: 50%;
+	overflow: hidden;
+	color: var(--semantic-color-text-primary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.activity {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.time {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Cancel: text-sized, as the line around it; a full touch target under a finger. */
+.task .cancel {
+	flex: none;
+	min-block-size: 0;
+	padding-block: 0;
+	font-size: inherit;
+}
+
+@media (pointer: coarse) {
+	.task .cancel {
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+}

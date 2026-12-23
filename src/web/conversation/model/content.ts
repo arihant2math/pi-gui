@@ -41,3 +41,11 @@ export function skillOf(text: string): { name: string; text: string } | undefine
 	const match = SKILL.exec(text);
 	return match === null ? undefined : { name: match[1]!, text: match[2] ?? "" };
 }
+
+const SUMMARY_LEAD =
+	/^The user explored a different conversation branch before returning here\.\s*Summary of that exploration:\s*/;
+
+/** A branch summary's own words: pi leads each with a sentence for the model, which says nothing to a reader. */
+export function branchSummaryText(summary: string): string {
+	return summary.replace(SUMMARY_LEAD, "");
+}

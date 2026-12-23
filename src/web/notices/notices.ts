@@ -1,10 +1,29 @@
-// The notices the page shows at its bottom edge: what an agent's `notify` said and commands that failed. A plain
-// store, so anything on the page can add one; the column (notice-column.tsx) draws the newest three.
+// The notices the page shows at its bottom edge: what an agent's `notify` said, commands that failed, and what a
+// command did that leaves something to pick up (a file's path, a link). A plain store, so anything on the page can
+// add one; the column (notice-column.tsx) draws the newest three.
 
 import { useSyncExternalStore } from "react";
 
+/** Something a notice offers to do about what it says: run an act, or open an address in a new tab. */
+export type NoticeAction =
+	| {
+			label: string;
+			run(): unknown;
+			/** Its label once the act is done: "Copied". */
+			done?: string;
+	  }
+	| { label: string; href: string };
+
+/** What a notice may hold besides its words. */
+export interface NoticeMore {
+	/** More about it, shown when its words are pressed. */
+	detail?: string;
+	/** One or two things to do about it. */
+	actions?: readonly NoticeAction[];
+}
+
 /** One notice: its words and how it reads. */
-export interface NoticeItem {
+export interface NoticeItem extends NoticeMore {
 	id: number;
 	level: "info" | "warning" | "error";
 	text: string;
@@ -23,8 +42,8 @@ function set(items: NoticeItem[]): void {
 }
 
 /** Show a notice. It leaves on its own after a while, or when closed. */
-export function notify(level: NoticeItem["level"], text: string): void {
-	set([...shown, { id: next++, level, text }].slice(-NOTICES_SHOWN));
+export function notify(level: NoticeItem["level"], text: string, more?: NoticeMore): void {
+	set([...shown, { ...more, id: next++, level, text }].slice(-NOTICES_SHOWN));
 }
 
 /** Take a notice away. */

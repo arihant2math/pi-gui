@@ -29,3 +29,22 @@ test("a pty echoes, replays on attach, and reports its end", async () => {
 	await page.call("pty.close", { id });
 	await assert.rejects(page.call("pty.attach", { id }), /That terminal is closed/);
 });
+
+test("a session's terminals are numbered, listed for a page that comes later, and end with the session", async () => {
+	const page = await server.connect();
+	const open = () => page.call("pty.open", { cwd: server.workDir, cols: 80, rows: 24, session: "s1" });
+	const [first, second] = [await open(), await open()];
+	await page.call("pty.open", { cwd: server.workDir, cols: 80, rows: 24, session: "s2" });
+	await page.call("pty.close", { id: first.id });
+	const third = await open();
+
+	const late = await server.connect();
+	assert.deepEqual(await late.call("pty.list", { session: "s1" }), [
+		{ id: second.id, number: 2, cwd: server.workDir },
+		{ id: third.id, number: 1, cwd: server.workDir },
+	]);
+	assert.equal((await late.call("pty.list", { session: "s2" })).length, 1);
+
+	await late.call("sessions.delete", { session: "s2" });
+	assert.deepEqual(await late.call("pty.list", { session: "s2" }), [], "a deleted session's terminals end");
+});

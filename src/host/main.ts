@@ -8,12 +8,18 @@ import { Host } from "./host.ts";
 process.env.AI_AGENT = "pi";
 process.env.PI_CODING_AGENT = "true";
 
+/**
+ * Takes the error of a message that could not be sent, which without a taker would end the process as failed. Such a
+ * message has no reader: the server is gone, and `disconnect` ends this process in order.
+ */
+function unsent(): void {}
+
 function send(message: FromHost): void {
 	try {
-		process.send?.(message);
+		process.send?.(message, undefined, undefined, unsent);
 	} catch {
 		// A tool may put into its result what the channel cannot copy, a function for one. JSON drops it.
-		process.send?.(JSON.parse(JSON.stringify(message)));
+		process.send?.(JSON.parse(JSON.stringify(message)), undefined, undefined, unsent);
 	}
 }
 
@@ -34,6 +40,11 @@ async function receive(message: ToHost): Promise<void> {
 		case "start":
 			try {
 				await host.start(message.start);
+				// A subagent's host lives for one prompt and says when that is over; its parent stops it then.
+				if (message.start.kind === "subagent") {
+					await host.runOnce(message.start.prompt);
+					send({ type: "idle" });
+				}
 			} catch (error) {
 				// A host without a session is of no use; the server reads why from its last words.
 				console.error(error instanceof Error ? error.message : error);

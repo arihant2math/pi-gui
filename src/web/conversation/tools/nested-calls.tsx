@@ -5,7 +5,7 @@ import { memo } from "react";
 import type { Call } from "../model/rows.ts";
 import { isGoing } from "./call-text.ts";
 import { CallEnd, CallIcon, CallWords } from "./call-words.tsx";
-import type { CallPlace } from "./card.ts";
+import { type CallPlace, registeredCard } from "./card.ts";
 import styles from "./nested-calls.module.css";
 import { callLabel } from "./words.ts";
 
@@ -22,6 +22,7 @@ export function NestedCalls({ calls, place }: { readonly calls: readonly Call[];
 
 const NestedCall = memo(function NestedCall({ call, place }: { readonly call: Call; readonly place: CallPlace }) {
 	const label = callLabel(call, place);
+	const Action = registeredCard(call.name)?.action;
 	return (
 		<li className={styles.call} data-status={isGoing(call) ? "running" : call.status}>
 			<span className={styles.icon} aria-hidden="true">
@@ -33,6 +34,7 @@ const NestedCall = memo(function NestedCall({ call, place }: { readonly call: Ca
 			<span className={styles.end}>
 				<CallEnd call={call} />
 			</span>
+			{Action === undefined ? null : <Action call={call} place={place} />}
 		</li>
 	);
 });

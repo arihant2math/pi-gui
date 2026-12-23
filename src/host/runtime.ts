@@ -10,11 +10,12 @@ import {
 	createAgentSessionServices,
 	DefaultPackageManager,
 	type InlineExtension,
+	resolveCliModel,
 	resolveModelScopeWithDiagnostics,
 	SessionManager,
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import type { HostStart } from "../protocol/host.ts";
+import type { HostStart, SubagentStart } from "../protocol/host.ts";
 import { lockedExtensions } from "./extensions/index.ts";
 import { scriptedModel } from "./faux.ts";
 import type { Trust } from "./trust.ts";
@@ -47,18 +48,19 @@ function sessionDir(cwd: string, options: RuntimeOptions): string | undefined {
 	return process.env.PI_CODING_AGENT_SESSION_DIR || settingsFor(cwd, options).getSessionDir();
 }
 
-function factory(options: RuntimeOptions): CreateAgentSessionRuntimeFactory {
+/** A subagent's sessions get what its start names, as pi's command line would give it: prompts, model, tools. */
+function factory(options: RuntimeOptions, subagent?: SubagentStart): CreateAgentSessionRuntimeFactory {
 	return async ({ cwd, agentDir, sessionManager, sessionStartEvent }) => {
-		const scripted = scriptedModel();
+		const scripted = scriptedModel(subagent !== undefined);
 		const services = await createAgentSessionServices({
 			cwd,
 			agentDir,
 			settingsManager: settingsFor(cwd, options),
 			modelRuntimeSignal: AbortSignal.timeout(15_000),
-			resourceLoaderOptions: lockedExtensions(agentDir, [
-				...(scripted ? [scripted.extension] : []),
-				...options.extensions,
-			]),
+			resourceLoaderOptions: {
+				...lockedExtensions(agentDir, [...(scripted ? [scripted.extension] : []), ...options.extensions]),
+				...(subagent && { appendSystemPrompt: subagent.appendSystemPrompt }),
+			},
 		});
 		const { settingsManager, modelRuntime, resourceLoader } = services;
 		const loaded = resourceLoader.getExtensions();
@@ -92,13 +94,20 @@ function factory(options: RuntimeOptions): CreateAgentSessionRuntimeFactory {
 		);
 		const first = isNew ? (saved ?? scope.scopedModels[0]) : undefined;
 
+		const named = subagent?.model ? resolveCliModel({ cliModel: subagent.model, modelRuntime }) : undefined;
+		if (named?.error) throw new Error(named.error);
+
 		const created = await createAgentSessionFromServices({
 			services,
 			sessionManager,
 			sessionStartEvent,
-			model: scripted?.model ?? first?.model,
-			thinkingLevel: first?.thinkingLevel,
+			model: scripted?.model ?? named?.model ?? first?.model,
+			thinkingLevel: subagent?.thinking ?? named?.thinkingLevel ?? first?.thinkingLevel,
 			scopedModels: scope.scopedModels,
+			// An allowlist that names nothing leaves no tools at all.
+			tools: subagent?.tools?.length ? subagent.tools : undefined,
+			noTools: subagent?.tools?.length === 0 ? "all" : undefined,
+			excludeTools: subagent?.excludeTools,
 		});
 		if (created.modelFallbackMessage) diagnostics.push({ type: "warning", message: created.modelFallbackMessage });
 		return { ...created, services, diagnostics };
@@ -124,6 +133,13 @@ export async function createRuntime(start: HostStart, options: RuntimeOptions): 
 		case "open": {
 			const sessionManager = openSession(start.file, options);
 			return createAgentSessionRuntime(create, { cwd: sessionManager.getCwd(), agentDir, sessionManager });
+		}
+		case "subagent": {
+			// Its file is found by path, not by id and folder: the folder may have changed since (a removed worktree).
+			const sessionManager = start.file
+				? SessionManager.open(start.file, start.sessionDir, start.cwd)
+				: SessionManager.create(start.cwd, start.sessionDir, { id: start.id });
+			return createAgentSessionRuntime(factory(options, start), { cwd: start.cwd, agentDir, sessionManager });
 		}
 		case "import": {
 			// pi imports into a running session's folder and replaces that session, so one that is never used comes first.

@@ -1,0 +1,7 @@
+/* The canvases' fixtures (fixtures.tsx): a pane's body filling the window, scrolling as a pane's does. */
+
+.body {
+	container-type: inline-size;
+	block-size: 100%;
+	overflow: auto;
+}

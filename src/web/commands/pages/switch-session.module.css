@@ -1,0 +1,9 @@
+/* The session page's own parts (switch-session.tsx): the checkbox of its choices with its words. Elanor's tokens only. */
+
+.named {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

@@ -1,0 +1,204 @@
+/*
+ * From Pi Roam's plugins/subagents/subagents.module.css, the list's part, without the archive.
+ *
+ * The subagents' list (`agent-list.tsx`): its rows as Elanor's menu items space theirs: groups under a label, a line a
+ * row (what it is for, its type and model muted after it or, in a narrow list, under it; its time at the end; under a
+ * failed one why), Stop in the
+ * time's place on hover and focus where a pointer hovers, always beside it on touch. Every line starts on
+ * `--subagents-line`, which its holder sets (the popover: where the composer's words start). On touch every control is
+ * at least a finger's size. Elanor's tokens only.
+ */
+
+.list {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 0;
+}
+
+.filter {
+	flex: none;
+}
+
+/* A gutter at its end for macOS's overlay scrollbar, reaching as far into its holder's padding (medium), so the rows
+ * end where they did and the bar draws beside them, never over them. */
+.groups {
+	flex: 0 1 auto;
+	margin-inline-end: calc(-1 * var(--semantic-dimension-space-padding-medium));
+	padding-inline-end: var(--semantic-dimension-space-padding-medium);
+	min-block-size: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+/* Groups as Elanor's menu groups: a label (in the rows' type, muted: a label as large as Elanor's would outweigh the
+ * names under it), the items under it. */
+.group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.group + .group {
+	margin-block-start: var(--semantic-dimension-space-gap-large);
+}
+
+.groupHead {
+	padding-inline: var(--subagents-line, 0);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.rows {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A row as Elanor's menu item: its padding and corners, the ghost fill on hover. */
+.row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.open {
+	display: grid;
+	flex: 1;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-control-gap-small);
+	min-inline-size: 0;
+	min-block-size: var(--semantic-dimension-size-medium);
+	margin: 0;
+	border: 0;
+	border-radius: inherit;
+	padding-block: var(--semantic-dimension-space-control-padding-block-small);
+	padding-inline: var(--subagents-line, 0);
+	background: var(--semantic-color-background-fill-ghost-neutral);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+}
+
+/* What it is for, then its type: on one line where both fit, else the type on a line of its own under it. */
+.name {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	font-weight: var(--semantic-font-weight-ui-selected);
+	white-space: nowrap;
+}
+
+.cut,
+.kind {
+	max-inline-size: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The type, and the model where it differs from the session's: muted, in the row's regular weight. */
+.kind {
+	color: var(--semantic-color-text-secondary);
+	font-weight: var(--semantic-font-weight-ui-regular);
+}
+
+/* The time, in the label's type, centred on the row's line; a running one after the working mark. */
+.when {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* A failed one's reason, a line under its name and time, a step down. */
+.why {
+	grid-column: 1 / -1;
+	overflow: hidden;
+	color: var(--semantic-color-text-negative);
+	font: var(--semantic-typography-ui-tertiary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.empty {
+	margin: 0;
+	padding: var(--semantic-dimension-space-control-padding-block-small) var(--subagents-line, 0);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/*
+ * A running row's Stop. Where a pointer hovers, in its time's place, centred on the row, shown on hover and keyboard
+ * focus (the time gives way to it); without hover always, after the row's words, which keep their room.
+ */
+.rowActions {
+	display: flex;
+	flex: none;
+	align-items: center;
+}
+
+@media (hover: hover) {
+	.row:hover .open {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+
+	.rowActions {
+		position: absolute;
+		inset-block-start: 50%;
+		inset-inline-end: var(--subagents-line, 0);
+		translate: 0 -50%;
+		opacity: 0;
+		transition: opacity var(--semantic-transition-feedback);
+	}
+
+	/* Hidden, it takes no press: a tap on a touch laptop's row end hits the row, not an unseen action. */
+	.row:not(:hover):not(:has(:focus-visible)) .rowActions {
+		pointer-events: none;
+	}
+
+	.row:hover .rowActions,
+	.row:has(:focus-visible) .rowActions {
+		opacity: 1;
+	}
+
+	.row:has(.rowActions):hover .when,
+	.row:has(.rowActions):has(:focus-visible) .when {
+		visibility: hidden;
+	}
+}
+
+/* Elanor's focus halo, as the icon buttons beside them draw it. */
+.open:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+/* A touch's targets at least a finger's size. */
+@media (pointer: coarse) {
+	.open {
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+
+	.rowActions > * {
+		position: relative;
+	}
+
+	.rowActions > *::after {
+		content: "";
+		position: absolute;
+		inset: calc((var(--semantic-dimension-size-x-large) - 100%) / -2);
+	}
+}

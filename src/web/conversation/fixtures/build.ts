@@ -299,6 +299,7 @@ function restingState(stats: SessionStats): SessionState {
 				source: "project",
 			},
 		],
+		shortcuts: [],
 		ui: {
 			statuses: {},
 			widgets: [],
@@ -311,9 +312,11 @@ function restingState(stats: SessionStats): SessionState {
 		speed: { live: undefined, last: undefined },
 		kernel: { running: false, tasks: [] },
 		subagents: [],
+		side: { mode: "contextual", exchanges: 0, busy: false },
 		canvases: [],
 		diagnostics: [],
 		projectTrusted: true,
+		mcp: { servers: [], userFile: "", projectFile: undefined, errors: [] },
 	};
 }
 
@@ -352,6 +355,7 @@ export function snapshot(
 		leafId: entries.at(-1)?.id ?? null,
 		state: { ...restingState(statsOf(entries, sessionId, file)), ...state },
 		streaming: undefined,
+		toolCalls: [],
 		requests: [],
 		seq: 40,
 		live: true,
@@ -366,7 +370,9 @@ export function events(
 ): SessionEvent[] {
 	return items.map((item, index) => {
 		const base = { conversation: snapshot.conversation, seq: snapshot.seq + 1 + index };
-		return "type" in item ? { ...base, type: "agent", event: item } : { ...base, type: "state", patch: item };
+		return "type" in item
+			? { ...base, type: "agent", event: item }
+			: { ...base, type: "state", patch: item, cleared: [] };
 	});
 }
 

@@ -12,7 +12,7 @@ import type { Pane } from "./pane.ts";
 import { PaneChips } from "./pane-chips.tsx";
 import { PaneContents, usePaneElements } from "./pane-hosts.tsx";
 import { PaneSplits } from "./pane-splits.tsx";
-import { type Panes, PanesContext, paneView } from "./panes.ts";
+import { type Panes, PanesContext, type PaneTarget, paneView, paneViews, usePaneTargets } from "./panes.ts";
 import { CONVERSATION, paneId, viewOf } from "./session-layout.ts";
 import styles from "./session-panes.module.css";
 import { groupsOf, type PaneGroupId, type PaneId, panesOf, zoomedGroup } from "./tree.ts";
@@ -35,7 +35,8 @@ function Grid({ session, conversation }: { session: string; conversation: ReactN
 	const narrow = useNarrowViewport();
 	const root = useRef<HTMLDivElement>(null);
 	const order = panesOf(tree);
-	const panes = new Map(order.map((pane) => [pane, drawn(pane, session, conversation)]));
+	const targets = usePaneTargets(session);
+	const panes = new Map(order.map((pane) => [pane, drawn(pane, session, conversation, targets)]));
 	// Shown: on a phone the focused pane alone, else each group's tab in use; a pane not shown is mounted only where
 	// it is kept.
 	const shown = narrow ? [focused] : groupsOf(tree).map((group) => group.active);
@@ -57,7 +58,12 @@ function Grid({ session, conversation }: { session: string; conversation: ReactN
 	);
 	const kinds = new Set(order.map((pane) => viewOf(pane).kind));
 	const groupEnd = (group: PaneGroupId) => (
-		<AddView onAdd={(kind) => open(paneId(kind, undefined), group)} open={kinds} />
+		<AddView
+			onAdd={(kind, target) => open(paneId(kind, target), group)}
+			open={kinds}
+			panes={order}
+			targets={targets}
+		/>
 	);
 	const Form = narrow ? PaneChips : PaneSplits;
 	return (
@@ -66,13 +72,21 @@ function Grid({ session, conversation }: { session: string; conversation: ReactN
 				<Form elementOf={elementOf} groupEnd={groupEnd} layout={layout} mounted={mounted} panes={panes} />
 				{/* After the form: a body holds its panes' elements before the panes' own effects run. */}
 				<PaneContents elementOf={elementOf} focused={focused} mounted={mounted} panes={panes} />
+				{paneViews().map(({ kind, commands: Commands }) =>
+					Commands === undefined ? null : <Commands key={kind} session={session} />,
+				)}
 			</div>
 		</PanesContext>
 	);
 }
 
 /** Pane `pane` of `session` as the grid draws it: the conversation, a registered view, or the words for a view gone. */
-function drawn(pane: PaneId, session: string, conversation: ReactNode): Pane {
+function drawn(
+	pane: PaneId,
+	session: string,
+	conversation: ReactNode,
+	targets: ReadonlyMap<string, readonly PaneTarget[]>,
+): Pane {
 	// The conversation's draft and place live in the page: it stays mounted behind another tab.
 	if (pane === CONVERSATION) {
 		return { pane, title: messages.chat, closable: false, keepMounted: true, content: conversation };
@@ -85,7 +99,8 @@ function drawn(pane: PaneId, session: string, conversation: ReactNode): Pane {
 	}
 	return {
 		pane,
-		title: view.title,
+		// A view with a pane per target names each pane by its target.
+		title: targets.get(kind)?.find((each) => each.target === target)?.title ?? view.title,
 		icon: view.icon,
 		closable: true,
 		keepMounted: view.keepMounted === true,

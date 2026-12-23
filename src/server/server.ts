@@ -16,6 +16,7 @@ import type { Host } from "./host.ts";
 import { Hosts } from "./hosts.ts";
 import { hasCookie, type Site, serve } from "./http.ts";
 import { Logins } from "./logins.ts";
+import { defaultAfterSignIn } from "./models.ts";
 import { type Page, pageOf, push } from "./page.ts";
 import { Ptys } from "./ptys.ts";
 import { SessionIndex } from "./session-index.ts";
@@ -90,12 +91,16 @@ export async function startServer({ port, webDir, hostEntry }: ServerOptions): P
 		broadcast(push("global.changed", { what }));
 		hosts.changed(what, from);
 	};
-	const hosts = new Hosts(hostEntry, env, index, changed);
+	const hosts = new Hosts(hostEntry, env, index, changed, broadcast);
 	const deviceId = () => SettingsManager.create(homedir(), agentDir, { projectTrusted: false }).getOrCreateDeviceId();
-	const logins = new Logins(runtime, deviceId, (provider) => {
+	const logins = new Logins(runtime, deviceId, async (provider) => {
 		changed("auth");
-		// The provider's own catalog may list more once it is signed in.
-		void runtime.refresh({ providers: [provider] }).then(() => changed("models"));
+		// The provider's own catalog may list more once it is signed in; a default model is chosen among them.
+		await runtime.refresh({ providers: [provider], signal: AbortSignal.timeout(15_000) }).catch(() => {});
+		const model = await defaultAfterSignIn(runtime, agentDir, provider);
+		if (model) changed("settings");
+		changed("models");
+		return model;
 	});
 	const ptys = new Ptys(env);
 	const table = handlers({

@@ -2,13 +2,13 @@
 // dir and folder, pi offline, and a scripted model in place of a provider.
 
 import { type ChildProcess, fork } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { FauxContentBlock, ToolCall } from "@earendil-works/pi-ai";
+import type { Context, FauxContentBlock, ToolCall } from "@earendil-works/pi-ai";
 import type { FromHost, HostStart, ToHost } from "../../src/protocol/host.ts";
-import type { SessionMethods, SessionSummary } from "../../src/protocol/methods.ts";
+import type { Events, SessionMethods, SessionSummary } from "../../src/protocol/methods.ts";
 import type { SessionEntry, SessionEvent, SessionSnapshot, WireAgentEvent } from "../../src/protocol/session.ts";
 
 const MAIN = fileURLToPath(new URL("../../src/host/main.ts", import.meta.url));
@@ -31,6 +31,7 @@ export function calls(name: string, args: ToolCall["arguments"]): Reply {
 }
 
 type Params<M extends keyof SessionMethods> = Omit<SessionMethods[M]["params"], "session">;
+type Changed = Events["global.changed"]["what"];
 
 /** A running host and what it has sent. */
 export interface TestHost {
@@ -40,8 +41,16 @@ export interface TestHost {
 	ready: Extract<FromHost, { type: "ready" }>;
 	/** Every event of the main conversation so far, in order. */
 	events: SessionEvent[];
+	/** Every event of the other conversations so far, in order. */
+	others: SessionEvent[];
+	/** What the scripted model was sent, one context per request, in order. */
+	requests(): Context[];
 	replaced: string[];
 	summaries: (Partial<SessionSummary> & { id: string })[];
+	/** What the host said it changed of pi's settings, sign-ins and models. */
+	changes: Changed[];
+	/** Tell the host that something outside it changed. */
+	changed(what: Changed): void;
 	request<M extends keyof SessionMethods>(method: M, params: Params<M>): Promise<SessionMethods[M]["result"]>;
 	/** The first event not yet waited for that `match` accepts; events before it are passed over. */
 	until(match: (event: SessionEvent) => boolean): Promise<SessionEvent>;
@@ -53,6 +62,10 @@ export interface TestHost {
 /** What a test fixes before its host starts. */
 export interface Setup {
 	replies?: Reply[];
+	/** What subagents answer, by the message each was last given. */
+	subagents?: Record<string, Reply[]>;
+	/** More of the host's environment. */
+	env?: Record<string, string>;
 	tokensPerSecond?: number;
 	/** Defaults to a new session in the temporary folder. */
 	start?: (cwd: string) => HostStart;
@@ -69,7 +82,16 @@ export async function startHost(setup: Setup = {}): Promise<TestHost> {
 	mkdirSync(cwd);
 	setup.prepare?.({ agentDir, cwd });
 	const script = join(root, "script.json");
-	writeFileSync(script, JSON.stringify({ tokensPerSecond: setup.tokensPerSecond, replies: setup.replies ?? [] }));
+	const record = join(root, "requests.jsonl");
+	writeFileSync(
+		script,
+		JSON.stringify({
+			tokensPerSecond: setup.tokensPerSecond,
+			record,
+			replies: setup.replies ?? [],
+			subagents: setup.subagents,
+		}),
+	);
 
 	const child: ChildProcess = fork(MAIN, {
 		cwd,
@@ -80,12 +102,15 @@ export async function startHost(setup: Setup = {}): Promise<TestHost> {
 			PI_CODING_AGENT_DIR: agentDir,
 			PI_OFFLINE: "1",
 			PI_GUI_FAUX: script,
+			...setup.env,
 		},
 	});
 
 	const events: SessionEvent[] = [];
+	const others: SessionEvent[] = [];
 	const replaced: string[] = [];
 	const summaries: TestHost["summaries"] = [];
+	const changes: Changed[] = [];
 	const answers = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
 	let waiting: (() => void) | undefined;
 	let cursor = 0;
@@ -113,10 +138,14 @@ export async function startHost(setup: Setup = {}): Promise<TestHost> {
 				if (message.push.event === "session.replaced") replaced.push((message.push.data as { to: string }).to);
 				else if ((message.push.data as SessionEvent).conversation === "main")
 					events.push(message.push.data as SessionEvent);
+				else others.push(message.push.data as SessionEvent);
 				waiting?.();
 				break;
 			case "summary":
 				summaries.push(message.summary);
+				break;
+			case "changed":
+				changes.push(message.what);
 				break;
 		}
 	});
@@ -141,8 +170,18 @@ export async function startHost(setup: Setup = {}): Promise<TestHost> {
 		agentDir,
 		ready: await whenReady,
 		events,
+		others,
+		requests: () =>
+			existsSync(record)
+				? readFileSync(record, "utf8")
+						.split("\n")
+						.filter(Boolean)
+						.map((line) => JSON.parse(line))
+				: [],
 		replaced,
 		summaries,
+		changes,
+		changed: (what) => post({ type: "changed", what }),
 		request: (method, params) =>
 			new Promise((resolve, reject) => {
 				const id = nextId++;

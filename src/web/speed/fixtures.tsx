@@ -1,0 +1,18 @@
+// The speed figure's fixtures: before the first answer, while one streams, and after.
+
+import type { Speed } from "../../protocol/session.ts";
+import { type ConversationFixture, ConversationFixtureView, conversationFixtures } from "../conversation/index.ts";
+import { defineFixture } from "../fixtures/fixtures.ts";
+
+function define(name: string, from: string, speed: Speed): void {
+	const base = conversationFixtures.find((fixture) => fixture.id === from) as ConversationFixture;
+	const { snapshot } = base;
+	const fixture = { ...base, snapshot: { ...snapshot, state: { ...snapshot.state, speed } } };
+	defineFixture({ id: `speed/${name}`, render: () => <ConversationFixtureView fixture={fixture} /> });
+}
+
+const last = { tokensPerSecond: 84.3, outputTokens: 1204, seconds: 14.28, firstTokenMs: 820 };
+
+define("before", "empty", { live: undefined, last: undefined });
+define("during", "streaming-answer", { live: 71, last });
+define("after", "short-exchange", { live: undefined, last });

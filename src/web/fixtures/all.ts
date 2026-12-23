@@ -2,6 +2,7 @@
 
 import "../panes/all.ts";
 import "../settings/all.ts";
+import "../builtin/all.ts";
 import "../app/fixtures.tsx";
 import "../kit/fixtures.tsx";
 import "../panes/fixtures.tsx";
@@ -11,3 +12,20 @@ import "../start/fixtures.tsx";
 import "../commands/fixtures.tsx";
 import "../conversation/fixtures/register.tsx";
 import "../settings/fixtures.tsx";
+import "../terminal/fixtures/fixtures.tsx";
+import "../settings/resources/fixtures.tsx";
+import "../settings/keys/fixtures.tsx";
+import "../service-tier/fixtures.tsx";
+import "../speed/fixtures.tsx";
+import "../settings/pi/fixtures.tsx";
+import "../side/fixtures.tsx";
+import "../canvas/fixtures.tsx";
+import "../subagents/fixtures.tsx";
+import "../builtin/fixtures.tsx";
+import "../info/fixtures.tsx";
+import "../kernel/fixtures.tsx";
+import "../settings/models/fixtures.tsx";
+import "../settings/providers/fixtures.tsx";
+import "../settings/mcp/fixtures.tsx";
+import "../models/fixtures.tsx";
+import "../tree/fixtures/fixtures.tsx";

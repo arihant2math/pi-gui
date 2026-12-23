@@ -1,0 +1,70 @@
+/* The sign-in sheet's steps (sign-in-sheet.tsx): one under the other with room between, the device code large enough
+ * to read across a desk, what goes on in muted lines, the buttons at the end side. Elanor's tokens only. */
+
+.steps {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-large);
+	padding-block-end: var(--semantic-dimension-space-padding-medium);
+	font: var(--semantic-typography-ui-primary);
+}
+
+/* The steps hold the focus between two controls only so that keys reach the sheet. */
+.steps:focus {
+	outline: none;
+}
+
+.step {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.step > p {
+	margin: 0;
+}
+
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.code {
+	font: var(--semantic-typography-heading-app-2);
+	font-family: var(--semantic-font-family-code);
+	letter-spacing: 0.08em;
+}
+
+.muted {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: pre-line;
+}
+
+.choices {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.form {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--semantic-dimension-space-gap-small);
+	align-self: stretch;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+}

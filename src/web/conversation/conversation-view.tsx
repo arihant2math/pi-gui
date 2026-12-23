@@ -4,6 +4,7 @@
 
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ConversationId } from "../../protocol/session.ts";
+import { SubagentsBar } from "../subagents/subagents-bar.tsx";
 import { SessionComposer } from "./composer/session-composer.tsx";
 import {
 	type ComposerHandle,
@@ -12,6 +13,7 @@ import {
 	type HeldSend,
 } from "./conversation-place.ts";
 import styles from "./conversation-view.module.css";
+import { conversationHandlers } from "./handlers.ts";
 import type { ConversationState } from "./model/state.ts";
 import { AttachDrop } from "./transcript/attach-drop.tsx";
 import { TranscriptDock } from "./transcript/dock.tsx";
@@ -24,6 +26,8 @@ export interface ConversationViewProps {
 	session: string;
 	conversation: ConversationId;
 	state: ConversationState;
+	/** What the empty composer says, where the conversation has words of its own for it. */
+	placeholder?: string;
 }
 
 /** The conversation pane: the transcript over the composer. */
@@ -32,8 +36,9 @@ export function ConversationView(props: ConversationViewProps): ReactNode {
 	return <View key={`${props.session} ${props.conversation}`} {...props} />;
 }
 
-function View({ session, conversation, state }: ConversationViewProps) {
+function View({ session, conversation, state, placeholder }: ConversationViewProps) {
 	const composer = useRef<ComposerHandle>(null);
+	const emptyEscape = useRef<(() => void) | null>(null);
 	const [held, setHeld] = useState<readonly HeldSend[]>([]);
 	const [ownCommand, setOwnCommand] = useState<string>();
 	const heldNow = useRef(held);
@@ -47,7 +52,7 @@ function View({ session, conversation, state }: ConversationViewProps) {
 	}, []);
 	const { cwd } = state;
 	const place = useMemo<ConversationPlace>(
-		() => ({ session, conversation, cwd, composer, takeHeld }),
+		() => ({ session, conversation, cwd, composer, takeHeld, emptyEscape }),
 		[session, conversation, cwd, takeHeld],
 	);
 	return (
@@ -57,6 +62,7 @@ function View({ session, conversation, state }: ConversationViewProps) {
 					<section className={styles.view} aria-label={messages.conversation}>
 						<Transcript state={state} held={held} ownCommand={ownCommand} />
 						<TranscriptDock>
+							{conversation === "main" ? <SubagentsBar session={session} state={state.session} /> : null}
 							<SessionComposer
 								ref={composer}
 								session={session}
@@ -65,8 +71,13 @@ function View({ session, conversation, state }: ConversationViewProps) {
 								held={held}
 								onHeldChange={setHeld}
 								onBashCommand={setOwnCommand}
+								placeholder={placeholder}
 							/>
 						</TranscriptDock>
+						{conversationHandlers().map((Handlers, at) => (
+							// biome-ignore lint/suspicious/noArrayIndexKey: the registry never changes while the page runs.
+							<Handlers key={at} state={state} />
+						))}
 					</section>
 				</AttachDrop>
 			</PictureViewer>

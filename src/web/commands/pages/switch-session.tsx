@@ -1,16 +1,30 @@
-// Switch session…: a page of the command menu that searches every session, in its messages too (`sessions.search`),
-// and goes to the one picked. With nothing typed it lists the sessions used last.
+// Switch session…: a page of the command menu that lists the sessions and goes to the one picked; pi's `/resume`
+// picker in the page. Typing searches names, ids, folders and messages (`sessions.search`, pi's own search: words,
+// "phrases", `re:` patterns). Under the field stand the picker's choices: this folder's sessions or all, only the
+// named ones, and the order (Threaded puts a fork under the session it came from). pi's keys work on the list: Tab
+// switches the scope, and the highlighted session is renamed or deleted in place. The session showing is marked.
 
-import { useEffect, useState } from "react";
-import type { SessionMatch } from "../../../protocol/methods.ts";
-import { hrefOf } from "../../app/router.ts";
+import { DeleteIcon } from "@earendil-works/elanor-icons-react/delete";
+import { EditIcon } from "@earendil-works/elanor-icons-react/edit";
+import { Checkbox, SegmentedControl } from "@earendil-works/elanor-react";
+import { useEffect, useId, useState } from "react";
+import type { SessionMatch, SessionSummary } from "../../../protocol/methods.ts";
+import { hrefOf, usePlace } from "../../app/router.ts";
+import { stored, useStored } from "../../kit/stored.ts";
 import { TimeAgo } from "../../kit/time-ago.ts";
+import { errorText, notify } from "../../notices/notices.ts";
+import { folderNames } from "../../rail/rail-model.ts";
+import { useSessionActions } from "../../rail/session-actions.ts";
+import { lastFolder } from "../../start/start-folder.ts";
+import { shortPath, useInfo } from "../../stores/info.ts";
 import { useSessionIndex } from "../../stores/session-index.ts";
 import { useServer } from "../../transport/server.ts";
-import { defineCommand } from "../commands.ts";
+import { commandKeys, defineCommand, useCommand } from "../commands.ts";
 import { MenuMessage, MenuResult } from "../menu-parts.tsx";
 import type { MenuPage, MenuPageProps } from "../menu-store.ts";
 import { messages } from "../messages.ts";
+import { type ListedSession, type ListOptions, listMatches, listSessions, SORTS } from "./session-list.ts";
+import styles from "./switch-session.module.css";
 
 /** Switch session…: opens the session search. pi's `/resume`, so it takes that action's keys. */
 export const SwitchSession = defineCommand({
@@ -19,25 +33,79 @@ export const SwitchSession = defineCommand({
 	searchTerms: ["Resume session", "Open session", "Search sessions"],
 });
 
+// The picker's own keys, under the ids of pi's actions: handled only while the page shows.
+const ToggleSort = defineCommand({ id: "app.session.toggleSort", title: messages.toggleSort });
+const ToggleNamed = defineCommand({ id: "app.session.toggleNamedFilter", title: messages.toggleNamed });
+const TogglePaths = defineCommand({ id: "app.session.togglePath", title: messages.togglePaths });
+const Rename = defineCommand({ id: "app.session.rename", title: messages.renameSession });
+const Delete = defineCommand({ id: "app.session.delete", title: messages.deleteHighlighted });
+const DeleteWhenEmpty = defineCommand({ id: "app.session.deleteNoninvasive", title: messages.deleteHighlighted });
+
+/** How the list is narrowed and ordered, kept on this device. */
+const listOptions = stored<ListOptions>(
+	"pi-gui.session-list",
+	{ scope: "all", named: false, sort: "threaded", paths: false },
+	(raw) => {
+		if (typeof raw !== "object" || raw === null) return undefined;
+		const { scope, named, sort, paths } = raw as Record<string, unknown>;
+		const known = SORTS.find((each) => each === sort);
+		if ((scope !== "folder" && scope !== "all") || known === undefined) return undefined;
+		return { scope, named: named === true, sort: known, paths: paths === true };
+	},
+);
+
 /** How long the field rests before a search is asked for. */
 const REST_MS = 150;
 
-/** How many sessions show with nothing typed. */
-const RECENT = 20;
+type Found = { kind: "searching" } | { kind: "failed" } | { kind: "ready"; matches: SessionMatch[] };
 
-type Found = { kind: "searching" } | { kind: "failed" } | { kind: "ready"; query: string; matches: SessionMatch[] };
+/** What the page does to one session in the list's place: asks for its new name, or whether to delete it. */
+type Act = { kind: "rename"; session: SessionSummary; back: string } | { kind: "delete"; session: SessionSummary };
 
-function SwitchSessionPage({ query }: MenuPageProps) {
+/** A refused rename or delete, in the server's words: they say what couldn't be done and why. */
+function refused(error: unknown): void {
+	notify("error", errorText(error));
+}
+
+function titleOf(session: SessionSummary): string {
+	return (session.name ?? session.firstMessage ?? messages.untitled).replace(/\s+/g, " ").trim();
+}
+
+/** The folder "this folder" means: the showing session's, else the one a new session would start in. */
+function useThisFolder(): string | undefined {
+	const { route } = usePlace();
+	const index = useSessionIndex();
+	if (route.screen === "start") return route.folder ?? lastFolder.read() ?? undefined;
+	if (route.screen !== "session" || index.kind !== "ready") return undefined;
+	return index.sessions.find((each) => each.id === route.session)?.cwd;
+}
+
+/** The session the highlighted row stands for, by the field's `aria-activedescendant`. */
+function highlighted(rows: readonly ListedSession[]): SessionSummary | undefined {
+	const active = document.activeElement?.getAttribute("aria-activedescendant");
+	const row = active == null ? null : document.getElementById(active)?.getAttribute("data-menu-row");
+	return rows.find(({ session }) => session.id === row)?.session;
+}
+
+function SwitchSessionPage({ query, setQuery }: MenuPageProps) {
 	const server = useServer();
 	const index = useSessionIndex();
-	const wanted = query.trim();
+	const info = useInfo();
+	const actions = useSessionActions();
+	const { route } = usePlace();
+	const [options, setOptions] = useStored(listOptions);
+	const folder = useThisFolder();
+	const [act, setAct] = useState<Act>();
 	const [found, setFound] = useState<Found>({ kind: "searching" });
+	const wanted = act === undefined ? query.trim() : "";
+	const inFolder = options.scope === "folder" ? folder : undefined;
 	useEffect(() => {
 		if (wanted === "") return;
 		let stale = false;
+		setFound({ kind: "searching" });
 		const timer = setTimeout(() => {
-			server.call("sessions.search", { query: wanted }).then(
-				(matches) => (stale ? undefined : setFound({ kind: "ready", query: wanted, matches })),
+			server.call("sessions.search", { query: wanted, cwd: inFolder }).then(
+				(matches) => (stale ? undefined : setFound({ kind: "ready", matches })),
 				() => (stale ? undefined : setFound({ kind: "failed" })),
 			);
 		}, REST_MS);
@@ -45,37 +113,170 @@ function SwitchSessionPage({ query }: MenuPageProps) {
 			stale = true;
 			clearTimeout(timer);
 		};
-	}, [server, wanted]);
-	const matches: SessionMatch[] | undefined =
+	}, [server, wanted, inFolder]);
+	const rows: ListedSession[] | undefined =
 		wanted === ""
 			? index.kind === "ready"
-				? index.sessions
-						.toSorted((a, b) => b.modifiedAt - a.modifiedAt)
-						.slice(0, RECENT)
-						.map((session) => ({ session, excerpt: undefined }))
+				? listSessions(index.sessions, options, folder)
 				: undefined
 			: found.kind === "ready"
-				? found.matches
+				? listMatches(found.matches, options)
 				: undefined;
+
+	const toggleScope = () => setOptions({ ...options, scope: options.scope === "all" ? "folder" : "all" });
+	const startAct = (kind: Act["kind"]) => () => {
+		const session = highlighted(rows ?? []);
+		if (session === undefined) return;
+		setAct(kind === "delete" ? { kind, session } : { kind, session, back: query });
+		if (kind === "rename") setQuery(session.name ?? "");
+	};
+	const listing = act === undefined;
+	useCommand(ToggleSort, () => {
+		setOptions({ ...options, sort: SORTS[(SORTS.indexOf(options.sort) + 1) % SORTS.length] ?? "threaded" });
+	});
+	useCommand(ToggleNamed, () => setOptions({ ...options, named: !options.named }));
+	useCommand(TogglePaths, () => setOptions({ ...options, paths: !options.paths }));
+	useCommand(Rename, listing ? startAct("rename") : undefined);
+	useCommand(Delete, listing ? startAct("delete") : undefined);
+	// pi's second key for it: only while nothing is typed, so it never takes a word out of the search.
+	useCommand(DeleteWhenEmpty, listing && query === "" ? startAct("delete") : undefined);
+
+	if (act?.kind === "rename") {
+		const name = query.trim();
+		const back = () => {
+			setAct(undefined);
+			setQuery(act.back);
+		};
+		const rename = () => {
+			actions.rename(act.session.id, name).catch(refused);
+			back();
+		};
+		return (
+			<>
+				{name === "" ? (
+					<MenuMessage>{messages.typeAName}</MenuMessage>
+				) : (
+					<MenuResult icon={EditIcon} onPick={rename} title={messages.renameTo(name)} value="rename" />
+				)}
+				<MenuResult onPick={back} title={messages.backToSessions} value="back" />
+			</>
+		);
+	}
+	if (act?.kind === "delete") {
+		const remove = () => {
+			actions.remove(act.session.id).catch(refused);
+			setAct(undefined);
+		};
+		return (
+			<>
+				<MenuResult onPick={() => setAct(undefined)} title={messages.keepSession} value="keep" />
+				<MenuResult
+					hint={messages.deleteHint}
+					icon={DeleteIcon}
+					onPick={remove}
+					title={messages.deleteSession(titleOf(act.session))}
+					value="delete"
+				/>
+			</>
+		);
+	}
 	if (wanted !== "" && found.kind === "failed") return <MenuMessage>{messages.couldntSearch}</MenuMessage>;
-	if (matches === undefined) return <MenuMessage>{messages.searching}</MenuMessage>;
-	if (matches.length === 0) return <MenuMessage>{messages.nothingFound}</MenuMessage>;
-	return matches.map(({ session, excerpt }) => (
-		<MenuResult
-			hint={excerpt?.replace(/\s+/g, " ").trim()}
-			href={hrefOf({ screen: "session", session: session.id })}
-			key={session.id}
-			title={(session.name ?? session.firstMessage ?? messages.untitled).replace(/\s+/g, " ").trim()}
-			value={session.id}
-		>
-			<TimeAgo at={session.modifiedAt} />
-		</MenuResult>
-	));
+	if (rows === undefined) return <MenuMessage>{messages.searching}</MenuMessage>;
+	if (rows.length === 0) {
+		if (wanted !== "") return <MenuMessage>{messages.nothingFound}</MenuMessage>;
+		return <MenuMessage>{options.named ? messages.noneNamed : messages.noneInFolder}</MenuMessage>;
+	}
+	const names = folderNames([...new Set(rows.map(({ session }) => session.cwd))]);
+	const shown = route.screen === "session" ? route.session : undefined;
+	return rows.map(({ session, excerpt, depth }) => {
+		const where = options.paths
+			? shortPath(session.file, info?.home)
+			: inFolder === undefined
+				? (names.get(session.cwd) ?? session.cwd)
+				: undefined;
+		const count = session.messageCount === undefined ? undefined : messages.messageCount(session.messageCount);
+		const hint = [where, excerpt?.replace(/\s+/g, " ").trim() ?? count]
+			.filter((part) => part !== undefined)
+			.join(" · ");
+		return (
+			<MenuResult
+				hint={hint === "" ? undefined : hint}
+				href={hrefOf({ screen: "session", session: session.id })}
+				key={session.id}
+				onContinue={folder === undefined ? undefined : toggleScope}
+				// A fork stands under the session it came from, set in by its depth.
+				title={`${"↳ ".repeat(Math.min(depth, 1))}${"  ".repeat(Math.max(depth - 1, 0))}${titleOf(session)}`}
+				value={session.id}
+			>
+				{session.id === shown ? messages.current : <TimeAgo at={session.modifiedAt} />}
+			</MenuResult>
+		);
+	});
+}
+
+/** The picker's choices under the field: the scope, the order, and only the named ones. */
+function SessionTools() {
+	const [options, setOptions] = useStored(listOptions);
+	const folder = useThisFolder();
+	const named = useId();
+	return (
+		<>
+			{folder === undefined ? null : (
+				<SegmentedControl.Root<ListOptions["scope"]>
+					aria-label={messages.scope}
+					data-session-scope=""
+					density="compact"
+					onValueChange={([scope]) => {
+						if (scope !== undefined) setOptions({ ...options, scope });
+					}}
+					value={[options.scope]}
+				>
+					<SegmentedControl.Item value="folder">{messages.thisFolder}</SegmentedControl.Item>
+					<SegmentedControl.Item value="all">{messages.allFolders}</SegmentedControl.Item>
+				</SegmentedControl.Root>
+			)}
+			<SegmentedControl.Root<ListOptions["sort"]>
+				aria-label={messages.order}
+				data-session-order=""
+				density="compact"
+				onValueChange={([sort]) => {
+					if (sort !== undefined) setOptions({ ...options, sort });
+				}}
+				value={[options.sort]}
+			>
+				{SORTS.map((sort) => (
+					<SegmentedControl.Item key={sort} value={sort}>
+						{messages.sorts[sort]}
+					</SegmentedControl.Item>
+				))}
+			</SegmentedControl.Root>
+			<label className={styles.named} htmlFor={named}>
+				<Checkbox.Root
+					checked={options.named}
+					id={named}
+					onCheckedChange={(checked) => setOptions({ ...options, named: checked })}
+				>
+					<Checkbox.Indicator />
+				</Checkbox.Root>
+				{messages.namedOnly}
+			</label>
+		</>
+	);
 }
 
 /** The session search, as a page of the command menu. */
 export const switchSessionPage: MenuPage = {
 	title: messages.switchSessionChip,
 	placeholder: messages.switchSessionPlaceholder,
+	// Read as the menu draws them: the keys are pi's, which the page learns after it loaded.
+	get hints() {
+		const keys = [
+			{ key: "Tab", does: messages.hintScope },
+			{ key: commandKeys(Rename), does: messages.hintRename },
+			{ key: commandKeys(Delete), does: messages.hintDelete },
+		];
+		return keys.flatMap(({ key, does }) => (key === undefined ? [] : [{ key, does }]));
+	},
+	tools: SessionTools,
 	component: SwitchSessionPage,
 };

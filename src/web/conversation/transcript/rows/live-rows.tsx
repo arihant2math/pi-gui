@@ -7,8 +7,11 @@ import { SyncIcon } from "@earendil-works/elanor-icons-react/sync";
 import { Notice } from "@earendil-works/elanor-react";
 import { memo, useEffect, useState } from "react";
 import { ErrorLine } from "../../../kit/error-line.tsx";
-import { type Server, useServer } from "../../../transport/server.ts";
-import { type ConversationPlace, useConversationPlace } from "../../conversation-place.ts";
+import { offerText, signInOffer } from "../../../settings/providers/auth-errors.ts";
+import { useSignInLink } from "../../../settings/providers/wanted.ts";
+import { useServer } from "../../../transport/server.ts";
+import { useModels } from "../../composer/footer/models.ts";
+import { useConversationPlace } from "../../conversation-place.ts";
 import type { RowOf } from "../../model/rows.ts";
 import { messages } from "../messages.ts";
 import styles from "./rows.module.css";
@@ -19,24 +22,6 @@ const NOTE = {
 	followUp: messages.queuedFollowUp,
 	held: messages.queuedHeld,
 } as const;
-
-/**
- * Takes a queued message out of pi's queue. pi takes back only the whole queue, so the others are queued again as
- * they were. Answers whether the message was still queued.
- */
-async function takeQueued(server: Server, place: ConversationPlace, row: RowOf<"queued">): Promise<boolean> {
-	const { session, conversation } = place;
-	const queue = await server.call("session.clearQueue", { session });
-	const list = row.mode === "steer" ? queue.steering : queue.followUp;
-	const at = list[row.index] === row.text ? row.index : list.indexOf(row.text);
-	if (at >= 0) list.splice(at, 1);
-	for (const text of queue.steering)
-		await server.call("session.prompt", { session, conversation, text, behavior: "steer" });
-	for (const text of queue.followUp) {
-		await server.call("session.prompt", { session, conversation, text, behavior: "followUp" });
-	}
-	return at >= 0;
-}
 
 /** A queued message: faded, its note where the time goes, Edit (back into the draft) and Cancel under it. */
 export const QueuedRow = memo(function QueuedRow({ row }: { readonly row: RowOf<"queued"> }) {
@@ -52,9 +37,14 @@ export const QueuedRow = memo(function QueuedRow({ row }: { readonly row: RowOf<
 		}
 		setTaking(true);
 		try {
-			const queued = await takeQueued(server, place, row);
-			if (!queued) setRefusal(messages.queuedGone);
-			else if (edit) place.composer.current?.insert(row.text);
+			const { text } = await server.call("session.removeQueued", {
+				session: place.session,
+				conversation: place.conversation,
+				kind: row.mode === "steer" ? "steering" : "followUp",
+				index: row.index,
+				text: row.text,
+			});
+			if (edit) place.composer.current?.insert(text);
 		} catch (error) {
 			setRefusal(messages.didntWork(edit ? messages.editQueued : messages.cancelQueued, errorText(error)));
 		} finally {
@@ -89,8 +79,20 @@ const FAILED = {
 	compaction: messages.compactionFailed,
 } as const;
 
+/** pi's own lead of a compaction's failure, which the row's title says already. */
+const OWN_WORDS = /^(?:Compaction|Auto-compaction) failed: /;
+
 /** A failure in the conversation: what failed, and under it what the provider or pi said. */
 export const FailedRow = memo(function FailedRow({ row }: { readonly row: RowOf<"failed"> }) {
+	// An answer that failed for want of a sign-in offers one: it leads to the Providers section.
+	const offer = row.reason === "error" && row.message !== undefined ? signInOffer(row.message) : undefined;
+	const signIn = useSignInLink();
+	const offered = useModels();
+	const provider =
+		offer?.provider === undefined || offered.kind !== "ready"
+			? offer?.provider
+			: (offered.providerNames.get(offer.provider) ?? offer.provider);
+	const words = offer === undefined ? undefined : offerText(offer, provider);
 	return (
 		<Notice.Root className={styles.failure} defaultOpen live={false} semantic="negative">
 			<Notice.Icon />
@@ -99,7 +101,14 @@ export const FailedRow = memo(function FailedRow({ row }: { readonly row: RowOf<
 			) : (
 				<>
 					<Notice.Trigger>{FAILED[row.reason]}</Notice.Trigger>
-					<Notice.Detail>{row.message}</Notice.Detail>
+					{offer === undefined ? null : (
+						<Notice.Actions>
+							<Notice.Action onClick={() => signIn(offer.provider)}>{messages.signIn}</Notice.Action>
+						</Notice.Actions>
+					)}
+					<Notice.Detail>
+						{words ?? (row.reason === "compaction" ? row.message.replace(OWN_WORDS, "") : row.message)}
+					</Notice.Detail>
 				</>
 			)}
 		</Notice.Root>
@@ -121,7 +130,7 @@ export const RetryRow = memo(function RetryRow({ row }: { readonly row: RowOf<"r
 			<Notice.Icon>
 				<SyncIcon />
 			</Notice.Icon>
-			<Notice.Trigger>{messages.answerFailed}</Notice.Trigger>
+			<Notice.Trigger>{row.of === "answer" ? messages.answerFailed : messages.summaryFailed}</Notice.Trigger>
 			<Notice.Count>{messages.tryingAgain(left, retry.attempt, retry.maxAttempts)}</Notice.Count>
 			<Notice.Progress start={start} end={retry.until} />
 			<Notice.Detail>{retry.error}</Notice.Detail>
