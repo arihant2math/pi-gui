@@ -48,7 +48,7 @@ export function layoutOutput(output: OutputItem[]): ContentItem[] {
 }
 
 /** Join adjacent text items, each part on its own line. */
-export function joinText(items: ContentItem[]): ContentItem[] {
+function joinText(items: ContentItem[]): ContentItem[] {
 	const joined: ContentItem[] = [];
 	for (const item of items) {
 		const last = joined.at(-1);
@@ -63,10 +63,7 @@ export function joinText(items: ContentItem[]): ContentItem[] {
  * Over the token budget, the text becomes one item keeping its start and end, followed by the images, and the
  * full text goes to a temp file.
  */
-export function truncateOutput(
-	items: ContentItem[],
-	maxTokens: number,
-): { items: ContentItem[]; fullOutputPath?: string } {
+function truncateOutput(items: ContentItem[], maxTokens: number): { items: ContentItem[]; fullOutputPath?: string } {
 	const combined = items.flatMap((item) => (item.type === "text" ? [item.text] : [])).join("\n");
 	const budget = maxTokens * CHARS_PER_TOKEN;
 	if (combined.length <= budget) return { items };
@@ -88,7 +85,7 @@ export function truncateOutput(
 }
 
 /** Put a label with a temp file path before each image, so later turns can reach its bytes. */
-export function saveImages(items: ContentItem[]): ContentItem[] {
+function saveImages(items: ContentItem[]): ContentItem[] {
 	const labels = new Map<string, string>();
 	return items.flatMap((item) => {
 		if (item.type !== "image") return [item];

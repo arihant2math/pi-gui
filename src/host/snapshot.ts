@@ -75,7 +75,7 @@ export function findBlob(entries: readonly SessionEntry[], blob: string): { mime
 			return image;
 		});
 	}
-	if (!found) throw new Error("That image is not in this session.");
+	if (!found) throw new Error("That image isn't in this session.");
 	return { mimeType: found.mimeType, data: found.data };
 }
 
@@ -85,7 +85,11 @@ function bareModel(provider: string, id: string): ModelRef {
 }
 
 /** What pi's `getSessionStats` counts, for entries no session holds. */
-function statsOf(entries: readonly SessionEntry[], sessionId: string, sessionFile: string | undefined): SessionStats {
+export function statsOf(
+	entries: readonly SessionEntry[],
+	sessionId: string,
+	sessionFile: string | undefined,
+): SessionStats {
 	const stats: SessionStats = {
 		sessionFile,
 		sessionId,
@@ -164,7 +168,7 @@ export function emptyState(): SessionState {
 		speed: { live: undefined, last: undefined },
 		kernel: { running: false, tasks: [] },
 		subagents: [],
-		side: { mode: "contextual", exchanges: 0, busy: false },
+		side: { mode: "contextual", busy: false },
 		canvases: [],
 		diagnostics: [],
 		projectTrusted: false,
@@ -175,7 +179,7 @@ export function emptyState(): SessionState {
 async function readEntries(file: string): Promise<{ header: SessionHeader; manager: SessionManager }> {
 	const entries: FileEntry[] = parseSessionEntries(await readFile(file, "utf8"));
 	const header = entries[0];
-	if (header?.type !== "session") throw new Error("That file is not a pi session.");
+	if (header?.type !== "session") throw new Error("That file isn't a Pi session.");
 	migrateSessionEntries(entries);
 	return { header, manager: SessionManager.inMemory(header.cwd, { id: header.id }, entries) };
 }

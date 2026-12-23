@@ -335,7 +335,7 @@ a.row {
 	background: none;
 }
 
-/* A phone's pick sheet: sized to its choices, the bottom's safe area under them. */
+/* A phone's sheet of rows (a pick's values, a row's menu): sized to its rows, the bottom's safe area under them. */
 .sheet {
 	display: flex;
 	flex-direction: column;
@@ -356,11 +356,15 @@ a.row {
 	background: var(--semantic-color-border-primary);
 }
 
-/* The sheet's title: the row's label, at the rows' inset. */
+/* The sheet's title: the row's label or a session's name, on one line at the rows' inset. */
 .sheetTitle {
+	flex: none;
 	margin: 0;
 	padding-inline: var(--semantic-dimension-space-padding-small);
+	overflow: hidden;
 	font: var(--semantic-typography-heading-app-5);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 /* The one search field: full width, with room around it for its focus ring (a scrolling body would cut it). */

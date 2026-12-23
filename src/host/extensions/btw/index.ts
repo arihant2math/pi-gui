@@ -18,6 +18,7 @@ function chatOf(host: HostContext): SideChat {
 /** The side chat as a feature of the host: the conversation `side`, and the two methods that are its own. */
 export const btw: Feature = {
 	name: "btw",
+	title: "Side chat",
 	extension: (host) => chatOf(host).extension,
 	methods: (host) => ({
 		"session.sideHandoff": async ({ instructions, summarize = false }) => {

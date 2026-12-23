@@ -20,8 +20,8 @@ import { lastFolder } from "../../start/start-folder.ts";
 import { shortPath, useInfo } from "../../stores/info.ts";
 import { useSessionIndex } from "../../stores/session-index.ts";
 import { useServer } from "../../transport/server.ts";
-import { commandKeys, defineCommand, useCommand } from "../commands.ts";
-import { MenuMessage, MenuResult } from "../menu-parts.tsx";
+import { commandKeys, defineCommand, keyCaps, useCommand } from "../commands.ts";
+import { MenuGroup, MenuMessage, MenuResult } from "../menu-parts.tsx";
 import type { MenuPage, MenuPageProps } from "../menu-store.ts";
 import { messages } from "../messages.ts";
 import { type ListedSession, type ListOptions, listMatches, listSessions, SORTS } from "./session-list.ts";
@@ -195,16 +195,16 @@ function SwitchSessionPage({ query, setQuery }: MenuPageProps) {
 			setAct(undefined);
 		};
 		return (
-			<>
-				<MenuResult onPick={() => setAct(undefined)} title={messages.keepSession} value="keep" />
+			<MenuGroup title={messages.deleteTitle(titleOf(act.session))}>
+				<MenuResult onPick={() => setAct(undefined)} title={messages.cancel} value="keep" />
 				<MenuResult
-					hint={messages.deleteHint}
+					hint={messages.deleteText}
 					icon={DeleteIcon}
 					onPick={remove}
-					title={messages.deleteSession(titleOf(act.session))}
+					title={messages.deleteAct}
 					value="delete"
 				/>
-			</>
+			</MenuGroup>
 		);
 	}
 	if (wanted !== "" && found.kind === "failed") return <MenuMessage>{messages.couldntSearch}</MenuMessage>;
@@ -299,11 +299,11 @@ export const switchSessionPage: MenuPage = {
 	// Read as the menu draws them: the keys are pi's, which the page learns after it loaded.
 	get hints() {
 		const keys = [
-			{ key: "Tab", does: messages.hintScope },
+			{ key: keyCaps("tab"), does: messages.hintScope, row: true },
 			{ key: commandKeys(Rename), does: messages.hintRename },
 			{ key: commandKeys(Delete), does: messages.hintDelete },
 		];
-		return keys.flatMap(({ key, does }) => (key === undefined ? [] : [{ key, does }]));
+		return keys.flatMap(({ key, ...hint }) => (key === undefined ? [] : [{ key, ...hint }]));
 	},
 	tools: SessionTools,
 	component: SwitchSessionPage,

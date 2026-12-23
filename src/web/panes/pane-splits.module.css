@@ -135,5 +135,5 @@
 .ghost {
 	pointer-events: none;
 	position: fixed;
-	z-index: 1000;
+	z-index: var(--semantic-number-layer-overlay);
 }

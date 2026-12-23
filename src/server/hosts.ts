@@ -100,7 +100,7 @@ export class Hosts {
 	}
 
 	/** Pass a page's `session.*` request to the session's host and its answer back, both as they are. */
-	async relay(request: Request<keyof SessionMethods>): Promise<Response> {
+	async relay(request: Request<keyof SessionMethods>, page: Page): Promise<Response> {
 		const session = (request.params as { session?: unknown } | null)?.session;
 		const host = typeof session === "string" ? this.find(session) : undefined;
 		if (!host) return { id: request.id, ok: false, error: "That session isn't open." };
@@ -109,7 +109,7 @@ export class Hosts {
 		} catch (error) {
 			return { id: request.id, ok: false, error: (error as Error).message };
 		}
-		return { ...(await host.request(request.method, request.params)), id: request.id };
+		return { ...(await host.request(request.method, request.params, page)), id: request.id };
 	}
 
 	/** Tell every host but the one that caused it that pi's shared state changed. One still starting reads it anyway. */
@@ -155,17 +155,23 @@ export class Hosts {
 
 	private message(host: Host, message: HostMessage): void {
 		switch (message.type) {
-			case "push": {
+			case "push":
 				// What an agent tells the person is for every page, whichever session it shows.
-				const told = (message.push.data as { type?: unknown }).type === "notification";
-				if (told) this.toAll(message.push);
+				if (message.push.data.type === "notification") this.toAll(message.push);
 				else this.tell(host, message.push);
-				if (message.push.event !== "session.replaced") break;
-				const { to } = message.push.data as Events["session.replaced"];
-				if (typeof to !== "string") break;
-				if (host.session !== undefined) this.index.forget(host.session);
-				host.session = to;
+				break;
+			case "replaced": {
+				const from = host.session;
+				const asker = message.request === undefined ? undefined : host.asker(message.request);
+				// The page that asked for the new session goes on to it. The others keep the one they show, which is
+				// opened for them anew. When no page asked (an extension switched by itself), all of them go along.
+				const staying = asker && from !== undefined ? [...host.followers].filter((page) => page !== asker) : [];
+				for (const page of staying) host.followers.delete(page);
+				this.tell(host, push("session.replaced", { to: message.to }, from));
+				if (from !== undefined) this.index.forget(from);
+				host.session = message.to;
 				host.file = undefined;
+				for (const page of staying) void this.reopen(page, from as string);
 				break;
 			}
 			case "summary":
@@ -182,6 +188,11 @@ export class Hosts {
 				if (host.followers.size === 0) void host.stop();
 				break;
 		}
+	}
+
+	/** Open a session again for a page that shows it and whose host went on to another; gone, the page is told so. */
+	private async reopen(page: Page, session: string): Promise<void> {
+		await this.open(page, session).catch(() => page.send(push("session.closed", { error: undefined }, session)));
 	}
 
 	private async pushSnapshot(host: Host): Promise<void> {

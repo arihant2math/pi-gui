@@ -1,0 +1,22 @@
+<!doctype html>
+<!--
+	What the frame of an `html` canvas loads (canvas/html-frame.tsx): a page of its own with a policy of its own,
+	since a document written into the frame's `srcdoc` would run under the app's, which allows no inline script. The
+	pane posts the agent's page (canvas/frame-page.ts), written here in this document's place and under its policy:
+	scripts and styles are inline, pictures and fonts are `data:`, and nothing is fetched, framed or posted.
+	`form-action 'none'` keeps a form nobody handles from going anywhere. The server answers this file sandboxed, so
+	it never runs as the app's origin, whoever opens it.
+-->
+<meta charset="utf-8" />
+<meta
+	http-equiv="Content-Security-Policy"
+	content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'"
+/>
+<script>
+	addEventListener("message", (event) => {
+		if (event.source !== parent || event.data?.piGui !== "page") return;
+		document.open();
+		document.write(event.data.page);
+		document.close();
+	});
+</script>

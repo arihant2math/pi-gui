@@ -12,7 +12,7 @@ defineSessionBuiltin({
 		id: "reload-session",
 		title: messages.reload,
 		icon: RefreshIcon,
-		searchTerms: ["Reload extensions", "Reload themes", "Reload settings"],
+		searchTerms: ["Reload keybindings", "Reload extensions", "Reload themes"],
 	}),
 	slash: { name: "reload", description: messages.reloadSlash },
 	offered: (world) => world.state()?.live === true,

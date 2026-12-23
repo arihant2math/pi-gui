@@ -6,16 +6,25 @@ import { deserialize, serialize } from "node:v8";
 
 /** Calls `receive` with each message that arrives on `socket`, and answers the function that sends one. */
 export function frames<In, Out>(socket: Socket, receive: (message: In) => void): (message: Out) => void {
-	let pending: Buffer = Buffer.alloc(0);
+	let chunks: Buffer[] = [];
+	let bytes = 0;
+	/** How many bytes the next message takes to read: those of its length, then all of it. */
+	let needed = 4;
 	socket.on("data", (chunk: Buffer) => {
-		pending = pending.length === 0 ? chunk : Buffer.concat([pending, chunk]);
-		while (pending.length >= 4) {
-			const end = 4 + pending.readUInt32BE(0);
-			if (pending.length < end) break;
-			const body = pending.subarray(4, end);
-			pending = pending.subarray(end);
+		chunks.push(chunk);
+		bytes += chunk.length;
+		// Joined once they are all here: joining at every read would copy a large message as often as it is read from.
+		if (bytes < needed) return;
+		let pending = Buffer.concat(chunks, bytes);
+		for (;;) {
+			needed = pending.length < 4 ? 4 : 4 + pending.readUInt32BE(0);
+			if (pending.length < needed) break;
+			const body = pending.subarray(4, needed);
+			pending = pending.subarray(needed);
 			receive(deserialize(body));
 		}
+		chunks = [pending];
+		bytes = pending.length;
 	});
 	return (message) => {
 		const body = serialize(message);

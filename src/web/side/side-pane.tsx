@@ -23,14 +23,16 @@ function SidePane({ session }: PaneProps) {
 	const root = useRef<HTMLElement>(null);
 	const focusAsked = useFocusAsked(session);
 	const ready = state !== undefined;
+	const store = useOpenSessions();
+	const refused = useSyncExternalStore(store.subscribe, () => store.read(session)?.unavailable.has("side") === true);
 	useLayoutEffect(() => {
 		if (!focusAsked || !ready) return;
 		takeFocusAsked(session);
 		root.current?.querySelector<HTMLElement>("[data-message]")?.focus({ preventScroll: true });
 	}, [session, focusAsked, ready]);
 	if (state === undefined) {
-		// Without its host a session has no side chat; a short wait for one draws nothing.
-		if (status === "stopped" || status === "failed")
+		// Without its host a session has no side chat, nor where it was refused; a short wait for one draws nothing.
+		if (refused || status === "stopped" || status === "failed")
 			return <Text className={styles.unavailable}>{messages.notAvailable}</Text>;
 		return <output aria-busy="true" aria-label={messages.loading} />;
 	}

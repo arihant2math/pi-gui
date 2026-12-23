@@ -37,7 +37,6 @@
 .code {
 	font: var(--semantic-typography-heading-app-2);
 	font-family: var(--semantic-font-family-code);
-	letter-spacing: 0.08em;
 }
 
 .muted {

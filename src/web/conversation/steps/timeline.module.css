@@ -86,6 +86,11 @@
 
 .item[data-status="running"] > .header > .icon {
 	color: var(--semantic-color-icon-primary);
+}
+
+/* A running step's icon breathes; so does the icon of a call under way in a script's step (`.breathing`). */
+.item[data-status="running"] > .header > .icon,
+.breathing {
 	animation: breathe var(--semantic-transition-pulse-duration) var(--semantic-transition-pulse-timing-function)
 		infinite alternate;
 }
@@ -233,7 +238,8 @@
 		transition: none;
 	}
 
-	.item[data-status="running"] > .header > .icon {
+	.item[data-status="running"] > .header > .icon,
+	.breathing {
 		animation: none;
 	}
 }

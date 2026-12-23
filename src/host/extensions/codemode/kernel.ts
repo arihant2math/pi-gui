@@ -69,9 +69,9 @@ export interface RunOptions {
 	store?: Record<string, unknown>;
 	/** Called with the cell's number before it starts, so its calls can be told apart. */
 	onStart?(cell: number): void;
-	/** What the terminal shows as the cell starts: the script as the person reads it. A typed line has none. */
+	/** What the terminal shows as the cell starts: the script as the person reads it. A line typed there has none. */
 	echo?(cell: number): string;
-	/** A line the person typed: output of earlier cells that arrived late stays for the agent's next cell. */
+	/** What the person typed. Late output of earlier cells stays for the agent's next cell; its own is the terminal's alone. */
 	typed?: boolean;
 }
 
@@ -141,6 +141,8 @@ export class Kernel {
 	#nextCell = 1;
 	#current?: RunningCell;
 	#late = new OutputBuffer();
+	/** The cells that ran lines the person typed. */
+	#typed = new Set<number>();
 	#tasks = new Map<string, HostTask>();
 	#cellTasks = new Map<number, string>();
 	#rpcs = new Map<number, { owner: Owner; controller: AbortController }>();
@@ -185,10 +187,15 @@ export class Kernel {
 	 * Kill the process, and with it every global and background task. It is gone from here on: its running cell and
 	 * its tasks end now, what it still writes is dropped, and the next cell starts another.
 	 */
-	kill(reason = "Kernel was reset") {
+	kill(reason: string) {
 		const child = this.#child;
 		if (!child) return;
-		child.pty.kill("SIGKILL");
+		// The group the pty's process leads, so that what it started ends with it, even if it ignores the hangup.
+		try {
+			process.kill(-child.pty.pid, "SIGKILL");
+		} catch {
+			// Nothing of it is left: it ended, and its exit is yet to be noticed.
+		}
 		// Now, not when the exit is noticed: the host may be on its way out itself.
 		rmSync(child.dir, { recursive: true, force: true });
 		this.#onExit(child, reason);
@@ -196,7 +203,11 @@ export class Kernel {
 
 	/** What the person typed into the terminal. It starts the process when none runs, as a script would. */
 	write(data: string) {
-		this.#start().pty.write(data);
+		const { pty } = this.#start();
+		// The terminal would interrupt every process on it, among them what a background task runs. The kernel alone
+		// is signalled, which stops its script in the foreground, and the line being typed goes (Ctrl+U) as it would.
+		if (data.includes("\x03")) pty.kill("SIGINT");
+		pty.write(data.replaceAll("\x03", "\x15"));
 	}
 
 	/** The size of the terminal the person watches. */
@@ -258,6 +269,7 @@ export class Kernel {
 		if (signal?.aborted) throw new Error("Cancelled");
 		const child = this.#start();
 		const cell = this.#nextCell++;
+		if (options.typed) this.#typed.add(cell);
 		options.onStart?.(cell);
 		const file = join(child.dir, `cell${cell}-${randomUUID()}.ts`);
 		writeFileSync(file, code);
@@ -312,13 +324,17 @@ export class Kernel {
 		}
 	}
 
-	/** Where output of `owner` goes: its running cell, its task, or the late buffer. */
-	#route(owner: Owner): OutputBuffer {
+	/**
+	 * Where output of `owner` goes: its running cell, its task, or the late buffer. Nowhere once a typed line's cell
+	 * is over: what that prints is the terminal's alone.
+	 */
+	#route(owner: Owner): OutputBuffer | undefined {
 		if (owner.kind === "task") return this.#tasks.get(owner.name)?.buffer ?? this.#late;
 		if (owner.kind === "cell") {
 			const task = this.#cellTasks.get(owner.cell);
 			if (task !== undefined) return this.#tasks.get(task)?.buffer ?? this.#late;
-			return this.#current?.cell === owner.cell ? this.#current.buffer : this.#late;
+			if (this.#current?.cell === owner.cell) return this.#current.buffer;
+			return this.#typed.has(owner.cell) ? undefined : this.#late;
 		}
 		return this.#current?.buffer ?? this.#late;
 	}
@@ -331,10 +347,10 @@ export class Kernel {
 		if (child !== this.#child) return;
 		switch (message.t) {
 			case "out":
-				this.#route(message.owner).append(message.kind, message.text);
+				this.#route(message.owner)?.append(message.kind, message.text);
 				break;
 			case "image":
-				this.#route(message.owner).image({ type: "image", data: message.data, mimeType: message.mimeType });
+				this.#route(message.owner)?.image({ type: "image", data: message.data, mimeType: message.mimeType });
 				break;
 			case "store":
 				this.#hooks.onStoreWrite?.(message.key, message.value);
@@ -434,6 +450,7 @@ export class Kernel {
 		}
 		this.#tasks.clear();
 		this.#cellTasks.clear();
+		this.#typed.clear();
 		this.#hooks.onExit?.(reason);
 		this.#hooks.onChanged?.();
 	}

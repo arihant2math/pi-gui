@@ -1,0 +1,44 @@
+/* The intro's cover (start-intro.tsx): the canvas colour over the whole window and above everything the page opens,
+ * the lockup on it where Pi Roam's waits (its middle 45 % down the view), on Pi Roam's unit (1.25rem a cell, 1rem on a
+ * phone). The lockup's symbol and letters wait hidden until the intro hands them over (`data-intro-symbol`,
+ * `data-intro-letters`, intro.tsx): `visibility`, so they keep their place. In the Mac app the window drags from its
+ * title row over the cover as over the page (`--app-region`, app/host-bridge.ts). Leaving, it takes no press. Elanor's
+ * tokens only. */
+
+.cover {
+	--lock: 1.25rem;
+	--app-region: drag;
+	position: fixed;
+	inset: 0;
+	z-index: calc(var(--semantic-number-layer-overlay) + 1);
+	background: var(--semantic-color-background-canvas);
+}
+
+.cover[data-leaving] {
+	pointer-events: none;
+}
+
+.place {
+	position: absolute;
+	inset-block-start: calc(45% - 2 * var(--lock));
+	inset-inline: 0;
+	display: flex;
+	justify-content: center;
+}
+
+.cover:not([data-intro-symbol]) [data-symbol],
+.cover [data-wordmark] path {
+	visibility: hidden;
+}
+
+/* The letters shown so far, P first (the lettering has two). */
+.cover[data-intro-letters="1"] [data-wordmark] path:nth-child(-n + 1),
+.cover[data-intro-letters="2"] [data-wordmark] path {
+	visibility: visible;
+}
+
+@media (width < 48rem) {
+	.cover {
+		--lock: 1rem;
+	}
+}

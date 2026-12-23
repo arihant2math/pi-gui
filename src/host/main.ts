@@ -23,12 +23,19 @@ function send(message: FromHost): void {
 	}
 }
 
+/** How long the session gets to end in order. Whoever stops this process kills it after five seconds. */
+const END_WITHIN = 4000;
+
 let ending = false;
 
-/** Dispose the session and leave. A second call, a signal during the first, changes nothing. */
+/**
+ * Dispose the session and leave. A second call, a signal during the first, changes nothing. A session that does not
+ * end leaves all the same: its stopper may itself be gone by then, and nobody else would ever end this process.
+ */
 async function end(code: number): Promise<void> {
 	if (ending) return;
 	ending = true;
+	setTimeout(() => process.exit(code), END_WITHIN).unref();
 	await host.dispose();
 	process.exit(code);
 }

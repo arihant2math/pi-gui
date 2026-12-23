@@ -8,6 +8,24 @@
 	grid-template-columns: minmax(0, 1fr);
 }
 
+/* In an app window the dialog starts below the titlebar area's row, a viewport's margin under it, not across the
+ * row's foot. */
+.popup {
+	--menu-top: max(
+		var(--semantic-dimension-space-padding-xxxx-large),
+		calc(
+			var(--titlebar-area-y, 0px) +
+			var(--titlebar-area-height, 0px) +
+			var(--semantic-dimension-space-padding-medium)
+		)
+	);
+	inset-block-start: var(--menu-top);
+	max-block-size: min(
+		var(--semantic-dimension-size-max-height-search-dialog),
+		calc(100dvh - var(--menu-top) - var(--semantic-dimension-space-padding-medium))
+	);
+}
+
 /* The field's row reads search icon, chips, query: Elanor draws the icon inside the input's own span, after the
  * chips, so that span gives its parts to the form's row and the icon moves to its start. */
 .form > span:has(> input) {
@@ -96,4 +114,11 @@
 
 .drawer:has(.tools) {
 	grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+
+/* A hint about a row (Tab on a model, on a folder) shows only while such a row is listed, and a foot left with no
+ * hint goes with it. */
+[data-command-menu]:not(:has([data-menu-continue])) .hints [data-menu-row-hint],
+[data-command-menu]:not(:has([data-menu-continue])) .hints:not(:has(> :not([data-menu-row-hint]))) {
+	display: none;
 }

@@ -3,14 +3,7 @@
 // rows that read a context render with it.
 
 import { createContext, type RefObject, use } from "react";
-import type { ImageInput } from "../../protocol/methods.ts";
 import type { ConversationId } from "../../protocol/session.ts";
-
-/** A message the page keeps until a compaction ends: pi takes none while it compacts. */
-export interface HeldSend {
-	text: string;
-	images: ImageInput[];
-}
 
 /** What the transcript asks of the composer. */
 export interface ComposerHandle {
@@ -29,8 +22,6 @@ export interface ConversationPlace {
 	conversation: ConversationId;
 	cwd: string;
 	composer: RefObject<ComposerHandle | null>;
-	/** Takes the held message at `index` out of the page's queue and answers it. */
-	takeHeld(index: number): HeldSend | undefined;
 	/** What Escape does in the empty composer while nothing goes on (pi's double Escape); the feature that has it sets it. */
 	emptyEscape: RefObject<(() => void) | null>;
 }

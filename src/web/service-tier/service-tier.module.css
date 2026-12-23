@@ -3,14 +3,6 @@
  * it (conversation/composer/footer/model-item.module.css). Elanor's tokens only.
  */
 
-/* As wide as its value; it gives way only after the model's name, with the thinking level. */
-.tier {
-	flex: 0 1 auto;
-	min-inline-size: 0;
-	font: var(--semantic-typography-ui-secondary);
-	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
-}
-
 /* The lower tier the last answer was served at, after the chosen one, and a tier's cost in the list: quieter. */
 .served,
 .note {

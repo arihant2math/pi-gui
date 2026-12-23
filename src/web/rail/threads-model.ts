@@ -3,8 +3,8 @@
 // came back, so none moves while it works; below them the settled ones, last settled first, a page at a time.
 
 import type { SessionSummary } from "../../protocol/methods.ts";
-import { canSettle, isSettled } from "../../protocol/settled.ts";
 import { folderNames, type RailInput, type RailSession, row } from "./rail-model.ts";
+import { canSettle, isSettled } from "./settled.ts";
 
 /** Settled's key among the folds and the pages, where a project has its folder: no path, so never a project's. */
 export const SETTLED = "settled";

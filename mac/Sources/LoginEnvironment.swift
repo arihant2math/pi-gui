@@ -13,12 +13,19 @@ nonisolated enum LoginEnvironment {
 	/// What a profile prints before or after the marker is no variable.
 	private static let marker = "__PI_GUI_ENVIRONMENT__"
 
-	/// The login shell's environment; none when the shell has not printed it within half a minute (a profile that
-	/// waits for something: the first time, macOS may ask whether the app may read a folder the profile looks into).
-	@concurrent static func read() async -> [String: String]? {
+	/// Why the shell gave no environment, in words for the person.
+	struct Failure: Error {
+		let words: String
+	}
+
+	/// The login shell's environment. It fails when the shell could not start, ended without printing it, or has not
+	/// printed it within half a minute (a profile that waits for something: the first time, macOS may ask whether the
+	/// app may read a folder the profile looks into).
+	@concurrent static func read() async throws(Failure) -> [String: String] {
 		let shell = Process()
 		let output = Pipe()
-		shell.executableURL = URL(filePath: userShell())
+		let path = userShell()
+		shell.executableURL = URL(filePath: path)
 		shell.arguments = ["-l", "-i", "-c", "printf \(marker); /usr/bin/env -0; printf \(marker)"]
 		// Without what launchd gives the app as an app: the server is no part of the app's job.
 		shell.environment = ProcessInfo.processInfo.environment.filter {
@@ -27,7 +34,9 @@ nonisolated enum LoginEnvironment {
 		shell.standardInput = FileHandle.nullDevice
 		shell.standardOutput = output
 		shell.standardError = FileHandle.nullDevice
-		guard (try? shell.run()) != nil else { return nil }
+		do { try shell.run() } catch {
+			throw Failure(words: "Your shell (\(path)) couldn't start. \(error.localizedDescription)")
+		}
 		// Read as it comes, never waiting for the pipe's end: a program the profile leaves running may hold it open.
 		let reading = output.fileHandleForReading.fileDescriptor
 		_ = fcntl(reading, F_SETFL, O_NONBLOCK)
@@ -43,9 +52,14 @@ nonisolated enum LoginEnvironment {
 			if ended { break }
 			try? await Task.sleep(for: .milliseconds(20))
 		}
+		guard shell.isRunning else {
+			let how = shell.terminationReason == .exit ? "exit status" : "signal"
+			throw Failure(
+				words: "Your shell (\(path)) ended without printing its environment (\(how) \(shell.terminationStatus)).")
+		}
 		// An interactive shell ignores a polite request to end.
 		kill(shell.processIdentifier, SIGKILL)
-		return nil
+		throw Failure(words: "Your shell (\(path)) took too long to start.")
 	}
 
 	/// The environment between the markers of `printed` (`env -0`: `NAME=value` entries, each ended by a NUL), without
@@ -63,7 +77,7 @@ nonisolated enum LoginEnvironment {
 	}
 
 	/// The person's login shell, as the user database names it; zsh, macOS's default, without one.
-	static func userShell() -> String {
+	private static func userShell() -> String {
 		guard let entry = getpwuid(getuid()), let shell = entry.pointee.pw_shell, shell.pointee != 0 else {
 			return "/bin/zsh"
 		}

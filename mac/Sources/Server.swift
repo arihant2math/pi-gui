@@ -2,10 +2,11 @@
 // the Info.plist, written by build-app.sh) as a child process in the person's login environment
 // (LoginEnvironment.swift). It prints its address, the token in it, once it listens. The app writes that address to a
 // file of its own, so a second copy of the app uses the running server rather than starting another: it asks the
-// server named there and takes it when it accepts the address's token. The server stops with the app: told to as the
-// app quits, and by itself when the app is gone without a quit (its standard input, a pipe the app holds, closes).
+// server named there and takes it when it accepts the address's token. The server stops with the app, however the app
+// went: its standard input is a pipe the app holds, and when that closes the server ends its sessions and then itself,
+// in its own time. The app neither signals it nor waits for it, so a quit never cuts that short.
 
-import AppKit
+import Foundation
 import Observation
 
 @Observable
@@ -26,16 +27,12 @@ final class Server {
 	/// The server's process, while this app started the one that runs.
 	@ObservationIgnored private var process: Process?
 	@ObservationIgnored private var isStarting = false
-	@ObservationIgnored private var quitting: (any NSObjectProtocol)?
 
 	/// Where the app keeps the running server's address, for the person alone to read.
 	private static let record = URL.applicationSupportDirectory
 		.appending(path: Bundle.main.bundleIdentifier ?? "pi-gui").appending(path: "server")
 
 	init() {
-		quitting = NotificationCenter.default.addObserver(
-			forName: NSApplication.willTerminateNotification, object: nil, queue: .main
-		) { [weak self] _ in MainActor.assumeIsolated { self?.stop() } }
 		Task { await start() }
 	}
 
@@ -57,8 +54,9 @@ final class Server {
 			state = .failed
 			return
 		}
-		guard let environment = await LoginEnvironment.read() else {
-			lastLines = ["Your shell (\(LoginEnvironment.userShell())) took too long to start."]
+		let environment: [String: String]
+		do { environment = try await LoginEnvironment.read() } catch {
+			lastLines = [error.words]
 			state = .failed
 			return
 		}
@@ -117,20 +115,15 @@ final class Server {
 		state = state == .starting ? .failed : .stopped
 	}
 
-	/// Stops the server this app started and waits for it to end, as the app quits.
-	private func stop() {
-		guard let process, process.isRunning else { return }
-		try? FileManager.default.removeItem(at: Self.record)
-		process.terminate()
-		let patience = Date.now.addingTimeInterval(5)
-		while process.isRunning, .now < patience { usleep(20_000) }
-		if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-	}
-
 	/// Signs in to the server at `url`, its launch link, as a browser opening the link does: the cookie it answers
-	/// with, or none when nothing there takes the link's token (no server, or another program on its port).
+	/// with, or none when nothing there takes the link's token within five seconds (no server, one that is ending
+	/// and listens no more, or another program on its port).
 	static func signIn(at url: URL) async -> HTTPCookie? {
-		let session = URLSession(configuration: .ephemeral)
+		let configuration = URLSessionConfiguration.ephemeral
+		configuration.timeoutIntervalForResource = 5
+		let session = URLSession(configuration: configuration)
+		// A session is kept until it is told to end.
+		defer { session.finishTasksAndInvalidate() }
 		let token = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "token" }
 		guard let token = token?.value, (try? await session.data(from: url)) != nil else { return nil }
 		return session.configuration.httpCookieStorage?.cookies(for: url)?.first { $0.value == token }

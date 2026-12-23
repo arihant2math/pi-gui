@@ -20,8 +20,8 @@ const waiters: (() => void)[] = [];
 const calls: { method: string; args: unknown }[] = [];
 /** What the terminal showed. */
 let shown = "";
-/** How many typed lines have run. */
-let typed = 0;
+/** What a call of the tool "gate" waits for. */
+const gate = Promise.withResolvers<void>();
 
 const wake = () => {
 	for (const waiter of waiters.splice(0)) waiter();
@@ -44,6 +44,7 @@ const kernel: Kernel = new Kernel({
 					});
 				});
 			}
+			if (name === "gate") await gate.promise;
 			if (name === "map") return new Map([["bytes", new Uint8Array([1, 2, 3])]]);
 			return `echo:${toolArgs?.text ?? ""}`;
 		},
@@ -55,15 +56,10 @@ const kernel: Kernel = new Kernel({
 			shown += data;
 			wake();
 		},
-		onLine: (code) =>
-			void kernel.run(code, { timeoutMs: 5_000 }).then(() => {
-				typed++;
-				wake();
-			}),
 	},
 });
 
-after(() => kernel.kill());
+after(() => kernel.kill("The tests are over"));
 
 async function until<T>(read: () => T | undefined): Promise<T> {
 	for (;;) {
@@ -94,17 +90,6 @@ const run = async (code: string, timeoutMs = 5_000, signal?: AbortSignal) => {
 /** The kernels' directories in the temporary directory. */
 const kernelDirs = () => readdirSync(tmpdir()).filter((name) => name.startsWith("pi-gui-kernel-"));
 
-test("exports persist across cells, plain consts don't; TypeScript runs; an error fails the cell", async () => {
-	const first = await run(`export const kept: number = 41; const local = 1; console.log("hi")`);
-	assert.equal(first.status, "ok");
-	assert.equal(first.text, "hi\n");
-	assert.equal((await run(`console.log(kept + 1, typeof local)`)).text, "42 undefined\n");
-	const failed = await run(`console.log("before"); throw new Error("boom")`);
-	assert.equal(failed.status, "error");
-	assert.equal(failed.text, "before\n");
-	assert.match(failed.error!, /boom/);
-});
-
 test("the terminal shows output as it is written, in colours; the agent's copy is plain", async () => {
 	const from = shown.length;
 	const result = await run(
@@ -129,24 +114,15 @@ test("a child process with inherited stdio gets the terminal", async () => {
 	assert.equal(result.text, "", "what such a child writes is the person's alone");
 });
 
-test("a typed line runs as a cell and shows its value", async () => {
-	const from = shown.length;
-	kernel.write("kept * 2\r");
-	await showing("82", from);
-	assert.ok(stripVTControlCharacters(shown.slice(from)).startsWith("kept * 2\r\n"), "the terminal echoes the line");
-	kernel.write("export const typed = 7\r");
-	await until(() => (typed === 2 ? true : undefined));
-	assert.equal((await run(`console.log(typed)`)).text, "7\n");
-});
-
-test("Ctrl+C stops the script in the foreground and keeps the kernel", async () => {
+test("Ctrl+C stops the script in the foreground and keeps the kernel, with what else it runs", async () => {
+	await run(`import { spawn } from "node:child_process";\nexport const left = spawn("sleep", ["30"])`);
 	const pending = run(`await tools.slow({ ms: 10000 })`, 20_000);
 	await until(() => ((calls.at(-1)?.args as { name?: string } | undefined)?.name === "slow" ? true : undefined));
 	kernel.write("\x03");
 	const result = await pending;
 	assert.equal(result.status, "aborted");
 	assert.match(result.error!, /Ctrl\+C/);
-	assert.equal((await run(`console.log(kept)`)).text, "41\n");
+	assert.equal((await run(`console.log(left.signalCode); left.kill()`)).text, "null\n");
 });
 
 test("calls go through the host, with values only a structured clone carries", async () => {
@@ -193,35 +169,14 @@ test("background tasks report their value and their own output", async () => {
 	assert.equal((await run(`console.log((await p).answer)`)).text, "42\n");
 });
 
-test("a cell past its timeout moves to the background", async () => {
-	const result = await run(
-		`console.log("start"); await new Promise((r) => setTimeout(r, 600)); console.log("end"); export const late = "yes"`,
-		200,
-	);
-	assert.equal(result.status, "backgrounded");
-	assert.match(result.task!, /^cell\d+$/);
-	assert.equal(result.text, "start\n");
-	const task = await report(result.task!);
-	assert.equal(task.status, "ok");
-	assert.equal(out(task.output), "end\n");
-	assert.equal((await run(`console.log(late)`)).text, "yes\n");
-});
-
 test("output after a cell ends shows up with the next cell", async () => {
-	await run(`setTimeout(() => console.log("stray"), 100)`);
-	await new Promise((resolve) => setTimeout(resolve, 300));
+	const from = shown.length;
+	await run(`tools.gate({}).then(() => console.log("stray"))`);
+	gate.resolve();
+	await showing("stray", from);
 	const next = await run(`console.log("next")`);
 	assert.equal(next.late, "stray\n");
 	assert.equal(next.text, "next\n");
-});
-
-test("the host lists and cancels tasks, and a cancelled task's calls stop", async () => {
-	await run(`background("held", () => tools.slow({ ms: 10000 }))`);
-	assert.ok(kernel.tasks.some((task) => task.name === "held"));
-	assert.equal(kernel.taskOf({ kind: "task", name: "held" }), "held");
-	assert.equal(kernel.cancel("held"), true);
-	assert.equal((await report("held")).status, "cancelled");
-	assert.equal(kernel.cancel("held"), false);
 });
 
 test("aborting a cell keeps the kernel", async () => {
@@ -229,10 +184,10 @@ test("aborting a cell keeps the kernel", async () => {
 	const pending = run(`await tools.slow({ ms: 10000 })`, 20_000, controller.signal);
 	setTimeout(() => controller.abort(), 200);
 	assert.equal((await pending).status, "aborted");
-	assert.equal((await run(`console.log(typeof kept)`)).text, "number\n");
+	assert.equal((await run(`console.log(typeof left)`)).text, "object\n");
 });
 
-test("text(), return and exit(); return works alongside imports and exports", async () => {
+test("text(), return, exit() and a thrown error; return works alongside imports and exports", async () => {
 	const result = await run(`text("a"); text({ b: 1 }); console.log("log"); return [1, 2]`);
 	assert.equal(result.status, "ok");
 	assert.deepEqual(texts(result.output), ["a", '{"b":1}', "[1,2]"]);
@@ -242,6 +197,10 @@ test("text(), return and exit(); return works alongside imports and exports", as
 	const exited = await run(`console.log("before"); exit(); console.log("after")`);
 	assert.equal(exited.status, "ok");
 	assert.equal(exited.text, "before\n");
+	const failed = await run(`console.log("before"); throw new Error("boom")`);
+	assert.equal(failed.status, "error");
+	assert.equal(failed.text, "before\n");
+	assert.match(failed.error!, /boom/);
 	const both = await run(
 		`export const both = 1;\nexport function twice(n: number) { return n * 2 }\nconst hidden = 3;\nexport { hidden as shown };\nreturn "done"`,
 	);
@@ -266,7 +225,7 @@ test("store() and load()", async () => {
 			["kept", undefined],
 		]);
 	} finally {
-		storeKernel.kill();
+		storeKernel.kill("The test is over");
 	}
 });
 
@@ -276,7 +235,7 @@ test("a blocked event loop gets the kernel killed, and the next cell starts fres
 	assert.equal(result.status, "killed");
 	assert.match(result.error!, /blocked/);
 	assert.equal((await report("doomed")).status, "killed");
-	assert.equal((await run(`console.log(typeof kept)`)).text, "undefined\n");
+	assert.equal((await run(`console.log(typeof left)`)).text, "undefined\n");
 });
 
 test("a kernel's files live in the temporary directory and go with it; a dead host's are removed", async () => {
@@ -288,6 +247,6 @@ test("a kernel's files live in the temporary directory and go with it; a dead ho
 	const mine = kernelDirs().filter((name) => name.startsWith(`pi-gui-kernel-${process.pid}-`));
 	assert.equal(mine.length, 2, "one per running kernel");
 	assert.deepEqual(readdirSync(join(tmpdir(), mine[0])), [], "a cell's file is gone once it ran");
-	other.kill();
+	other.kill("The test is over");
 	assert.equal(kernelDirs().filter((name) => name.startsWith(`pi-gui-kernel-${process.pid}-`)).length, 1);
 });

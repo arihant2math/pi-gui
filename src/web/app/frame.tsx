@@ -12,7 +12,7 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { defineCommand, useCommand } from "../commands/commands.ts";
 import { stored, useStored } from "../kit/stored.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
-import { ConnectionStatus } from "./connection.tsx";
+import { ConnectionStatus, ServerRestarted } from "./connection.tsx";
 import styles from "./frame.module.css";
 import { messages } from "./messages.ts";
 import { useRailWidth } from "./rail-width.ts";
@@ -81,8 +81,9 @@ export function AppFrame({
 						</IconButton>
 					) : null}
 					{hidden && title !== undefined ? <span className={styles.title}>{title}</span> : null}
+					<ConnectionStatus />
 				</div>
-				<ConnectionStatus />
+				<ServerRestarted />
 				<div className={styles.screen}>{children}</div>
 			</main>
 			{narrow ? (

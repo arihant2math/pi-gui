@@ -20,7 +20,6 @@ import { type MessageAction, UserMessage } from "./user-row.tsx";
 const NOTE = {
 	steer: messages.queuedSteer,
 	followUp: messages.queuedFollowUp,
-	held: messages.queuedHeld,
 } as const;
 
 /** A queued message: faded, its note where the time goes, Edit (back into the draft) and Cancel under it. */
@@ -30,11 +29,6 @@ export const QueuedRow = memo(function QueuedRow({ row }: { readonly row: RowOf<
 	const [taking, setTaking] = useState(false);
 	const [refusal, setRefusal] = useState<string>();
 	const take = async (edit: boolean) => {
-		if (row.mode === "held") {
-			const held = place.takeHeld(row.index);
-			if (edit && held !== undefined) place.composer.current?.insert(held.text);
-			return;
-		}
 		setTaking(true);
 		try {
 			const { text } = await server.call("session.removeQueued", {
@@ -46,7 +40,7 @@ export const QueuedRow = memo(function QueuedRow({ row }: { readonly row: RowOf<
 			});
 			if (edit) place.composer.current?.insert(text);
 		} catch (error) {
-			setRefusal(messages.didntWork(edit ? messages.editQueued : messages.cancelQueued, errorText(error)));
+			setRefusal((edit ? messages.couldntEditQueued : messages.couldntCancelQueued)(errorText(error)));
 		} finally {
 			setTaking(false);
 		}

@@ -46,7 +46,8 @@ final class Downloads: NSObject, WKNavigationDelegate, WKDownloadDelegate {
 	}
 
 	/// A new file in the Downloads folder under the name WebKit suggests, numbered as Finder numbers a second one
-	/// (`notes 2.md`): WebKit writes only into a file that does not exist yet.
+	/// (`notes 2.md`): WebKit writes only into a file that does not exist yet. A name a download under way was given
+	/// counts as taken before its file is there, so no two share one and a failed one removes only its own.
 	func download(
 		_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String
 	) async -> URL? {
@@ -56,7 +57,7 @@ final class Downloads: NSObject, WKNavigationDelegate, WKDownloadDelegate {
 		let ending = name.pathExtension.isEmpty ? "" : ".\(name.pathExtension)"
 		var file = folder.appending(path: suggestedFilename)
 		var number = 2
-		while FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
+		while files.values.contains(file) || FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
 			file = folder.appending(path: "\(name.deletingPathExtension) \(number)\(ending)")
 			number += 1
 		}

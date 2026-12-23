@@ -76,7 +76,6 @@ function Group({ group }: { group: ResourceGroup }) {
 	return (
 		<>
 			<RowHeading>{messages.groups[group.id]}</RowHeading>
-			{group.id === "extensions" ? <RowNote>{messages.extensionsFixed}</RowNote> : null}
 			{group.id === "context" && group.rows.length === 0 ? <RowNote>{messages.noContextFiles}</RowNote> : null}
 			{group.rows.length === 0 ? null : (
 				<RowList>

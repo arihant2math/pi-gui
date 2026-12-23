@@ -27,9 +27,9 @@ export const messages = {
 	newSession: "New session",
 	openSettings: "Open settings",
 	toggleRail: "Show or hide the sidebar",
-	couldntOpen: "Couldn't open the session.",
+	couldntOpen: (why: string | undefined) => `Couldn't open the session.${why === undefined ? "" : ` ${why}`}`,
 	retry: "Retry",
 	loadingSession: "Loading the session…",
-	sessionStopped: (why: string) => `The session stopped: ${why}`,
+	sessionStopped: "The session stopped unexpectedly",
 	startAgain: "Start again",
 };

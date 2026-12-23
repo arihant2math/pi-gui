@@ -19,9 +19,9 @@ async function side(host: TestHost, match: (event: SessionEvent) => boolean): Pr
 	}
 }
 
-/** Wait until the side chat has answered `count` questions. */
-function answered(host: TestHost, count: number): Promise<SessionEvent> {
-	return side(host, (event) => event.type === "state" && event.patch.side?.exchanges === count);
+/** Wait until the side chat is done with what it was asked. */
+function answered(host: TestHost): Promise<SessionEvent> {
+	return side(host, (event) => event.type === "state" && event.patch.side?.busy === false);
 }
 
 function texts(entries: SessionEntry[], role: "user" | "assistant"): string[] {
@@ -56,10 +56,9 @@ test("a side question is answered during a main run, with the main conversation'
 		assert.deepEqual(await host.request("session.prompt", { conversation: "side", text: "What is the word?" }), {
 			disposition: "started",
 		});
-		await answered(host, 1);
+		await answered(host);
 		const main = await host.request("session.snapshot", {});
 		assert.equal(main.state.activity.running, true, "the main run goes on");
-		assert.equal(main.state.side.exchanges, 1);
 
 		const request = host.requests()[2];
 		assert.match(said(request), /The secret word is heron\./, "the side session read the main branch");
@@ -89,7 +88,8 @@ test("a side question is answered during a main run, with the main conversation'
 		});
 		assert.equal(typeof timestamp, "number");
 		assert.equal(typeof api, "string");
-		assert.equal(typeof (usage as { totalTokens: number }).totalTokens, "number");
+		const { totalTokens } = usage as { totalTokens: number };
+		assert.equal(snapshot.state.stats.tokens.total, totalTokens, "the side chat's stats count its thread alone");
 
 		// Another host opens the file: the thread is there again.
 		const copy = readFileSync(file as string, "utf8");
@@ -101,7 +101,6 @@ test("a side question is answered during a main run, with the main conversation'
 			const again = await reopened.request("session.snapshot", { conversation: "side" });
 			assert.match(texts(again.entries, "user").join(), /What is the word\?/);
 			assert.match(texts(again.entries, "assistant").join(), /Heron\./);
-			assert.equal(again.state.side.exchanges, 1);
 		} finally {
 			await reopened.stop();
 		}
@@ -114,7 +113,7 @@ test("a hand-over reaches the main conversation as a follow-up of its run, and t
 	const host = await startHost({ tokensPerSecond: 100, replies: [says("Use a queue."), says(LONG), says("Done.")] });
 	try {
 		await host.request("session.prompt", { conversation: "side", text: "How would you do it?" });
-		await answered(host, 1);
+		await answered(host);
 		await host.request("session.prompt", { text: "Start." });
 		await host.until((event) => event.type === "agent" && event.event.type === "message_update");
 
@@ -123,7 +122,6 @@ test("a hand-over reaches the main conversation as a follow-up of its run, and t
 			"Here is a side conversation I had. Do it that way.\n\nUser: How would you do it?\nAssistant: Use a queue.";
 		const { state } = await host.request("session.snapshot", {});
 		assert.deepEqual(state.queue.followUp, [message], "it waits for the run going on");
-		assert.equal(state.side.exchanges, 0);
 		const emptied = await host.request("session.snapshot", { conversation: "side" });
 		assert.deepEqual(emptied.entries, []);
 
@@ -139,12 +137,18 @@ test("a hand-over reaches the main conversation as a follow-up of its run, and t
 	}
 });
 
-test("a summary is handed to an idle main conversation as a message that starts a run", async () => {
-	const host = await startHost({ replies: [says("Use a queue."), says("A queue was chosen."), says("Done.")] });
+test("a summary is handed to an idle main conversation and starts a run; a question asked meanwhile comes back", async () => {
+	const replies: Reply[] = [says("Use a queue."), says("A queue was chosen."), says("Done.")];
+	const host = await startHost({ tokensPerSecond: 20, replies });
 	try {
 		await host.request("session.prompt", { conversation: "side", text: "How would you do it?" });
-		await answered(host, 1);
-		await host.request("session.sideHandoff", { summarize: true });
+		await answered(host);
+		const handed = host.request("session.sideHandoff", { summarize: true });
+		const meanwhile = await host.request("session.prompt", { conversation: "side", text: "And then?" });
+		assert.equal(meanwhile.disposition, "queued", "a question asked meanwhile waits for the hand-over");
+		await handed;
+		const back = await side(host, (event) => event.type === "editor");
+		assert.deepEqual(back.type === "editor" && [back.op, back.text], ["paste", "And then?"]);
 		await host.agent("agent_settled");
 
 		const summary = host.requests()[1];
@@ -173,7 +177,7 @@ test("questions wait their turn, and a model of the side chat's own answers them
 		assert.equal(waiting.state.model?.id, "faux-2");
 		assert.deepEqual(waiting.state.queue.followUp, ["Two?"]);
 
-		await answered(host, 2);
+		await answered(host);
 		await host.request("session.setModel", { conversation: "side", provider: "faux", id: "faux-1", persist: false });
 		const { entries } = await host.request("session.snapshot", {});
 		const thread = custom(entries, "btw-thread-entry") as { question: string; model: string }[];
@@ -274,7 +278,7 @@ test("a thread pi-btw wrote in a terminal is restored, goes on without the main 
 	});
 	try {
 		const restored = await host.request("session.snapshot", { conversation: "side" });
-		assert.deepEqual(restored.state.side, { mode: "tangent", exchanges: 2, busy: false });
+		assert.deepEqual(restored.state.side, { mode: "tangent", busy: false });
 		assert.deepEqual(texts(restored.entries, "user"), ["First?", "Second?"].map(asText));
 		const answers = restored.entries.filter(
 			(entry) => entry.type === "message" && entry.message.role === "assistant",
@@ -282,7 +286,7 @@ test("a thread pi-btw wrote in a terminal is restored, goes on without the main 
 		assert.match(JSON.stringify(answers[0]), /Thinking it over\..*First\./);
 
 		await host.request("session.prompt", { conversation: "side", text: "Third?" });
-		await answered(host, 3);
+		await answered(host);
 		const [request] = host.requests();
 		assert.doesNotMatch(said(request), /Build the parser/, "a tangent reads nothing of the main conversation");
 		assert.match(said(request), /Continue this thread\..*First\?.*First\..*Second\?.*Second\..*Third\?/);
@@ -290,10 +294,31 @@ test("a thread pi-btw wrote in a terminal is restored, goes on without the main 
 		await host.request("session.sideReset", {});
 		const reset = await host.request("session.snapshot", { conversation: "side" });
 		assert.deepEqual(reset.entries, []);
-		assert.deepEqual(reset.state.side, { mode: "contextual", exchanges: 0, busy: false });
+		assert.deepEqual(reset.state.side, { mode: "contextual", busy: false });
 		const { entries } = await host.request("session.snapshot", {});
 		assert.equal((custom(entries, "btw-thread-reset").at(-1) as { mode: string }).mode, "contextual");
 		assert.deepEqual(texts(entries, "user"), [asText("Build the parser.")], "the main conversation is as it was");
+	} finally {
+		await host.stop();
+	}
+});
+
+test("stopping a summary hands nothing over and keeps the thread", async () => {
+	const host = await startHost({
+		tokensPerSecond: 50,
+		replies: [says(LONG)],
+		prepare: ({ cwd }) => writeFileSync(join(cwd, "session.jsonl"), sessionWithThread(cwd)),
+		start: (cwd) => ({ kind: "open", file: join(cwd, "session.jsonl") }),
+	});
+	try {
+		const handed = host.request("session.sideHandoff", { summarize: true });
+		await side(host, (event) => event.type === "state" && event.patch.activity?.running === true);
+		await host.request("session.abort", { conversation: "side" });
+		await assert.rejects(handed, /The summary was stopped\./);
+		const { entries } = await host.request("session.snapshot", { conversation: "side" });
+		assert.deepEqual(texts(entries, "user"), ["First?", "Second?"].map(asText));
+		const main = await host.request("session.snapshot", {});
+		assert.deepEqual(texts(main.entries, "user"), [asText("Build the parser.")]);
 	} finally {
 		await host.stop();
 	}

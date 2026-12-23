@@ -7,6 +7,7 @@
 import { Dropdown } from "@earendil-works/elanor-react";
 import { memo } from "react";
 import type { ServiceTier } from "../../protocol/session.ts";
+import model from "../conversation/composer/footer/model-item.module.css";
 import { useReturnFocus } from "../conversation/composer/footer/return-focus.ts";
 import { useFooterHost } from "../conversation/composer/footer-host.ts";
 import { defineFooterItem, type FooterItemProps } from "../conversation/composer/footer-items.ts";
@@ -51,7 +52,7 @@ const PickTier = memo(function PickTier({ session, tier }: { session: string; ti
 		>
 			<Dropdown.Trigger
 				aria-label={lower === undefined ? messages.picked(chosen) : messages.pickedServed(chosen, lower)}
-				className={styles.tier}
+				className={model.thinking}
 				data-service-tier-picker=""
 				density="compact"
 				ref={focus.trigger}

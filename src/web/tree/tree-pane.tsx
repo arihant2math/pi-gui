@@ -156,9 +156,7 @@ const Tree = memo(function Tree(props: {
 				const hold = holdOf(session);
 				hold?.server
 					.call("session.setLabel", { session, entryId: id, label })
-					.catch((error: unknown) =>
-						latest.current.steps.say(id, messages.couldnt(messages.labelField, errorText(error)), true),
-					);
+					.catch((error: unknown) => latest.current.steps.say(id, messages.couldntLabel(errorText(error)), true));
 			},
 			endLabel: () => {
 				setLabeling(undefined);
@@ -176,7 +174,7 @@ const Tree = memo(function Tree(props: {
 			if (text === undefined) return say(id, messages.nothingToCopy);
 			navigator.clipboard.writeText(text).then(
 				() => say(id, messages.copied),
-				(error: unknown) => say(id, messages.couldnt(messages.copyText, errorText(error)), true),
+				(error: unknown) => say(id, messages.couldntCopy(errorText(error)), true),
 			);
 		},
 		[entryOf],

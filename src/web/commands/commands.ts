@@ -112,6 +112,12 @@ export function useCommandKeys(command: Command): string | undefined {
 	return useSyncExternalStore(subscribe, () => commandKeys(command));
 }
 
+/** `keys` (a key as declarations write it: "tab", "mod+k") written for people on this device: "⇥", "⌘K", "Ctrl+K". */
+export function keyCaps(keys: string): string {
+	const parsed = parseKey(keys);
+	return parsed.kind === "key" ? keyLabel(parsed.steps, appleDevice()) : keys;
+}
+
 /** A command's first key in effect, written for people. */
 export function commandKeys(command: Command): string | undefined {
 	const first = keyBindings().get(command.id)?.[0];

@@ -29,7 +29,7 @@ export function ConversationFailed({ text, onRetry }: { readonly text: string; r
 					{text}
 				</Text>
 				{onRetry === undefined ? null : (
-					<Button hierarchy="secondary" density="compact" onClick={onRetry}>
+					<Button hierarchy="secondary" onClick={onRetry}>
 						{messages.retry}
 					</Button>
 				)}

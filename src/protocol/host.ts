@@ -38,8 +38,11 @@ export interface SubagentStart {
 	appendSystemPrompt: string[];
 	/** How many agents stand between it and the person's session, itself included. */
 	depth: number;
-	/** Whether its folder's own pi resources load: its parent's decision. */
-	trusted: boolean;
+	/**
+	 * Whether its folder's own pi resources load, where its parent decides that: in the parent's own folder and in a
+	 * worktree made of it. Any other folder is trusted as the person saved for it, and not when they saved nothing.
+	 */
+	trusted: boolean | undefined;
 	prompt: string;
 }
 
@@ -60,7 +63,9 @@ export type FromHost =
 	/** The session is ready to take requests. */
 	| { type: "ready"; session: string; file: string | undefined; cwd: string }
 	| { type: "response"; response: Response<keyof SessionMethods> }
-	| { type: "push"; push: Push<"session.event" | "session.replaced"> }
+	| { type: "push"; push: Push<"session.event"> }
+	/** The host replaced its session by another (a fork, a clone, a switch). `request`: the request that had it do so. */
+	| { type: "replaced"; to: string; request: number | undefined }
 	/** What the index shows of this session changed: its name, its status, its file once written. */
 	| { type: "summary"; summary: Partial<SessionSummary> & { id: string } }
 	/** The host changed settings, a sign-in or the model list; the server tells the others. */

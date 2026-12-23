@@ -94,4 +94,4 @@ const extension =
 	};
 
 /** The tokens per second feature. */
-export const tokenSpeed: Feature = { name: "token-speed", extension };
+export const tokenSpeed: Feature = { name: "token-speed", title: "Speed", extension };

@@ -40,10 +40,10 @@ function isFromHost(value: unknown): value is FromHost {
 		}
 		case "push": {
 			const push = record(message.push);
-			return (
-				(push?.event === "session.event" || push?.event === "session.replaced") && record(push.data) !== undefined
-			);
+			return push?.event === "session.event" && record(push.data) !== undefined;
 		}
+		case "replaced":
+			return typeof message.to === "string" && ["number", "undefined"].includes(typeof message.request);
 		case "summary":
 			return typeof record(message.summary)?.id === "string";
 		case "changed":
@@ -69,7 +69,10 @@ export class Host {
 	stopping = false;
 	private readonly child: ChildProcess;
 	private readonly exited: Promise<void>;
-	private readonly waiting = new Map<number, (response: Response<keyof SessionMethods>) => void>();
+	private readonly waiting = new Map<
+		number,
+		{ page: Page | undefined; answer: (response: Response<keyof SessionMethods>) => void }
+	>();
 	private readonly tail: string[] = [];
 	private nextId = 1;
 	private over = false;
@@ -99,7 +102,7 @@ export class Host {
 		this.child.on("message", (message) => {
 			if (!isFromHost(message)) return;
 			if (message.type === "response") {
-				this.waiting.get(message.response.id)?.(message.response);
+				this.waiting.get(message.response.id)?.answer(message.response);
 				this.waiting.delete(message.response.id);
 			} else if (message.type === "ready") {
 				this.session = message.session;
@@ -115,7 +118,7 @@ export class Host {
 			this.over = true;
 			const error = this.stopping || failure === undefined ? undefined : this.tail.join("\n") || failure;
 			ready.reject(new Error(error ?? "The session was closed."));
-			for (const [id, answer] of this.waiting) answer({ id, ok: false, error: "The session stopped." });
+			for (const [id, { answer }] of this.waiting) answer({ id, ok: false, error: "The session stopped." });
 			this.waiting.clear();
 			exited.resolve();
 			listener.exit(this, error);
@@ -132,14 +135,23 @@ export class Host {
 		if (this.child.connected) this.child.send(message, () => {});
 	}
 
-	/** Ask the host; the answer is the host's own, or an error when the host ends first. */
-	request<M extends keyof SessionMethods>(method: M, params: SessionMethods[M]["params"]): Promise<Response<M>> {
+	/** Ask the host, for `page` when one asks; the answer is the host's own, or an error when the host ends first. */
+	request<M extends keyof SessionMethods>(
+		method: M,
+		params: SessionMethods[M]["params"],
+		page?: Page,
+	): Promise<Response<M>> {
 		const id = this.nextId++;
 		if (this.over) return Promise.resolve({ id, ok: false, error: "The session stopped." });
 		return new Promise((resolve) => {
-			this.waiting.set(id, resolve as (response: Response<keyof SessionMethods>) => void);
+			this.waiting.set(id, { page, answer: resolve as (response: Response<keyof SessionMethods>) => void });
 			this.send({ type: "request", request: { id, method, params } });
 		});
+	}
+
+	/** The page whose request, not yet answered, the host numbers `request`. */
+	asker(request: number): Page | undefined {
+		return this.waiting.get(request)?.page;
 	}
 
 	/** Ask the host and take the result, throwing the host's words when it fails. */

@@ -10,7 +10,7 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, ImageContent, TextContent, ToolCall, ToolResultMessage } from "@earendil-works/pi-ai";
 import type { Activity, SessionEntry } from "../../../protocol/session.ts";
 import { branchOf } from "./branch.ts";
-import { answerOf, branchSummaryText, imagesOf, skillOf, textOf } from "./content.ts";
+import { answerOf, branchSummaryText, imagesOf, saidOf, skillOf, textOf } from "./content.ts";
 import type { KeptValues } from "./kept.ts";
 import { cacheMisses, droppedReasoning, NO_NOTICES, type Notice, type NoticeChoice, summaryCost } from "./notices.ts";
 import { parsePartialJson } from "./partial-json.ts";
@@ -173,8 +173,8 @@ export type Row =
 	| {
 			readonly kind: "queued";
 			readonly key: string;
-			/** How it waits: to steer the run, to follow it, or in the page until a compaction ends. */
-			readonly mode: "steer" | "followUp" | "held";
+			/** How it waits: to steer the run, or to follow it. */
+			readonly mode: "steer" | "followUp";
 			readonly index: number;
 			readonly text: string;
 	  };
@@ -185,7 +185,12 @@ export type RowOf<K extends Row["kind"]> = Extract<Row, { readonly kind: K }>;
 const NO_CONTENT: readonly (TextContent | ImageContent)[] = [];
 const NO_CALLS: readonly Call[] = [];
 const NO_STEPS: readonly Step[] = [];
-const NO_HELD: readonly string[] = [];
+
+/** The message entry after the one at `index`: between a failed answer and its retry pi notes a context edit. */
+function messageAfter(branch: readonly SessionEntry[], index: number): SessionEntry | undefined {
+	for (let at = index + 1; at < branch.length; at++) if (branch[at]?.type === "message") return branch[at];
+	return undefined;
+}
 
 /** The id of the thought of the answer that began at `at`: the same while it is written and once it is an entry. */
 export function thoughtId(at: number): string {
@@ -193,18 +198,17 @@ export function thoughtId(at: number): string {
 }
 
 /**
- * The transcript's rows for `state` at `detail`. `held` are messages the page keeps until a compaction ends, `notices`
- * which of pi's notices show. `kept` gives unchanged rows and steps their objects back; it changes nothing else.
+ * The transcript's rows for `state` at `detail`. `notices` says which of pi's notices show. `kept` gives unchanged
+ * rows and steps their objects back; it changes nothing else.
  */
 export function conversationRows(
 	state: ConversationState,
 	detail: Detail,
 	kept: KeptValues,
-	held: readonly string[] = NO_HELD,
 	notices: NoticeChoice = NO_NOTICES,
 ): readonly Row[] {
 	const pass = new Pass(state, detail, kept, notices);
-	const rows = pass.rows(held);
+	const rows = pass.rows();
 	kept.sweep();
 	return rows;
 }
@@ -245,7 +249,7 @@ class Pass {
 		this.#notices = notices;
 	}
 
-	rows(held: readonly string[]): readonly Row[] {
+	rows(): readonly Row[] {
 		const state = this.#state;
 		const { activity, queue, ui } = state.session;
 		const branch = branchOf(state.entries, state.leafId);
@@ -267,7 +271,7 @@ class Pass {
 			);
 		}
 		this.#push("edge", [], (key) => ({ kind: "edge", key }));
-		for (const [index, entry] of branch.entries()) this.#entry(entry, branch[index + 1]);
+		for (const [index, entry] of branch.entries()) this.#entry(entry, messageAfter(branch, index));
 		if (state.streaming !== undefined) this.#assistant(state.streaming, true, false);
 		this.#changes();
 		this.#flush(activity.running);
@@ -339,9 +343,6 @@ class Pass {
 		for (const [index, text] of queue.followUp.entries()) {
 			this.#push(`q:followUp:${index}`, [text], (key) => ({ kind: "queued", key, mode: "followUp", index, text }));
 		}
-		for (const [index, text] of held.entries()) {
-			this.#push(`q:held:${index}`, [text], (key) => ({ kind: "queued", key, mode: "held", index, text }));
-		}
 		const failure = state.failure;
 		if (failure !== undefined) {
 			this.#push("fail:compaction", [failure], (key) => ({
@@ -362,6 +363,7 @@ class Pass {
 		this.#rows.push(this.#kept.keep(`row:${key}`, inputs, () => build(key)));
 	}
 
+	/** One entry's rows; `next` is the message entry after it. */
 	#entry(entry: SessionEntry, next: SessionEntry | undefined): void {
 		this.#saidAt.set(entry.id, this.#said);
 		switch (entry.type) {
@@ -422,7 +424,7 @@ class Pass {
 				this.#flush(false);
 				this.#spoken = true;
 				this.#turn = [];
-				const said = textOf(message.content);
+				const said = saidOf(message.content);
 				const skill = skillOf(said);
 				this.#push(`u:${message.timestamp}`, [message], (key) => ({
 					kind: "user",

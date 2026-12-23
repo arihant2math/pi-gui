@@ -52,8 +52,29 @@ test("the WebSocket is refused without the cookie and from another site's page",
 	assert.equal(await upgrade({ Cookie: server.cookie, Origin: server.origin }), "open");
 });
 
-test("an address that cannot be read is refused, and the server goes on", async () => {
+test("an address that cannot be read and an answer nobody waits for end that request, not the server", async () => {
+	const port = Number(new URL(server.origin).port);
+	const big = join(server.agentDir, "..", "web", "big.woff2");
+	writeFileSync(big, Buffer.alloc(8 << 20));
+	/** Send one raw request and leave after `wait` ms, or once the server has closed the connection. */
+	const raw = (target: string, wait?: number) =>
+		new Promise<string>((resolve) => {
+			let answer = "";
+			const socket = connect(port, "127.0.0.1", () => {
+				socket.write(`GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nCookie: ${server.cookie}\r\n\r\n`);
+				if (wait !== undefined) setTimeout(() => socket.resetAndDestroy(), wait);
+			});
+			socket.on("data", (data) => {
+				answer += data.toString("latin1").slice(0, 100);
+				if (wait === undefined) socket.destroy();
+			});
+			socket.on("error", () => {}).on("close", () => resolve(answer));
+		});
+	assert.match(await raw("http://["), /^HTTP\/1.1 400/);
 	assert.equal((await fetch(`${server.origin}//`, { headers: { Cookie: server.cookie } })).status, 400);
+	// The page left before the file was opened, and while it was sent.
+	for (let wait = 0; wait < 20; wait++) await raw("/big.woff2", wait % 4);
+	await new Promise((resolve) => setTimeout(resolve, 100));
 	assert.equal((await fetch(`${server.origin}/`, { headers: { Cookie: server.cookie } })).status, 200);
 });
 

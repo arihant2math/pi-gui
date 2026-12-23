@@ -33,11 +33,3 @@
 	border-block: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 	list-style: none;
 }
-
-.answer {
-	inline-size: 100%;
-	justify-content: flex-start;
-	text-align: start;
-	white-space: normal;
-	overflow-wrap: anywhere;
-}

@@ -1,9 +1,9 @@
 /*
  * A sheet (sheet.tsx). On a desktop a modal as wide as a medium content column and its insets, as tall as its text
- * wants and never more than the window less the viewport's margins; its title and the close button on one line, the
- * text scrolling under them, its foot fading out as a settings section's does. On a phone a sheet at the window's
- * height on the page's own colour, the title in its bar's middle and Close a touch target at the bar's end. Elanor's
- * tokens only.
+ * wants and never more than the window less the modals' margins (page.css); its title and the close button on one
+ * line, the text scrolling under them, its foot fading out as a settings section's does. On a phone a sheet at the
+ * window's height on the page's own colour, the title in its bar's middle and Close a touch target at the bar's end.
+ * Elanor's tokens only.
  */
 .modal.modal {
 	display: flex;
@@ -17,7 +17,7 @@
 		),
 		100%
 	);
-	max-block-size: min(44rem, calc(100dvh - 2 * var(--semantic-dimension-space-padding-medium)));
+	max-block-size: min(44rem, calc(100dvh - 2 * var(--modal-margin-block)));
 	padding: 0;
 	overflow: hidden;
 	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
@@ -57,46 +57,7 @@
 	user-select: text;
 }
 
-.drawer.drawer {
-	--drawer-top: max(
-		var(--safe-area-inset-top, 0px),
-		calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px))
-	);
-	display: flex;
-	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-medium);
-	inline-size: 100%;
-	block-size: calc(100dvh - var(--drawer-top));
-	border: none;
-	border-radius: 0;
-	background: var(--semantic-color-background-canvas);
-	overflow-x: clip;
-}
-
+/* On a phone the sheet, its bar, its title and Close are the settings' own (settings-modal.module.css). */
 .drawer .text {
 	padding-inline: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
-}
-
-.bar {
-	display: grid;
-	flex: none;
-	grid-template-columns: var(--semantic-dimension-size-x-large) minmax(0, 1fr) var(--semantic-dimension-size-x-large);
-	align-items: center;
-	inline-size: 100%;
-}
-
-.barTitle.barTitle {
-	grid-column: 2;
-	overflow: hidden;
-	font: var(--semantic-typography-ui-primary);
-	font-weight: var(--semantic-font-weight-ui-emphasis);
-	text-align: center;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.touch {
-	grid-column: 3;
-	inline-size: var(--semantic-dimension-size-x-large);
-	block-size: var(--semantic-dimension-size-x-large);
 }

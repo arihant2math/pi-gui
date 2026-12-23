@@ -119,7 +119,6 @@ function Live() {
 			"sessions.open": () => start,
 			"global.trust": () => ({
 				trusted: true,
-				needsDecision: false,
 				hasResources: true,
 				saved: { path: "/Users/sam/code", trusted: true, own: false },
 			}),

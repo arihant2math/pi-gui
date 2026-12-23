@@ -5,7 +5,10 @@
 
 import { closeSync, createReadStream, openSync, readSync, statSync } from "node:fs";
 import type { SessionInfo } from "@earendil-works/pi-coding-agent";
-import { SETTLE_AFTER_MS } from "../protocol/settled.ts";
+import { isSettledMark, SETTLED } from "../host/settled.ts";
+
+/** How long a session stays active with nothing said in it; the page settles it by the same week (web/rail/settled.ts). */
+const SETTLE_AFTER_MS = 7 * 24 * 3_600_000;
 
 /** One session file in the index. */
 export interface SessionRow {
@@ -14,7 +17,9 @@ export interface SessionRow {
 	read: number;
 	/** When the person or the model last wrote, which is how pi orders sessions. */
 	lastActivity: number | undefined;
-	/** When somebody last wrote after so long a silence that the session had settled by itself. */
+	/** When the person settled it, while nothing was said in it since. */
+	settledAt: number | undefined;
+	/** When it last came back: the person brought it back, or somebody wrote in it settled, by hand or by a week's silence. */
 	resumedAt: number | undefined;
 }
 
@@ -56,6 +61,7 @@ export function readHeader(file: string): SessionRow | undefined {
 			},
 			read: 0,
 			lastActivity: undefined,
+			settledAt: undefined,
 			resumedAt: undefined,
 		};
 	} catch {
@@ -73,7 +79,14 @@ function textOf(content: unknown): string {
 }
 
 function addLine(row: SessionRow, line: string): void {
-	let entry: { type?: unknown; name?: unknown; timestamp?: unknown; message?: Record<string, unknown> };
+	let entry: {
+		type?: unknown;
+		name?: unknown;
+		timestamp?: unknown;
+		customType?: unknown;
+		data?: unknown;
+		message?: Record<string, unknown>;
+	};
 	try {
 		entry = JSON.parse(line);
 	} catch {
@@ -81,13 +94,20 @@ function addLine(row: SessionRow, line: string): void {
 	}
 	const { info } = row;
 	if (entry?.type === "session_info") info.name = (typeof entry.name === "string" && entry.name.trim()) || undefined;
+	if (entry?.type === "custom" && entry.customType === SETTLED && isSettledMark(entry.data)) {
+		row.settledAt = "settledAt" in entry.data ? entry.data.settledAt : undefined;
+		if ("activeAt" in entry.data) row.resumedAt = entry.data.activeAt;
+	}
 	if (entry?.type !== "message") return;
 	info.messageCount++;
 	const message = entry.message;
 	if (message?.role !== "user" && message?.role !== "assistant") return;
 	const at = typeof message.timestamp === "number" ? message.timestamp : Date.parse(String(entry.timestamp));
 	if (!Number.isNaN(at)) {
-		if (row.lastActivity !== undefined && at - row.lastActivity > SETTLE_AFTER_MS) row.resumedAt = at;
+		const settled = row.settledAt !== undefined || at - (row.lastActivity ?? at) > SETTLE_AFTER_MS;
+		// The first word written in a settled session brings it back, and it keeps that place.
+		if (settled) row.resumedAt = at;
+		row.settledAt = undefined;
 		row.lastActivity = Math.max(row.lastActivity ?? 0, at);
 	}
 	const text = textOf(message.content);

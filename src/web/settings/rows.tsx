@@ -18,8 +18,9 @@
 //   `href` a link; with `control`, a control of the caller's stands at the end instead (a stepper, a model picker's
 //   trigger, a `ConfirmPopover` around a Remove… button), its refusal under the row with `refused`.
 // - `TextRow`: a text of up to two lines (all of it with `whole`), muted; with `onChoose` the row opens its editor.
-// - `ActionRow`: an action with its icon, in the link colour (`danger`: the danger colour), the whole row its button
-//   or its link.
+// - `ActionRow`: an action with its icon, in the link colour (`danger`: the danger colour; `plain`: the text's, one
+//   of a menu's items), the whole row its button or its link.
+// - `RowSheet`: a phone's small sheet from the bottom, a title over rows: a `PickRow`'s values, a row's menu.
 // - `FoldRow`: folds the rows the caller draws below it open in place.
 // - `RowNote`: a muted line between rows: what a group is for, "Loading…", "No servers yet."
 // - `SearchField`: the one search above a long list.
@@ -44,7 +45,7 @@ import {
 	SegmentedControl,
 	Switch,
 } from "@earendil-works/elanor-react";
-import { type ComponentType, type ReactNode, useId, useRef, useState } from "react";
+import { type ComponentType, type ReactElement, type ReactNode, useId, useRef, useState } from "react";
 import { ScopeContext, useScope } from "../commands/scope.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
 import { Menu } from "../kit/overlays.ts";
@@ -91,7 +92,7 @@ export function LoadFailed({ text, onRetry }: { text: string; onRetry: () => voi
 	return (
 		<div className={styles.failed}>
 			<ErrorLine text={text} />
-			<Button density="compact" hierarchy="secondary" onClick={onRetry}>
+			<Button hierarchy="secondary" onClick={onRetry}>
 				{messages.retry}
 			</Button>
 		</div>
@@ -422,7 +423,7 @@ function PickMenu<V extends string>({ face, options, chosen, onPick }: PickFormP
 
 /**
  * A phone's `PickRow`: the row opens a small sheet from the bottom, titled by the label, one row per value (✓ on the
- * chosen one); a pick closes it. Its popup is a modal command scope, as a menu's.
+ * chosen one); a pick closes it.
  */
 function PickSheet<V extends string>({
 	face,
@@ -432,36 +433,65 @@ function PickSheet<V extends string>({
 	onPick,
 }: PickFormProps<V> & { label: ReactNode }) {
 	const [open, setOpen] = useState(false);
+	return (
+		<RowSheet
+			onOpenChange={setOpen}
+			open={open}
+			title={label}
+			trigger={
+				<button className={styles.row} data-iconless="" data-narrow="" type="button">
+					{face}
+				</button>
+			}
+		>
+			{options.map((option) => (
+				<Item
+					as="button"
+					current={option.value === chosen}
+					Icon={undefined}
+					key={option.value}
+					onClick={() => {
+						setOpen(false);
+						onPick(option.value);
+					}}
+				>
+					<Label description={undefined} label={option.label} />
+					<span className={styles.end}>{option.value === chosen ? <CheckIcon /> : null}</span>
+				</Item>
+			))}
+		</RowSheet>
+	);
+}
+
+/** What a `RowSheet` takes. */
+export interface RowSheetProps {
+	/** What its rows are of: a row's label, a session's name. */
+	title: ReactNode;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	/** The control that opens it, where it has one of its own. */
+	trigger?: ReactElement;
+	/** Its rows. */
+	children: ReactNode;
+}
+
+/**
+ * A phone's small sheet from the bottom, sized to its rows under its title. Its popup is a modal command scope, as a
+ * menu's.
+ */
+export function RowSheet({ title, open, onOpenChange, trigger, children }: RowSheetProps) {
 	const { scope, ref } = useScope({ modal: true });
 	return (
-		<Drawer.Root onOpenChange={setOpen} open={open}>
-			<Drawer.Trigger render={<button className={styles.row} data-iconless="" data-narrow="" type="button" />}>
-				{face}
-			</Drawer.Trigger>
+		<Drawer.Root onOpenChange={onOpenChange} open={open}>
+			{trigger === undefined ? null : <Drawer.Trigger render={trigger} />}
 			<Drawer.Portal>
 				<Drawer.Backdrop />
 				<Drawer.Viewport>
-					<Drawer.Popup className={styles.sheet} ref={ref}>
+					<Drawer.Popup className={styles.sheet} data-row-sheet="" ref={ref}>
 						<ScopeContext value={scope}>
 							<span aria-hidden className={styles.handle} />
-							<Drawer.Title className={styles.sheetTitle}>{label}</Drawer.Title>
-							<RowList>
-								{options.map((option) => (
-									<Item
-										as="button"
-										current={option.value === chosen}
-										Icon={undefined}
-										key={option.value}
-										onClick={() => {
-											setOpen(false);
-											onPick(option.value);
-										}}
-									>
-										<Label description={undefined} label={option.label} />
-										<span className={styles.end}>{option.value === chosen ? <CheckIcon /> : null}</span>
-									</Item>
-								))}
-							</RowList>
+							<Drawer.Title className={styles.sheetTitle}>{title}</Drawer.Title>
+							<RowList>{children}</RowList>
 						</ScopeContext>
 					</Drawer.Popup>
 				</Drawer.Viewport>
@@ -568,10 +598,15 @@ export type ActionRowProps = (
 	Icon?: ComponentType;
 	/** In the danger colour: it removes or deletes. */
 	danger?: boolean;
+	/** In the text's colour: one of a menu's items. */
+	plain?: boolean;
 };
 
-/** An action: its icon, its label in the link colour (the danger colour with `danger`); the whole row its control. */
-export function ActionRow({ label, Icon, onChoose, href, danger, disabled }: ActionRowProps) {
+/**
+ * An action: its icon, its label in the link colour (the danger colour with `danger`, the text's with `plain`); the
+ * whole row its control.
+ */
+export function ActionRow({ label, Icon, onChoose, href, danger, plain, disabled }: ActionRowProps) {
 	const act = useWrite<void>(() => onChoose?.());
 	const busy = act.asked !== undefined;
 	return (
@@ -585,7 +620,7 @@ export function ActionRow({ label, Icon, onChoose, href, danger, disabled }: Act
 				if (!busy) void act.write();
 			}}
 			refused={act.refused}
-			tone={danger === true ? "danger" : "action"}
+			tone={danger === true ? "danger" : plain === true ? undefined : "action"}
 		>
 			<span className={styles.label}>{label}</span>
 			<span />

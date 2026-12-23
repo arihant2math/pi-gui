@@ -219,6 +219,8 @@ test("markers: a compaction where it happened, a changed model, a stop; a retrie
 		{ type: "thinking_level_change", thinkingLevel: "low" },
 		user(3, "again"),
 		assistant(4, [], { stopReason: "error", errorMessage: "overloaded" }),
+		// pi takes the failed answer out of the context before it tries again.
+		{ type: "context_edit", targetId: "e10", replacement: null },
 		assistant(5, [text("B")], { stopReason: "aborted" }),
 		{ type: "branch_summary", fromId: "x", summary: "the other way" },
 		{ type: "label", targetId: "e3", label: "start" },
@@ -258,14 +260,13 @@ test("the live tail: a compaction, a retry in place of its failure, queued messa
 			queue: { steering: ["a"], followUp: ["b"] },
 		},
 	});
-	const rows = conversationRows(state, 2, new KeptValues(), ["c"]);
-	assert.deepEqual(shape(rows), ["edge", "user(go)", "compacting", "retry", "queued", "queued", "queued"]);
+	const rows = conversationRows(state, 2, new KeptValues());
+	assert.deepEqual(shape(rows), ["edge", "user(go)", "compacting", "retry", "queued", "queued"]);
 	assert.deepEqual(
 		rows.slice(4).map((row) => row.kind === "queued" && [row.mode, row.text]),
 		[
 			["steer", "a"],
 			["followUp", "b"],
-			["held", "c"],
 		],
 	);
 });

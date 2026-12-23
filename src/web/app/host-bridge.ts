@@ -38,6 +38,11 @@ interface Values {
 	titlebarArea: Rect;
 	/** From the titlebar area's right edge to the viewport's: unlike the area's width, the same at every window size. */
 	titlebarAreaInsetRight: number;
+	/**
+	 * Whether macOS lets the app show a notification: all but the person's refusal, since the first one asks them.
+	 * An app built before it said so shows them.
+	 */
+	notifications?: boolean;
 }
 
 type HostMessage = { version: number } & (
@@ -54,6 +59,12 @@ const host = (
 
 /** Whether the page is in the Mac app. */
 export const hasHost = host !== undefined;
+
+const cover = Promise.withResolvers<void>();
+if (host === undefined) cover.resolve();
+
+/** Settles as the app uncovers the page (the page said `ready`); in a browser nothing covers it. */
+export const uncovered = cover.promise;
 
 function send(message: { kind: string; [field: string]: unknown }): void {
 	host?.postMessage({ ...message, version: VERSION });
@@ -79,6 +90,18 @@ export function hostOpen(url: string): boolean {
 	send({ kind: "open", url });
 	return true;
 }
+
+let notifications = true;
+const notificationFollowers = new Set<() => void>();
+
+/** Whether a notification given to the app shows, as the app said last; read and followed as a stored value is. */
+export const hostNotifications = {
+	read: () => notifications,
+	subscribe: (changed: () => void) => {
+		notificationFollowers.add(changed);
+		return () => void notificationFollowers.delete(changed);
+	},
+};
 
 function apply({ insets, titlebarArea, titlebarAreaInsetRight }: Values): void {
 	const style = document.documentElement.style;
@@ -117,7 +140,10 @@ export function startHostBridge(router: Router): void {
 			if (mine !== settling) return;
 			turns--;
 			if (turns > 0 || document.getElementById("root")?.firstChild == null) wait();
-			else send({ kind: "ready", sequence });
+			else {
+				send({ kind: "ready", sequence });
+				cover.resolve();
+			}
 		};
 		const wait = () => (document.hidden ? setTimeout(turn, 50) : requestAnimationFrame(turn));
 		wait();
@@ -133,7 +159,7 @@ export function startHostBridge(router: Router): void {
 			// The box of what is under the pointer; where nothing is (the document's scrollbar), the point itself.
 			const box = hit?.getBoundingClientRect() ?? new DOMRect(pointer.x, pointer.y, 1, 1);
 			const control = free ? null : { x: box.x, y: box.y, width: box.width, height: box.height };
-			send({ kind: "pointer", sequence, ask: pointer.ask, control });
+			send({ kind: "pointer", ask: pointer.ask, control });
 		}
 		looking = requestAnimationFrame(look);
 	};
@@ -147,6 +173,8 @@ export function startHostBridge(router: Router): void {
 				if (message.sequence > sequence) {
 					sequence = message.sequence;
 					apply(message.values);
+					notifications = message.values.notifications !== false;
+					for (const changed of notificationFollowers) changed();
 				}
 				if (message.kind === "hello") {
 					settle();

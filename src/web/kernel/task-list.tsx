@@ -1,5 +1,5 @@
 // The kernel's background tasks, in the Kernel pane above its terminal: one line each with the task's name, what it
-// is doing (its last tool call or that tool's last line), how long ago it started, and Cancel. Cancelling aborts the
+// is doing (its last command or its tool's last line), how long ago it started, and Cancel. Cancelling aborts the
 // task's signal; the agent is told who cancelled it. Nothing while no task runs.
 
 import { Button } from "@earendil-works/elanor-react";
@@ -34,15 +34,17 @@ const Task = memo(function Task({ session, task }: { session: string; task: Kern
 			notify("error", messages.couldntCancel(errorText(error)));
 		});
 	};
+	const name = messages.task(task.name);
+	const doing = task.activity === undefined ? undefined : messages.doing(task.activity);
 	return (
 		<li className={styles.task} data-kernel-task={task.name}>
-			<bdi className={styles.name}>{task.name}</bdi>
-			<span className={styles.activity} title={task.activity}>
-				{task.activity}
+			<bdi className={styles.name}>{name}</bdi>
+			<span className={styles.activity} title={doing}>
+				{doing}
 			</span>
 			<TimeAgo at={task.startedAt} className={styles.time} />
 			<Button
-				aria-label={messages.cancelTask(task.name)}
+				aria-label={messages.cancelTask(name)}
 				className={styles.cancel}
 				density="compact"
 				hierarchy="tertiary"

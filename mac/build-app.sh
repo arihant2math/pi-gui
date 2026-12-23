@@ -1,11 +1,12 @@
 #!/bin/bash
-# Builds `build/Pi GUI.app` from this checkout: the Swift package's release build, its Info.plist with this checkout's
-# path (the app runs the server from here), and the icon. Needs the checkout's `npm install` for the icon's mark.
+# Builds `Pi GUI.app` from this checkout into `build`, or into the folder given (an absolute path): the Swift package's
+# release build, its Info.plist with this checkout's path (the app runs the server from here), and the icon. Needs the
+# checkout's `npm install` for the icon's mark.
 
 set -euo pipefail
 cd "$(dirname "$0")"
 checkout=$(cd .. && pwd)
-app="build/Pi GUI.app"
+app="${1:-build}/Pi GUI.app"
 
 swift build -c release
 rm -rf "$app"

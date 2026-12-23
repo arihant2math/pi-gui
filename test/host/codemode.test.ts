@@ -2,8 +2,8 @@
 // meanwhile, and background tasks from their start to the report that wakes the agent.
 
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -99,7 +99,7 @@ test("scripts share one kernel, and its terminal shows each with its output; typ
 
 		await host.request("session.kernelReset", {});
 		await kernelState(host, (kernel) => !kernel.running);
-		await showing(host, "Kernel was reset from the Kernel pane");
+		await showing(host, "Kernel was reset");
 		await host.request("session.prompt", { text: "Again" });
 		assert.match(await result(host), /undefined/, "a reset drops every global");
 		await host.agent("agent_settled");
@@ -108,8 +108,32 @@ test("scripts share one kernel, and its terminal shows each with its output; typ
 	}
 });
 
+test("/reload leaves exactly one kernel", async () => {
+	const host = await startHost({ replies: [calls("codemode", { code: `return import.meta.dirname` }), says("Up.")] });
+	try {
+		await host.request("session.prompt", { text: "Start the kernel" });
+		const dir = (await result(host)).split("\n").at(-1)!;
+		await host.agent("agent_settled");
+
+		// The person goes on typing while the session reloads, and after.
+		let reloaded = false;
+		const reloading = host.request("session.reload", {}).finally(() => {
+			reloaded = true;
+		});
+		while (!reloaded) await host.request("session.kernelInput", { data: "\r" });
+		await reloading;
+		await host.request("session.kernelInput", { data: "\r" });
+
+		// A kernel's directory is named after its host, and lives as long as the kernel does.
+		const ofHost = basename(dir).replace(/[^-]+$/, "");
+		assert.equal(readdirSync(dirname(dir)).filter((name) => name.startsWith(ofHost)).length, 1);
+	} finally {
+		await host.stop();
+	}
+});
+
 test("a script past its timeout goes on as a task, and its report starts a turn", async () => {
-	const code = `// @options: {"timeout_ms": 200}\nconsole.log("start");\nawait new Promise((r) => setTimeout(r, 800));\nconsole.log("end");\nreturn "late"`;
+	const code = `// @options: {"timeout_ms": 200}\nconsole.log("start");\nawait new Promise((resolve) => { globalThis.finish = resolve; });\nconsole.log("end");\nreturn "late"`;
 	const host = await startHost({ replies: [calls("codemode", { code }), says("It runs."), says("It finished.")] });
 	try {
 		await host.request("session.prompt", { text: "Run something slow" });
@@ -121,6 +145,7 @@ test("a script past its timeout goes on as a task, and its report starts a turn"
 		assert.equal((await host.request("session.lastAnswer", {})).text, "It runs.");
 
 		// Nobody prompts: the report of the finished task is what starts the next run.
+		await host.request("session.kernelInput", { data: "finish()\r" });
 		await host.agent("agent_start");
 		await host.agent("agent_settled");
 		assert.equal((await host.request("session.lastAnswer", {})).text, "It finished.");

@@ -40,7 +40,7 @@ export interface SessionSummary {
 	parentFile: string | undefined;
 	/** When the person settled it, while nothing was said in it since. */
 	settledAt: number | undefined;
-	/** When it last came back from being settled (protocol/settled.ts). */
+	/** When it last came back from being settled: the person brought it back, or somebody wrote in it. */
 	activeAt: number | undefined;
 	/** Set only while a host has the session open. */
 	status: "idle" | "working" | "waiting" | "failed" | undefined;
@@ -229,6 +229,8 @@ export interface SessionMethods {
 	};
 	"session.setServiceTier": { params: { session: string; tier: string }; result: null };
 	"session.setName": { params: { session: string; name: string }; result: null };
+	/** Settle the session or bring it back, as an entry in its file. Pages ask the server (`sessions.settle`). */
+	"session.setSettled": { params: { session: string; settled: boolean }; result: null };
 	"session.setQueueModes": { params: { session: string; steering?: QueueMode; followUp?: QueueMode }; result: null };
 	"session.setAuto": { params: { session: string; compaction?: boolean; retry?: boolean }; result: null };
 	"session.setActiveTools": { params: { session: string; names: string[] }; result: null };
@@ -320,7 +322,6 @@ export interface ServerMethods {
 			home: string;
 			/** The folder the server was started in from a terminal, as `pi` is; absent where that says nothing. */
 			launchFolder?: string;
-			extensions: { name: string; source: string }[];
 		};
 	};
 	"sessions.list": { params: null; result: SessionSummary[] };
@@ -371,15 +372,16 @@ export interface ServerMethods {
 	"global.trust": {
 		params: { cwd: string };
 		result: {
+			/** None: nobody decided, and a session there asks. */
 			trusted: boolean | undefined;
-			needsDecision: boolean;
 			/** Whether the folder has pi resources of its own, which is what trust is about. */
 			hasResources: boolean;
 			/** The saved decision that holds for it: the folder's `own`, or the nearest one of a folder above it. */
 			saved: { path: string; trusted: boolean; own: boolean } | undefined;
 		};
 	};
-	"global.setTrust": { params: { cwd: string; trusted: boolean; remember: boolean; parent: boolean }; result: null };
+	/** Save a decision for good: for the folder, or with `parent` for the folder above it. */
+	"global.setTrust": { params: { cwd: string; trusted: boolean; parent: boolean }; result: null };
 	"global.mcpServers": { params: { cwd?: string }; result: McpServers };
 	/** Switch a server of `mcp.json` on or off, or change its exposure: in the file that defines it, or with `inProject` in the project's as an override. */
 	"global.setMcpServer": {

@@ -1,8 +1,8 @@
 // When a session is settled: put away as done for now. The person settles one by hand; one nobody wrote in for a week
-// settles by itself. A new message brings either back. The server keeps the marks (server/settled-marks.ts), the page
-// reads them by this rule.
+// settles by itself. A new message brings either back. The marks are in the sessions' own files and the server reads
+// them into the index; the page reads the index by this rule.
 
-import type { SessionSummary } from "./methods.ts";
+import type { SessionSummary } from "../../protocol/methods.ts";
 
 /** How long a session stays active with nothing said in it. */
 export const SETTLE_AFTER_MS = 7 * 24 * 3_600_000;

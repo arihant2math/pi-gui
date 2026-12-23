@@ -31,7 +31,10 @@ export const messages = {
 	// The pane without its canvas, and a canvas without its content.
 	loading: "Loading the canvas…",
 	removed: "This canvas was removed.",
-	couldntLoadPicture: "Couldn't load the picture.",
+	couldntLoadPicture: (why?: string) =>
+		why === undefined ? "Couldn't load the picture." : `Couldn't load the picture. ${why}`,
+	/** A canvas whose file gave nothing, then why in pi's words ("No such file: …"). */
+	couldntShow: (why: string) => `Couldn't show the canvas. ${why}`,
 	retry: "Retry",
 	loadingPicture: "Loading the picture…",
 	/** A page that went to another address: the frame shows only what the agent wrote. */
@@ -42,7 +45,7 @@ export const messages = {
 	pictureDownload: "Download",
 	pictureClose: "Close",
 	/** What a canvas sent didn't reach the agent, then why. */
-	couldntSend: (why: string) => `The canvas couldn't reach the agent: ${why}`,
+	couldntSend: (why: string) => `Couldn't send the canvas's message. ${why}`,
 	/** The agent opened a link and the browser kept the tab from opening: the notice offers it. */
 	wantsToOpen: (url: string) => `The agent wants to open ${url}`,
 	open: "Open",

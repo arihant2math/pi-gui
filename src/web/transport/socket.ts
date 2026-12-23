@@ -1,6 +1,8 @@
 // The page's WebSocket to the server (`/ws`): typed calls answered by id, pushes handed to their listeners, and a
-// reconnect with backoff when the socket drops. A call made while the socket is down waits for it; a call the drop
-// interrupted fails, since nobody can say whether the server ran it. A server started anew since the page loaded
+// reconnect with backoff when the socket drops. A call made before the first connection waits for it: the page asks
+// for what it shows as it starts. A call made while the socket is down fails at once, so what the person sent stays
+// with them instead of going out whenever the server is back; a call the drop interrupted fails too, since nobody
+// can say whether the server ran it. A server started anew since the page loaded
 // takes none of this page's sockets (its token is new): the page says so instead of trying in silence.
 
 import type { Events, Methods } from "../../protocol/methods.ts";
@@ -107,10 +109,12 @@ export function connect(url: string): Connection {
 	return {
 		call<M extends keyof Methods>(method: M, params: Methods[M]["params"]) {
 			return new Promise<Methods[M]["result"]>((resolve, reject) => {
+				const up = socket?.readyState === WebSocket.OPEN;
+				if (!up && everConnected) return reject(new Error(messages.connectionLost));
 				const message: ClientMessage = { id: nextId++, method, params };
 				// The result's type is the method's: the server answers by the same contract.
 				waiting.set(message.id, { resolve: resolve as (result: unknown) => void, reject });
-				if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+				if (up) socket?.send(JSON.stringify(message));
 				else unsent.push(message);
 			});
 		},

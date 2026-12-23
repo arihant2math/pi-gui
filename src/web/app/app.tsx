@@ -48,7 +48,8 @@ export function App() {
 			<PageBuiltins />
 			<UnreadHold />
 			<GuiHold />
-			<AppFrame compact={compact} foot={foot} rail={rail} title={title}>
+			{/* The start screen names itself in its content, as Pi Roam's. */}
+			<AppFrame compact={compact} foot={foot} rail={rail} title={route.screen === "session" ? title : undefined}>
 				<ViewBoundary code={[route.screen, route.screen === "session" ? route.session : undefined]}>
 					<Screen route={route} />
 				</ViewBoundary>

@@ -90,8 +90,8 @@
 	gap: 0;
 }
 
-/* A tab is at least 60 px wide and grows with its title up to six control heights (15rem: about 25 characters), then
-   cuts it with an ellipsis; Elanor has no width token for a tab. */
+/* A tab is at least one and a half control heights wide (60 px) and grows with its title up to six (15rem: about 25
+   characters), then cuts it with an ellipsis; Elanor has no width token for a tab. */
 .tab {
 	align-items: center;
 	block-size: var(--tab-height);
@@ -99,7 +99,7 @@
 	display: inline-flex;
 	flex: none;
 	max-inline-size: calc(6 * var(--semantic-dimension-size-large));
-	min-inline-size: 60px;
+	min-inline-size: calc(1.5 * var(--semantic-dimension-size-large));
 	position: relative;
 	touch-action: none;
 	transition: color var(--semantic-transition-feedback);

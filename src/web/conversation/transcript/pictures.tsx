@@ -15,9 +15,8 @@ const ViewerContext = createContext<ImageViewerHandle | undefined>(undefined);
 /** The address of `image`: its blob at the server, or its own data where it still carries them. */
 export function pictureUrl(session: string, image: ImageContent | WireImage): string {
 	if (image.data !== "") return `data:${image.mimeType};base64,${image.data}`;
-	const blob = "blob" in image ? image.blob : "";
-	// A blob that is an address already (a fixture's `data:` URL) is used as it is.
-	return blob.includes(":") || blob.startsWith("/") ? blob : `/blob/${encodeURIComponent(session)}/${blob}`;
+	// A blob's name comes from a session file: whatever it says, it names something at this server.
+	return `/blob/${encodeURIComponent(session)}/${encodeURIComponent("blob" in image ? image.blob : "")}`;
 }
 
 /** One picture viewer for the pictures drawn below it, outside any row: a row the list lets go takes none with it. */

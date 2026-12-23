@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { ScopeContext, useScope } from "../commands/scope.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { messages } from "./messages.ts";
+import modal from "./settings-modal.module.css";
 import styles from "./sheet.module.css";
 
 /** What a `Sheet` takes. */
@@ -34,11 +35,11 @@ export function Sheet({ title, open, onClose, children }: SheetProps) {
 				<Drawer.Portal>
 					<Drawer.Backdrop />
 					<Drawer.Viewport>
-						<Drawer.Popup className={styles.drawer} data-sheet="" ref={ref}>
+						<Drawer.Popup className={`${modal.sheet} ${styles.drawer}`} data-sheet="" ref={ref}>
 							<ScopeContext value={scope}>
-								<div className={styles.bar}>
-									<Drawer.Title className={styles.barTitle}>{title}</Drawer.Title>
-									<Drawer.Close render={<IconButton aria-label={messages.close} className={styles.touch} />}>
+								<div className={modal.sheetBar}>
+									<Drawer.Title className={modal.sheetTitle}>{title}</Drawer.Title>
+									<Drawer.Close render={<IconButton aria-label={messages.close} className={modal.touch} />}>
 										<CloseIcon />
 									</Drawer.Close>
 								</div>

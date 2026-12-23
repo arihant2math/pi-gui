@@ -69,13 +69,13 @@
 
 @media (hover: hover) {
 	.row:hover {
-		background: var(--semantic-color-background-fill-ghost-hover);
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	}
 }
 
 /* The keyboard's row; its ring only while the tree holds the focus by a key. */
 .row[aria-selected="true"] {
-	background: var(--semantic-color-background-fill-ghost-active);
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
 }
 
 .rows:focus-visible .row[aria-selected="true"] {
@@ -155,7 +155,7 @@
 }
 
 .fold:hover {
-	background: var(--semantic-color-background-fill-ghost-hover);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	color: var(--semantic-color-icon-primary);
 }
 

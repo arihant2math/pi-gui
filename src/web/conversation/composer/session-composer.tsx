@@ -1,8 +1,8 @@
 // A conversation's composer (after Pi Roam's plugins/transcript/composer.tsx and session-composer.tsx): Elanor's
 // `Composer` with pi's rules. Enter sends and, while a run goes on, steers; Queue waits for the run's end; a built-in
-// slash command runs here; a `!` line is the person's own command; what is sent while pi compacts waits in the page
-// (`held`) and goes out when it ended. Escape and Stop stop what goes on, and a stopped run's queued messages come
-// back in front of the draft. A send empties the field at once, so one can go on writing; a refused one comes back,
+// slash command runs here; a `!` line is the person's own command; what is sent while pi compacts waits at the host
+// as a queued message. Escape and Stop stop what goes on, and a stopped run's queued messages come back in front of
+// the draft. A send empties the field at once, so one can go on writing; a refused one comes back,
 // pictures and all, before what was written since. The draft is kept per conversation on this device.
 
 import { Composer, type ComposerActions, type ComposerSubmitDetails } from "@earendil-works/elanor-react";
@@ -24,7 +24,7 @@ import { errorText } from "../../notices/notices.ts";
 import { offerText, signInOffer } from "../../settings/providers/auth-errors.ts";
 import { useSignInLink } from "../../settings/providers/wanted.ts";
 import { useServer } from "../../transport/server.ts";
-import { type ComposerHandle, type HeldSend, useConversationPlace } from "../conversation-place.ts";
+import { type ComposerHandle, useConversationPlace } from "../conversation-place.ts";
 import type { ConversationState } from "../model/state.ts";
 import { sentTexts } from "../model/summary.ts";
 import { type Message, type PasteChip, toText } from "./chips.tsx";
@@ -43,7 +43,7 @@ import { FieldNotice, keepFocusOnControls, type NoticeAction } from "./notices.t
 import { PictureStrip } from "./picture-strip.tsx";
 import { imageInputs, usePictures } from "./pictures.ts";
 import { SendOrStop } from "./send-button.tsx";
-import { type Behavior, isBash, isCompacting, sendingOf, stoppingOf } from "./sending.ts";
+import { type Behavior, isBash, sendingOf, stoppingOf } from "./sending.ts";
 import { type CommandSource, MessageSuggestions } from "./suggestions.tsx";
 import { isTouch, useTouch } from "./touch.ts";
 import { Widgets } from "./widgets.tsx";
@@ -54,9 +54,6 @@ export interface SessionComposerProps {
 	conversation: ConversationId;
 	/** Changes with every event. */
 	state: ConversationState;
-	/** Messages kept in the page until a compaction ends; the transcript shows them as queued rows. */
-	held: readonly HeldSend[];
-	onHeldChange(held: readonly HeldSend[]): void;
 	/** Tells the transcript which `!` command this page started (its Terminal block shows `$ command`). */
 	onBashCommand(command: string | undefined): void;
 	/** What the empty field says, where the conversation has words of its own for it. */
@@ -77,7 +74,7 @@ function bashMode(value: Message): boolean {
 
 /** A conversation's composer: see the file's head. */
 export function SessionComposer(props: SessionComposerProps): ReactNode {
-	const { session, conversation, state, held } = props;
+	const { session, conversation, state } = props;
 	const { activity, model } = state.session;
 	const server = useServer();
 	const { emptyEscape } = useConversationPlace();
@@ -123,8 +120,8 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 			const { session, conversation, state } = props;
 			if (!state.live) return;
 			const text = toText(value).trim();
-			const { activity, commands } = state.session;
-			const sending = sendingOf(text, pictures.list.length > 0, picked.current ?? "steer", activity, commands);
+			const { activity } = state.session;
+			const sending = sendingOf(text, pictures.list.length > 0, picked.current ?? "steer", activity);
 			if (sending.kind === "nothing") return;
 			// One command of the person's at a time: the text stays.
 			if (sending.kind === "bash" && (activity.bash || ownBash.current)) return setFailure(messages.bashRunning);
@@ -161,24 +158,21 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 							latest.current.props.onBashCommand(undefined);
 						});
 					return;
-				case "hold":
-					props.onHeldChange([...props.held, { text, images: imageInputs(pictures.list) }]);
-					pictures.clear();
-					return;
-				case "prompt": {
-					const sent = pictures.list;
-					pictures.clear();
-					const images = sent.length === 0 ? undefined : imageInputs(sent);
-					server
-						.call("session.prompt", { session, conversation, text, images, behavior: sending.behavior })
-						.catch((error) => {
-							// Refused: back in front of what was written since, with the refusal's words. No focus taken: the
-							// person may be writing elsewhere.
-							write(withInFront(value, draft.read()), "never");
-							latest.current.pictures.restore(sent);
-							setFailure(messages.notSent(errorText(error)));
-						});
-				}
+				case "prompt":
+					// A picture pasted a moment ago may still be read.
+					pictures.ready().then((sent) => {
+						pictures.clear();
+						const images = sent.length === 0 ? undefined : imageInputs(sent);
+						server
+							.call("session.prompt", { session, conversation, text, images, behavior: sending.behavior })
+							.catch((error) => {
+								// Refused: back in front of what was written since, with the refusal's words. No focus taken:
+								// the person may be writing elsewhere.
+								write(withInFront(value, draft.read()), "never");
+								pictures.restore(sent);
+								setFailure(messages.notSent(errorText(error)));
+							});
+					});
 			}
 		},
 		[server, draft, write, fail],
@@ -218,50 +212,16 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 	}, [server, takeBack, fail]);
 	useCommand(Stop, stopping === undefined ? undefined : stop);
 
-	const queued = state.session.queue.steering.length + state.session.queue.followUp.length + held.length;
+	const queued = state.session.queue.steering.length + state.session.queue.followUp.length;
 	const dequeue = useCallback(() => {
-		const { session, conversation, held, onHeldChange } = latest.current.props;
+		const { session, conversation } = latest.current.props;
 		server
 			.call("session.clearQueue", { session, conversation })
-			.then((queue) => {
-				// A queued message's pictures go: pi keeps only its text, and so does this.
-				takeBack([...queue.steering, ...queue.followUp, ...held.map((send) => send.text)]);
-				if (held.length > 0) onHeldChange([]);
-			})
+			// A queued message's pictures go: pi keeps only its text.
+			.then((queue) => takeBack([...queue.steering, ...queue.followUp]))
 			.catch(fail(messages.queueNotTaken));
 	}, [server, takeBack, fail]);
 	useCommand(Dequeue, queued === 0 ? undefined : dequeue);
-
-	// What was sent while pi compacted goes out when it ended: the first as a message of its own, the rest behind it.
-	const compacting = isCompacting(activity);
-	const [heldFailure, setHeldFailure] = useState<string>();
-	const [flushing, setFlushing] = useState(false);
-	const flush = useCallback(async () => {
-		const { session, conversation, held } = latest.current.props;
-		const gone = new Set<HeldSend>();
-		setFlushing(true);
-		try {
-			for (const send of held) {
-				const { activity } = latest.current.props.state.session;
-				// A message that just went may have started the next compaction: the rest wait for that one's end.
-				if (isCompacting(activity)) break;
-				const behavior = gone.size > 0 ? "followUp" : activity.running ? "steer" : undefined;
-				const images = send.images.length === 0 ? undefined : send.images;
-				await server.call("session.prompt", { session, conversation, text: send.text, images, behavior });
-				gone.add(send);
-				latest.current.props.onHeldChange(latest.current.props.held.filter((each) => !gone.has(each)));
-			}
-		} catch (error) {
-			setHeldFailure(messages.heldNotSent(held.length - gone.size, errorText(error)));
-		} finally {
-			setFlushing(false);
-		}
-	}, [server]);
-	useEffect(() => {
-		// The next compaction's end tries again by itself.
-		if (compacting) setHeldFailure(undefined);
-		else if (state.live && held.length > 0 && !flushing && heldFailure === undefined) void flush();
-	}, [compacting, state.live, held, flushing, heldFailure, flush]);
 
 	// An extension's text: a new one replaces the draft or goes in at the caret.
 	const put = state.editor;
@@ -296,10 +256,6 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 	}, [focusText]);
 	const chooseModel = useMemo<NoticeAction>(
 		() => ({ label: messages.chooseModel, run: () => modelPicker.current?.open() }),
-		[],
-	);
-	const tryAgain = useMemo<NoticeAction>(
-		() => ({ label: messages.tryAgain, run: () => setHeldFailure(undefined) }),
 		[],
 	);
 
@@ -399,10 +355,6 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 					) : null}
 					{failureText === undefined ? null : (
 						<FieldNotice action={failureAction} onClose={closeFailure} semantic="negative" text={failureText} />
-					)}
-					{/* The messages are still kept: no × until they went. */}
-					{heldFailure === undefined ? null : (
-						<FieldNotice action={tryAgain} semantic="negative" text={heldFailure} />
 					)}
 					<PictureStrip onRemove={pictures.remove} pictures={pictures.list} />
 				</Composer.Header>

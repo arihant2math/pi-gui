@@ -30,6 +30,7 @@ function canvasesOf(host: HostContext): Canvases {
 /** The gui feature (see the file's head). */
 export const gui: Feature = {
 	name: "gui",
+	title: "App tools",
 	extension: (host) => (pi) => {
 		const canvases = canvasesOf(host);
 		serve(() =>

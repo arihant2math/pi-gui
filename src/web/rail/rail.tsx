@@ -1,7 +1,8 @@
 // After Pi Roam's rail (apps/roam/plugins/coding/rail-view.tsx): the same on a desktop sidebar and in a phone's
 // drawer. New and Search, then Recent and the projects; or, where the person chose it, the thread list (threads.tsx)
-// under the project it shows. The rows share one menu (right click on a row, or its ⋯): Rename,
-// Fork, Export…, Copy path, and apart from them Delete…; what an item starts happens in place at the row.
+// under the project it shows. The rows share one menu (right click on a row, its ⋯, or Shift+F10 or the ContextMenu
+// key on it; on a phone ⋯ opens it as a sheet from the bottom): Rename, Fork, Export…, Copy path, and apart from them
+// Delete…; what an item starts happens in place at the row.
 
 import { AddIcon } from "@earendil-works/elanor-icons-react/add";
 import { CallSplitIcon } from "@earendil-works/elanor-icons-react/call-split";
@@ -12,13 +13,25 @@ import { DownloadIcon } from "@earendil-works/elanor-icons-react/download";
 import { EditIcon } from "@earendil-works/elanor-icons-react/edit";
 import { SearchIcon } from "@earendil-works/elanor-icons-react/search";
 import { UndoIcon } from "@earendil-works/elanor-icons-react/undo";
-import { Button, ButtonLink, Stack } from "@earendil-works/elanor-react";
-import { type MouseEvent, type ReactNode, useCallback, useMemo, useState } from "react";
+import { Button, ButtonLink, type ContextMenuRootChangeEventDetails, Stack } from "@earendil-works/elanor-react";
+import {
+	type ComponentType,
+	Fragment,
+	type KeyboardEvent,
+	type MouseEvent,
+	type ReactNode,
+	useCallback,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { hrefOf } from "../app/router.ts";
 import { useCommandKeys } from "../commands/commands.ts";
 import { OpenMenu } from "../commands/menu.tsx";
 import { openMenu } from "../commands/menu-store.ts";
 import { ContextMenu, Menu } from "../kit/overlays.ts";
+import { useNarrowViewport } from "../kit/viewport.ts";
+import { ActionRow, RowSheet } from "../settings/rows.tsx";
 import { messages } from "./messages.ts";
 import { ProjectView } from "./project-view.tsx";
 import styles from "./rail.module.css";
@@ -41,7 +54,12 @@ function RailOver({ rail, actions }: { rail: Rail; actions: SessionActions }) {
 	return (
 		<nav aria-label={messages.rail} className={styles.rail} data-rail="">
 			<Stack align="stretch" className={`${styles.controls} ${styles.actions}`}>
-				<ButtonLink hierarchy="tertiary" href={hrefOf({ screen: "start", folder })} iconStart={<AddIcon />}>
+				<ButtonLink
+					data-rail-new=""
+					hierarchy="tertiary"
+					href={hrefOf({ screen: "start", folder })}
+					iconStart={<AddIcon />}
+				>
 					<span className={styles.name}>{messages.new}</span>
 				</ButtonLink>
 				<Button hierarchy="tertiary" iconStart={<SearchIcon />} onClick={() => openMenu()}>
@@ -119,28 +137,66 @@ function Rows({
 	actions: SessionActions;
 	children: (shared: RowsShared) => ReactNode;
 }) {
+	const narrow = useNarrowViewport();
 	const [menu] = useState(() => Menu.createHandle());
 	// The row a right click opened the menu for, by its key.
 	const [pointed, setPointed] = useState<string>();
+	// The row whose menu a phone shows as its sheet.
+	const [sheet, setSheet] = useState<string>();
 	const [acting, setActing] = useState<{ row: string; act: RowAct }>();
 	const onActEnd = useCallback(() => setActing(undefined), []);
 	const rows = useMemo(() => new Map(all.map((row) => [row.key, row])), [all]);
 	// A right click off a session's row is the browser's: the rows' menu has nothing to say there.
 	const onContextMenu = (event: MouseEvent) => {
-		const line = (event.target as Element).closest("[data-rail-row]");
-		const key = line?.getAttribute("data-rail-row") ?? undefined;
+		const key = rowKey(event.target);
 		if (key === undefined) event.stopPropagation();
 		else setPointed(key);
 	};
-	const items = (key: unknown) => {
-		const row = typeof key === "string" ? rows.get(key) : undefined;
-		return row === undefined ? null : (
-			<RowMenuItems actions={actions} row={row} start={(act) => setActing({ row: row.key, act })} />
-		);
+	// A phone has no room for a popup beside a row: either menu opens the row's sheet in its place.
+	const asSheet = (open: boolean, details: ContextMenuRootChangeEventDetails) => {
+		if (!open || !narrow) return;
+		details.cancel();
+		setSheet(rowKey(details.trigger ?? details.event.target));
 	};
+	// Where the menu's key was pressed (a row's link): the menu's close gives it the focus back, not ⋯.
+	const keyedFrom = useRef<HTMLElement>(undefined);
+	// The menu's keys open ⋯'s menu, at the row: Chromium on macOS makes no `contextmenu` event of Shift+F10.
+	const onKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+		const from = event.target as HTMLElement;
+		const more = from.closest("[data-rail-row]")?.querySelector("[aria-haspopup='menu']");
+		// A press in the name's field keeps the browser's menu.
+		if (more == null || from.closest("input") !== null) return;
+		event.preventDefault();
+		keyedFrom.current = from;
+		menu.open(more.id);
+	};
+	const finalFocus = () => {
+		const from = keyedFrom.current;
+		keyedFrom.current = undefined;
+		return from ?? true;
+	};
+	const itemsOf = (key: unknown) => {
+		const row = typeof key === "string" ? rows.get(key) : undefined;
+		return row === undefined ? [] : rowItems(row, actions, (act) => setActing({ row: row.key, act }));
+	};
+	const items = (key: unknown) =>
+		itemsOf(key).map(({ title, Icon, run, danger }) => (
+			<Fragment key={title}>
+				{danger ? <Menu.Separator /> : null}
+				<Menu.Item className={danger ? styles.danger : undefined} icon={<Icon />} onClick={run}>
+					{title}
+				</Menu.Item>
+			</Fragment>
+		));
+	const sheetRow = sheet === undefined ? undefined : rows.get(sheet);
 	return (
-		<ContextMenu.Root>
-			<ContextMenu.Trigger onContextMenuCapture={onContextMenu} render={<ul className={styles.projects} />}>
+		<ContextMenu.Root onOpenChange={asSheet}>
+			<ContextMenu.Trigger
+				onContextMenuCapture={onContextMenu}
+				onKeyDown={onKeyDown}
+				render={<ul className={styles.projects} />}
+			>
 				{children({ menu, acting, onActEnd })}
 			</ContextMenu.Trigger>
 			<ContextMenu.Portal>
@@ -148,61 +204,81 @@ function Rows({
 					<ContextMenu.Popup>{items(pointed)}</ContextMenu.Popup>
 				</ContextMenu.Positioner>
 			</ContextMenu.Portal>
-			<Menu.Root handle={menu}>
+			<Menu.Root handle={menu} onOpenChange={asSheet}>
 				{({ payload }) => (
 					<Menu.Portal>
 						<Menu.Positioner align="start">
-							<Menu.Popup>{items(payload)}</Menu.Popup>
+							<Menu.Popup finalFocus={finalFocus}>{items(payload)}</Menu.Popup>
 						</Menu.Positioner>
 					</Menu.Portal>
 				)}
 			</Menu.Root>
+			<RowSheet
+				onOpenChange={(open) => (open ? undefined : setSheet(undefined))}
+				open={sheetRow !== undefined}
+				title={sheetRow?.name ?? messages.untitled}
+			>
+				{itemsOf(sheet).map(({ title, Icon, run, danger }) => (
+					<ActionRow
+						danger={danger}
+						Icon={Icon}
+						key={title}
+						label={title}
+						onChoose={() => {
+							setSheet(undefined);
+							run();
+						}}
+						plain
+					/>
+				))}
+			</RowSheet>
 		</ContextMenu.Root>
 	);
 }
 
-/** A session row's menu items. `start` begins an act the row shows in place. */
-function RowMenuItems({
-	row,
-	actions,
-	start,
-}: {
-	row: RailSession;
-	actions: SessionActions;
-	start: (act: RowAct) => void;
-}) {
+/** The key of the session row `target` is in. */
+function rowKey(target: EventTarget | null | undefined): string | undefined {
+	return (target as Element | null)?.closest?.("[data-rail-row]")?.getAttribute("data-rail-row") ?? undefined;
+}
+
+/** One item of a session row's menu. */
+interface RowItem {
+	title: string;
+	Icon: ComponentType;
+	run: () => void;
+	/** Apart from the others, in the danger colour. */
+	danger?: boolean;
+}
+
+/** A session row's menu, Delete… last. `start` begins an act the row shows in place. */
+function rowItems(row: RailSession, actions: SessionActions, start: (act: RowAct) => void): RowItem[] {
 	const name = row.name ?? messages.untitled;
 	const { settle } = row;
 	const run = (title: string, act: () => Promise<unknown>) => () => orNotice(title, act);
-	return (
-		<>
-			{settle === undefined ? null : (
-				<Menu.Item
-					icon={settle === "settle" ? <CheckIcon /> : <UndoIcon />}
-					onClick={run(messages[settle], () => actions.settle(row.id, settle === "settle"))}
-				>
-					{messages[settle]}
-				</Menu.Item>
-			)}
-			<Menu.Item icon={<EditIcon />} onClick={() => start("rename")}>
-				{messages.rename}
-			</Menu.Item>
-			<Menu.Item icon={<CallSplitIcon />} onClick={run(`${messages.fork} “${name}”`, () => actions.fork(row.id))}>
-				{messages.fork}
-			</Menu.Item>
-			<Menu.Item icon={<DownloadIcon />} onClick={() => start("export")}>
-				{messages.export}
-			</Menu.Item>
-			<Menu.Item
-				icon={<ContentCopyIcon />}
-				onClick={run(messages.copyPath, () => navigator.clipboard.writeText(row.file))}
-			>
-				{messages.copyPath}
-			</Menu.Item>
-			<Menu.Separator />
-			<Menu.Item className={styles.danger} icon={<DeleteIcon />} onClick={() => start("delete")}>
-				{messages.delete}
-			</Menu.Item>
-		</>
-	);
+	const settling: RowItem[] =
+		settle === undefined
+			? []
+			: [
+					{
+						title: messages[settle],
+						Icon: settle === "settle" ? CheckIcon : UndoIcon,
+						run: run(messages[settle], () => actions.settle(row.id, settle === "settle")),
+					},
+				];
+	return [
+		...settling,
+		{ title: messages.rename, Icon: EditIcon, run: () => start("rename") },
+		{
+			title: messages.fork,
+			Icon: CallSplitIcon,
+			run: run(`${messages.fork} “${name}”`, () => actions.fork(row.id)),
+		},
+		{ title: messages.export, Icon: DownloadIcon, run: () => start("export") },
+		{
+			title: messages.copyPath,
+			Icon: ContentCopyIcon,
+			run: run(messages.copyPath, () => navigator.clipboard.writeText(row.file)),
+		},
+		{ title: messages.delete, Icon: DeleteIcon, run: () => start("delete"), danger: true },
+	];
 }

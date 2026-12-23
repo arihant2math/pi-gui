@@ -13,7 +13,7 @@ import type { Call, RowOf, Step } from "../../model/rows.ts";
 import { useOpenSteps } from "../../steps/open-steps.ts";
 import { useRunShown } from "../../steps/shown.ts";
 import { isGoing } from "../../tools/call-text.ts";
-import { CallIcon, CallWords, NoteIcon, ThoughtIcon } from "../../tools/call-words.tsx";
+import { CallIcon, CallWords, Comma, NoteIcon, ThoughtIcon } from "../../tools/call-words.tsx";
 import type { CallPlace } from "../../tools/card.ts";
 import { callFailure, callLabel, runSummary } from "../../tools/words.ts";
 import { messages } from "../messages.ts";
@@ -111,7 +111,7 @@ export const RunRow = memo(function RunRow({ row }: { readonly row: RowOf<"run">
 export function Extra({ children, negative }: { readonly children: ReactNode; readonly negative?: boolean }) {
 	return (
 		<span className={styles.extra} data-semantic={negative ? "negative" : undefined}>
-			<span className={styles.hidden}>, </span>
+			<Comma />
 			{children}
 		</span>
 	);

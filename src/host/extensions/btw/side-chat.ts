@@ -3,7 +3,8 @@
 // The rules are pi-btw's (see `thread.ts`). A question runs in a side session of its own, seeded with the main
 // conversation's current branch and the thread so far; questions run one after another. Every finished exchange is
 // written into the main session's file, where the model of the main conversation never sees it. A hand-over sends the
-// thread, or a summary of it, to the main conversation as a message of the person's, then starts the thread over.
+// thread, or a summary of it, to the main conversation as a message of the person's, then starts the thread over; it
+// takes its turn among the questions.
 //
 // One thing differs: pi-btw seeds a side session when its overlay opens and keeps it until the overlay is dismissed.
 // A pane has no such moment, so a question is asked of a fresh side session whenever the main conversation has moved
@@ -35,7 +36,7 @@ import type {
 import { equal } from "../../equal.ts";
 import { toStateEvent, toWireEvent } from "../../events.ts";
 import type { Conversation, EventBody, HostContext } from "../../feature.ts";
-import { emptyState } from "../../snapshot.ts";
+import { emptyState, statsOf } from "../../snapshot.ts";
 import { modelRef } from "../../state.ts";
 import { createChild, SIDE_PROMPT, SUMMARY_PROMPT, TOOLS } from "./child.ts";
 import {
@@ -103,10 +104,11 @@ export class SideChat {
 	private entries: SessionEntry[] = [];
 	private child: Child | undefined;
 	private waiting: Waiting[] = [];
-	/** Questions asked and not over: the one running and those waiting. */
+	/** What was asked for and is not over: the questions, running or waiting, and a hand-over. */
 	private asked = 0;
 	private turns: Promise<unknown> = Promise.resolve();
-	private summarizing = false;
+	/** The session writing a hand-over's summary now. */
+	private summary: AgentSession | undefined;
 	/** Raised when the thread starts over: what was under way for the old one stops counting. */
 	private generation = 0;
 	/** The system prompt the main conversation's model last saw; pi adds to it per turn. */
@@ -162,6 +164,7 @@ export class SideChat {
 	private startOver(): void {
 		this.generation++;
 		this.retire();
+		this.summary?.abort().catch(() => {});
 		this.waiting = [];
 		this.thread = [];
 		this.entries = [];
@@ -203,15 +206,19 @@ export class SideChat {
 			model: model && modelRef(model),
 			thinkingLevel: model ? clampThinkingLevel(model, thinkingLevel) : thinkingLevel,
 			thinkingLevels: model ? getSupportedThinkingLevels(model) : [],
-			activity: { ...empty.activity, running: session?.isStreaming ?? false },
+			activity: { ...empty.activity, running: this.summary !== undefined || (session?.isStreaming ?? false) },
 			queue: { steering: [], followUp: this.waiting.map((each) => each.text) },
-			stats: session?.getSessionStats() ?? empty.stats,
+			// The thread's alone: the side session's own count the main conversation it was seeded with.
+			stats: {
+				...statsOf(this.entries, this.host.session.sessionId, undefined),
+				contextUsage: session?.getContextUsage(),
+			},
 			side: this.side(),
 		};
 	}
 
 	private side(): SideChatState {
-		return { mode: this.mode, exchanges: this.thread.length, busy: this.asked > 0 || this.summarizing };
+		return { mode: this.mode, busy: this.asked > 0 };
 	}
 
 	/** Tell the page what of the state changed, in the side chat's own state and in the main conversation's. */
@@ -412,11 +419,16 @@ export class SideChat {
 		child.taken = manager.getEntryCount();
 	}
 
-	/** Stop the answer being written. Questions that waited go back to the composer, as the main conversation's do. */
+	/** Stop the answer or the summary being written, and give back the questions that waited. */
 	private async abort(): Promise<void> {
+		this.giveBack();
+		await (this.summary ?? this.child?.session)?.abort();
+	}
+
+	/** Put the questions that waited back into the composer, as the main conversation's are. */
+	private giveBack(): void {
 		const text = this.takeWaiting().join("\n\n");
 		if (text) this.conversation.emit({ type: "editor", op: "paste", text });
-		await this.child?.session.abort();
 	}
 
 	/** Take every waiting question out and answer their texts. */
@@ -465,8 +477,9 @@ export class SideChat {
 		this.sync();
 	}
 
-	/** Start the thread over in `mode`, and write that down. */
+	/** Start the thread over in `mode`, and write that down. Questions that waited go back to the composer. */
 	reset(mode: SideMode): void {
+		this.giveBack();
 		this.startOver();
 		this.mode = mode;
 		const data: Reset = { timestamp: Date.now(), mode };
@@ -476,21 +489,31 @@ export class SideChat {
 
 	/**
 	 * Hand the thread, or a summary of it, to the main conversation as a message of the person's: at once, or after
-	 * the run going on there. Then the thread starts over.
+	 * the run going on there. Then the thread starts over. It takes its turn: what was asked before it is part of what
+	 * is handed over, and what is asked while it runs waits, and goes back to the composer with the thread it was for.
 	 */
-	async handOff(instructions: string | undefined, summarize: boolean): Promise<void> {
-		// An answer being written is part of what is handed over.
-		await this.turns;
-		if (this.thread.length === 0) throw new Error("There is nothing to hand over yet.");
-		const generation = this.generation;
-		const child = this.child;
-		// The side session holds every answer of a question; the recorded exchanges only its last.
-		const held = child ? turnsOf(child.session.state.messages.slice(child.threadStart)) : [];
-		const thread = formatThread(held.length > 0 ? held : turnsOfThread(this.thread));
-		const body = summarize ? await this.summarize(thread) : thread;
-		if (generation !== this.generation) throw new Error("The side chat started over meanwhile.");
-		await this.send(handoffMessage(body, summarize, instructions?.trim() || undefined));
-		this.reset("contextual");
+	handOff(instructions: string | undefined, summarize: boolean): Promise<void> {
+		this.asked++;
+		this.sync();
+		const turn = this.turns
+			.then(async () => {
+				if (this.thread.length === 0) throw new Error("There is nothing to hand over yet.");
+				const generation = this.generation;
+				const child = this.child;
+				// The side session holds every answer of a question; the recorded exchanges only its last.
+				const held = child ? turnsOf(child.session.state.messages.slice(child.threadStart)) : [];
+				const thread = formatThread(held.length > 0 ? held : turnsOfThread(this.thread));
+				const body = summarize ? await this.summarize(thread) : thread;
+				if (generation !== this.generation) throw new Error("The side chat started over meanwhile.");
+				await this.send(handoffMessage(body, summarize, instructions?.trim() || undefined));
+				this.reset("contextual");
+			})
+			.finally(() => {
+				this.asked--;
+				this.sync();
+			});
+		this.turns = turn.catch(() => {});
+		return turn;
 	}
 
 	/** A summary of `thread`, written by a session without tools or thinking, on the side chat's model. */
@@ -498,8 +521,6 @@ export class SideChat {
 		const main = this.host.session;
 		const { model } = this.settings();
 		if (!model) throw new Error("No model is chosen.");
-		this.summarizing = true;
-		this.sync();
 		const session = await createChild({
 			main,
 			cwd: this.host.runtime.cwd,
@@ -510,6 +531,8 @@ export class SideChat {
 			tools: [],
 			messages: [],
 		});
+		this.summary = session;
+		this.sync();
 		try {
 			await session.prompt(thread, { source: "extension" });
 			const response = session.state.messages.findLast((message) => message.role === "assistant");
@@ -517,8 +540,8 @@ export class SideChat {
 			if (response.stopReason === "error") throw new Error(response.errorMessage || "The summary failed.");
 			return answerOf(response as AssistantMessage).answer;
 		} finally {
+			this.summary = undefined;
 			session.dispose();
-			this.summarizing = false;
 			this.sync();
 		}
 	}

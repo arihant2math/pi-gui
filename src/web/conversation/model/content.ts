@@ -13,6 +13,14 @@ export function textOf(content: Content): string {
 	return content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n");
 }
 
+const PICTURE_NOTES =
+	/(?:\s*\[Image(?:: original \d+x\d+, displayed at \d+x\d+\.[^\]\n]*| converted from \S+ to \S+\.)\])+\s*$/;
+
+/** What the person wrote in `content`: without the notes pi ends a message with for the model, one per picture it changed. */
+export function saidOf(content: Content): string {
+	return textOf(content).replace(PICTURE_NOTES, "");
+}
+
 /** The images of `content`. */
 export function imagesOf(content: Content): readonly ImageContent[] {
 	if (typeof content === "string") return NO_IMAGES;

@@ -2,9 +2,9 @@
 // it found it. From pip/subagents/index.ts.
 
 import { execFile } from "node:child_process";
-import { mkdirSync, realpathSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -24,9 +24,14 @@ async function git(dir: string, ...args: string[]): Promise<string> {
 export async function createWorktree(cwd: string): Promise<{ worktree: Worktree; cwd: string }> {
 	const repo = await git(cwd, "rev-parse", "--show-toplevel");
 	const head = await git(repo, "rev-parse", "HEAD");
-	const path = join(tmpdir(), "pi-worktrees", `wt${Date.now().toString(36)}`);
-	mkdirSync(dirname(path), { recursive: true });
-	await git(repo, "worktree", "add", "--detach", path, "HEAD");
+	// A folder made under a name nobody else has: agents of one reply, and of other sessions, ask at the same moment.
+	const path = mkdtempSync(join(tmpdir(), "pi-worktree-"));
+	try {
+		await git(repo, "worktree", "add", "--detach", path, "HEAD");
+	} catch (error) {
+		rmSync(path, { recursive: true, force: true });
+		throw error;
+	}
 	// git names the repository by its real path, so the folder's place in it is counted from its real path too.
 	return { worktree: { path, repo, head }, cwd: join(path, relative(repo, realpathSync(cwd))) };
 }

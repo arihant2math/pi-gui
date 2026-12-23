@@ -66,13 +66,21 @@ test("a session request is relayed to the host, and what the host pushes reaches
 	await assert.rejects(page.call("session.lastAnswer", { session: "one" }), /That session isn't open/);
 });
 
-test("a replaced session is followed under its new id", async () => {
+test("a fork moves the page that asked for it; another page showing the session keeps it", async () => {
 	await open("two");
+	const bystander = await server.connect();
+	await bystander.call("sessions.open", { session: "two" });
 	await page.call("session.fork", { session: "two", entryId: "e1", position: "before" });
 	const replaced = await page.pushed("session.replaced");
 	assert.deepEqual([replaced.session, replaced.data.to], ["two", "two-fork"]);
 	assert.deepEqual(await page.call("session.lastAnswer", { session: "two-fork" }), { text: "said by the fake host" });
-	await assert.rejects(page.call("session.lastAnswer", { session: "two" }), /That session isn't open/);
+
+	// The session is opened anew for the page that stayed: a live snapshot comes, and it answers again.
+	const again = await bystander.pushed("session.event", ({ data }) => data.type === "snapshot");
+	assert.equal(again.session, "two");
+	assert.deepEqual(await bystander.call("session.lastAnswer", { session: "two" }), { text: "said by the fake host" });
+	assert.deepEqual(bystander.received("session.replaced"), []);
+	bystander.close();
 });
 
 test("a host that ends unexpectedly closes the session with its last words", async () => {

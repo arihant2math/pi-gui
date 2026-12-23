@@ -5,8 +5,7 @@
 import { FolderIcon } from "@earendil-works/elanor-icons-react/folder";
 import { useEffect, useState } from "react";
 import { hrefOf, useRouter } from "../app/router.ts";
-import { defineCommand } from "../commands/commands.ts";
-import { appleDevice } from "../commands/key-events.ts";
+import { defineCommand, keyCaps } from "../commands/commands.ts";
 import { MenuGroup, MenuMessage, MenuResult } from "../commands/menu-parts.tsx";
 import type { MenuPage, MenuPageProps } from "../commands/menu-store.ts";
 import { rankLabel } from "../commands/rank.ts";
@@ -113,8 +112,8 @@ export const folderPage: MenuPage = {
 	title: messages.folderChip,
 	placeholder: messages.folderPlaceholder,
 	hints: [
-		{ key: appleDevice() ? "↩" : "Enter", does: messages.hintChoose },
-		{ key: appleDevice() ? "⇥" : "Tab", does: messages.hintGoInto },
+		{ key: keyCaps("enter"), does: messages.hintChoose },
+		{ key: keyCaps("tab"), does: messages.hintGoInto, row: true },
 	],
 	component: FolderPage,
 };

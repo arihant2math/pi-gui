@@ -59,7 +59,7 @@
 /* Search's key, at the row's end, as quiet as a row's time. */
 .keys {
 	margin-inline-start: auto;
-	color: color-mix(in oklab, var(--semantic-color-text-secondary) 88%, var(--semantic-color-background-canvas));
+	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
 }
 
@@ -129,10 +129,11 @@
 	background: var(--semantic-color-background-fill-ghost-neutral-active);
 }
 
-/* The keyboard's focus on a row's link or fold rings the whole line, as its hover and selection fill it. */
+/* The keyboard's focus on a row's link or fold rings the whole line, as its hover and selection fill it: inside the
+ * line, as the rows above and below stand against it and would paint over a ring around it. */
 .line:has(> :is(.link, .fold):focus-visible) {
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
-	outline-offset: 0;
+	outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-halo));
 }
 
 /* The name's link as wide as its name. Its box is the line's (`position: static`): the whole line opens its row, not
@@ -391,22 +392,6 @@
 	}
 }
 
-/* Session times use Elanor's secondary colour mixed 12% toward the canvas. Restore the full colour on hover, focus
- * and selection for contrast against the row fill. */
-.sessionTime {
-	color: color-mix(in oklab, var(--semantic-color-text-secondary) 88%, var(--semantic-color-background-canvas));
-}
-
-.line:is(:focus-within, :has([data-active])) .sessionTime {
-	color: var(--semantic-color-text-secondary);
-}
-
-@media (hover: hover) {
-	.line:hover .sessionTime {
-		color: var(--semantic-color-text-secondary);
-	}
-}
-
 /* One line, ending in an ellipsis when longer than its room; the row's tooltip names it whole. */
 .name {
 	display: block;
@@ -485,11 +470,4 @@
 	overflow-wrap: anywhere;
 	-webkit-user-select: text;
 	user-select: text;
-}
-
-.buttons {
-	display: flex;
-	justify-content: flex-end;
-	gap: var(--semantic-dimension-space-control-gap-medium);
-	margin-block-start: var(--semantic-dimension-space-gap-small);
 }

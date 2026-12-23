@@ -3,6 +3,7 @@
 
 import { memo } from "react";
 import type { ExtensionUi } from "../../../protocol/session.ts";
+import { AnsiHtml } from "../../kit/ansi-html.tsx";
 import styles from "./widgets.module.css";
 
 /** The widgets of one `placement`, each its lines; nothing without one. */
@@ -18,12 +19,11 @@ export const Widgets = memo(function Widgets({
 	return (
 		<div className={styles.widgets} data-composer-widgets={placement}>
 			{shown.map((widget) => (
-				<p
+				<AnsiHtml
+					as="p"
 					className={styles.widget}
+					html={widget.lines.map((line) => line.html).join("\n")}
 					key={widget.key}
-					// The host's HTML: escaped text in spans whose styles it built from numbers.
-					// biome-ignore lint/security/noDangerouslySetInnerHtml: see above.
-					dangerouslySetInnerHTML={{ __html: widget.lines.map((line) => line.html).join("\n") }}
 				/>
 			))}
 		</div>

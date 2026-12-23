@@ -9,11 +9,12 @@ import { type ModelRuntime, SessionManager, VERSION } from "@earendil-works/pi-c
 import manifest from "../../package.json" with { type: "json" };
 import { readMcpConfig, writeMcpServer } from "../host/mcp-config.ts";
 import { writeSetting } from "../host/settings-file.ts";
+import { appendSettled } from "../host/settled.ts";
+import type { Trust } from "../host/trust.ts";
 import type { Events } from "../protocol/methods.ts";
 import type { McpExposure } from "../protocol/session.ts";
 import { readChangelog } from "./changelog.ts";
 import { count, folder, type Handlers, optionalText, text } from "./dispatch.ts";
-import { lockedExtensions } from "./extensions.ts";
 import { findFiles, listFolders, openFile, recentFolders } from "./files.ts";
 import type { Hosts } from "./hosts.ts";
 import type { Logins } from "./logins.ts";
@@ -23,7 +24,6 @@ import type { Ptys } from "./ptys.ts";
 import { listResources } from "./resources.ts";
 import type { SessionIndex } from "./session-index.ts";
 import { readSettings } from "./settings.ts";
-import type { Trust } from "./trust.ts";
 
 /** What the handlers work on. */
 export interface Parts {
@@ -65,7 +65,7 @@ export function handlers({
 	ptys,
 	changed,
 }: Parts): Handlers {
-	const trusted = (cwd: string | undefined) => cwd !== undefined && trust.decision(cwd) === true;
+	const trusted = (cwd: string | undefined) => cwd !== undefined && trust.decided(cwd) === true;
 	// Sign-ins and `models.json` change outside this process too: a pi in a terminal, a session's host. Reading them
 	// again takes a few milliseconds, so every answer is of what is on disk now, as when pi opens its model list.
 	const current = async () => {
@@ -79,7 +79,6 @@ export function handlers({
 			agentDir,
 			home: homedir(),
 			launchFolder,
-			extensions: lockedExtensions(agentDir),
 		}),
 
 		"sessions.list": () => index.list(),
@@ -110,8 +109,17 @@ export function handlers({
 			await index.refresh(row.file);
 			return null;
 		},
-		"sessions.settle": ({ session, settled }) => {
-			index.settle(text(session, "session"), settled === true);
+		"sessions.settle": async ({ session, settled }) => {
+			const row = index.get(text(session, "session"));
+			if (!row) throw new Error("That session isn't here any more.");
+			// One that works or waits for the person is not done.
+			if (settled === true && (row.status === "working" || row.status === "waiting"))
+				throw new Error("It is still at work.");
+			// A session's file has one writer: its host while it is open.
+			const host = hosts.find(session);
+			if (host) await host.ask("session.setSettled", { session, settled: settled === true });
+			else appendSettled(SessionManager.open(row.file), settled === true);
+			await index.refresh(row.file);
 			return null;
 		},
 		"sessions.delete": async ({ session }) => {
@@ -120,7 +128,6 @@ export function handlers({
 			ptys.closeOf(session);
 			if (!row) return null;
 			await discard(row.file);
-			index.unmark(session);
 			await index.refresh(row.file);
 			return null;
 		},
@@ -140,7 +147,7 @@ export function handlers({
 			}
 			writeSetting(agentDir, project, text(key, "key"), value);
 			// A project's first settings file makes its folder one that needs trust. It had it, and keeps it.
-			if (project !== undefined && !trusted(project)) trust.set(project, true, true, false);
+			if (project !== undefined && !trusted(project)) trust.save(project, true, false);
 			changed("settings");
 			return null;
 		},
@@ -171,17 +178,13 @@ export function handlers({
 			return null;
 		},
 		"global.keybindings": () => readKeybindings(agentDir),
-		"global.trust": ({ cwd }) => {
-			const decision = trust.decision(text(cwd, "folder"));
-			return {
-				trusted: decision,
-				needsDecision: decision === undefined,
-				hasResources: trust.hasResources(cwd),
-				saved: trust.saved(cwd),
-			};
-		},
-		"global.setTrust": ({ cwd, trusted, remember, parent }) => {
-			trust.set(text(cwd, "folder"), trusted === true, remember === true, parent === true);
+		"global.trust": ({ cwd }) => ({
+			trusted: trust.decided(text(cwd, "folder")),
+			hasResources: trust.hasResources(cwd),
+			saved: trust.saved(cwd),
+		}),
+		"global.setTrust": ({ cwd, trusted, parent }) => {
+			trust.save(text(cwd, "folder"), trusted === true, parent === true);
 			changed("settings");
 			return null;
 		},
@@ -194,7 +197,7 @@ export function handlers({
 			const project = optionalText(cwd, "folder") ?? homedir();
 			writeMcpServer(agentDir, project, trusted(cwd), text(name, "server"), patch, inProject === true);
 			// A project's first `mcp.json` makes its folder one that needs trust. It had it, and keeps it.
-			if (inProject === true && !trusted(cwd)) trust.set(project, true, true, false);
+			if (inProject === true && !trusted(cwd)) trust.save(project, true, false);
 			changed("mcp");
 			return null;
 		},

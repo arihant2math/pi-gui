@@ -17,7 +17,6 @@ function money(amount: number): string {
 /** Every string of this area, by key. */
 export const messages = {
 	title: "Session info",
-	loading: "Loading…",
 
 	session: "Session",
 	name: "Name",
@@ -79,8 +78,6 @@ export const messages = {
 	tools: "Tools",
 	toolsOn: (on: number, all: number) => `${NUMBER.format(on)} of ${NUMBER.format(all)} on`,
 	noTools: "No tools",
-
-	extensions: "Extensions",
 
 	startup: "When the session started",
 	details: "Details",

@@ -1,11 +1,13 @@
 // The draft of each composer, kept on this device across reloads: per session and conversation, and one for the
-// start screen. Words and paste chips; attached pictures are the composer's own and go with the page.
+// start screen. Words and paste chips; attached pictures are the composer's own and go with the page. A draft changes
+// with every key and may hold a long paste, so it is stored a moment after the writing, not with each key.
 
 import type { ConversationId } from "../../../protocol/session.ts";
 import { type Stored, stored } from "../../kit/stored.ts";
 import { isPasteChip, type Message, type PasteChip, toText } from "./chips.tsx";
 
 const NOTHING: Message = [];
+const STORE_AFTER_MS = 300;
 const drafts = new Map<string, Stored<Message>>();
 
 function parse(raw: unknown): Message | undefined {
@@ -18,7 +20,7 @@ function parse(raw: unknown): Message | undefined {
 function draftAt(key: string): Stored<Message> {
 	let draft = drafts.get(key);
 	if (draft === undefined) {
-		draft = stored(key, NOTHING, parse);
+		draft = stored(key, NOTHING, parse, STORE_AFTER_MS);
 		drafts.set(key, draft);
 	}
 	return draft;

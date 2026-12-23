@@ -5,8 +5,8 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { getPackageDir, SettingsManager } from "@earendil-works/pi-coding-agent";
+import { type ChangelogEntry, getNewEntries, normalizeChangelogLinks, parseChangelog } from "../host/pi-internal.ts";
 import type { ServerMethods } from "../protocol/methods.ts";
-import { type ChangelogEntry, getNewEntries, normalizeChangelogLinks, parseChangelog } from "./pi-internal.ts";
 
 function markdownOf(entries: ChangelogEntry[]): string {
 	return entries.map((entry) => normalizeChangelogLinks(entry.content, entry)).join("\n\n");

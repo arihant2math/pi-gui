@@ -82,7 +82,7 @@ function sideSnapshot(session: string, { entries = [], side, streaming }: Shown)
 			...main.session,
 			activity: { ...main.session.activity, running },
 			queue: { steering: [], followUp: [] },
-			side: { mode: "contextual", exchanges: Math.floor(entries.length / 2), busy: running, ...side },
+			side: { mode: "contextual", busy: running, ...side },
 		},
 		streaming,
 		toolCalls: [],

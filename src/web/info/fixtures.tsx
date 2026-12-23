@@ -7,6 +7,7 @@ import { conversationFixtures, createConversation } from "../conversation/index.
 import { defineFixture } from "../fixtures/fixtures.ts";
 import { session } from "../fixtures/sessions.ts";
 import { FixtureWorld } from "../fixtures/world.tsx";
+import { MODELS, PROVIDERS } from "../models/fixture-data.ts";
 import { paneView } from "../panes/panes.ts";
 import styles from "./fixtures.module.css";
 import { Info } from "./info-pane.tsx";
@@ -29,7 +30,7 @@ function twoModels(): SessionSnapshot {
 	// The same answers once more, as another model's: the session was continued on it.
 	const other = answers.slice(0, 2).map((entry, at) => {
 		if (entry.type !== "message" || entry.message.role !== "assistant") return entry;
-		const message = { ...entry.message, provider: "openai", model: "gpt-5.6", responseModel: undefined };
+		const message = { ...entry.message, provider: "openai", model: "gpt-6.2-sol", responseModel: undefined };
 		return { ...entry, id: `other-${at}`, parentId: base.leafId, message };
 	});
 	// What the second model used counts in the session's totals, as pi's stats count every entry.
@@ -95,6 +96,8 @@ const answers = {
 		extensions: [],
 	}),
 	"sessions.list": sessions,
+	"global.models": () => MODELS,
+	"global.providers": () => PROVIDERS,
 	"session.cacheWarming": () => ({
 		mode: "idle",
 		status: {

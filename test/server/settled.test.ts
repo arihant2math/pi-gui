@@ -1,10 +1,10 @@
-// Settling a session: kept beside pi's files, undone by a new message, and by nothing else.
+// Settling a session: kept in the session's own file, undone by a new message, and by nothing else.
 
 import assert from "node:assert/strict";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { SettledMarks } from "../../src/server/settled-marks.ts";
+import { SETTLED } from "../../src/host/settled.ts";
 import { type Client, type Harness, start, writeSession } from "./harness.ts";
 
 const DAY = 24 * 3_600_000;
@@ -15,6 +15,11 @@ before(async () => {
 	server = await start((agentDir) => {
 		file = writeSession(agentDir, { id: "alpha", cwd: "/projects/kernel", turns: [["Hello", "Hello."]] });
 		writeSession(agentDir, { id: "beta", cwd: "/projects/kernel", turns: [["Hi", "Hi."]] });
+		// What an earlier version left: marks in a file of its own, one of them of a session that is gone.
+		writeSession(agentDir, { id: "gamma", cwd: "/projects/kernel", turns: [["Hey", "Hey."]] });
+		mkdirSync(join(agentDir, "pi-gui"));
+		const marks = { gamma: { settledAt: Date.now() + DAY }, gone: { settledAt: 1 } };
+		writeFileSync(join(agentDir, "pi-gui", "settled.json"), JSON.stringify(marks));
 	});
 	page = await server.connect();
 	while ((await page.call("sessions.list", null)).some((session) => session.messageCount === undefined))
@@ -29,7 +34,7 @@ const say = (at: number) => {
 	appendFileSync(file, `${JSON.stringify(line)}\n`);
 };
 
-test("settling is told to every page, kept across servers, and leaves pi's file alone", async () => {
+test("settling is told to every page and kept as one entry of the session's own file", async () => {
 	const before = readFileSync(file, "utf8");
 	const other = await server.connect();
 	await page.call("sessions.settle", { session: "alpha", settled: true });
@@ -38,9 +43,12 @@ test("settling is told to every page, kept across servers, and leaves pi's file 
 	);
 	assert.equal(told.data.upserts.length, 1);
 	other.close();
-	assert.equal(readFileSync(file, "utf8"), before);
-	const kept = new SettledMarks(join(server.agentDir, "pi-gui", "settled.json")).of("alpha", undefined);
-	assert.ok(kept !== undefined && "settledAt" in kept);
+	const after = readFileSync(file, "utf8");
+	assert.ok(after.startsWith(before));
+	const [added, ...more] = after.slice(before.length).trim().split("\n");
+	const { type, customType, data } = JSON.parse(added as string);
+	assert.deepEqual([type, customType, more], ["custom", SETTLED, []]);
+	assert.equal(data.settledAt, (await read("alpha"))?.settledAt);
 });
 
 test("a rename leaves it settled; a new message brings it back, for good", async () => {
@@ -68,8 +76,7 @@ test("a session at work can't be settled, and one that is gone is refused in wor
 	await assert.rejects(page.call("sessions.settle", { session: "nobody", settled: true }), /isn't here any more/);
 });
 
-test("deleting a session forgets its mark", async () => {
-	await page.call("sessions.delete", { session: "alpha" });
-	const marks = readFileSync(join(server.agentDir, "pi-gui", "settled.json"), "utf8");
-	assert.deepEqual(JSON.parse(marks), {});
+test("marks an earlier version kept in a file of its own are taken into the sessions' files, once", async () => {
+	while ((await read("gamma"))?.settledAt === undefined) await page.pushed("sessions.changed");
+	assert.equal(existsSync(join(server.agentDir, "pi-gui")), false);
 });

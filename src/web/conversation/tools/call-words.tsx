@@ -61,7 +61,7 @@ export function CallWords({ label }: { readonly label: Label }) {
 			)}
 			{label.extra === undefined ? null : (
 				<span className={styles.extra}>
-					<span className={styles.hidden}>, </span>
+					<Comma />
 					{label.extra}
 				</span>
 			)}
@@ -70,7 +70,7 @@ export function CallWords({ label }: { readonly label: Label }) {
 }
 
 /** A comma screen readers say before a part of a line that shows none. */
-function Comma() {
+export function Comma() {
 	return <span className={styles.hidden}>, </span>;
 }
 

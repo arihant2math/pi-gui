@@ -1,19 +1,10 @@
 // pi's settings files, changed one key at a time: the way every write of a key goes, the server's for the Settings
 // screen and a host's for a key pi has no setter for.
 //
-// pi's settings manager sets only the keys pi knows, and pi does not export the lock its files are written under. pi
-// is pinned, so the lock is loaded from its files.
+// pi's settings manager sets only the keys pi knows, so a key is written into the file itself, under pi's own lock.
 
 import { homedir } from "node:os";
-
-const { FileSettingsStorage } = (await import(
-	new URL("./core/settings-manager.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href
-)) as {
-	FileSettingsStorage: new (
-		cwd: string,
-		agentDir: string,
-	) => { withLock(scope: "global" | "project", change: (current: string | undefined) => string | undefined): void };
-};
+import { FileSettingsStorage } from "./pi-internal.ts";
 
 /**
  * Change one setting in the person's file, or in a project's when `project` names its folder, under the lock every pi

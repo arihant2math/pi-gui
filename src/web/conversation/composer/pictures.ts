@@ -1,7 +1,8 @@
 // The pictures attached to a message before it is sent: read from the files a person pasted, picked or dropped, kept
-// by the composer beside its text, and sent as pi's image inputs.
+// by the composer beside its text, and sent as pi's image inputs. Reading a file takes a moment: a send waits for the
+// files still being read, so a picture pasted just before Enter goes with its message.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ImageInput } from "../../../protocol/methods.ts";
 import { messages } from "./messages.ts";
 
@@ -17,6 +18,8 @@ export interface Pictures {
 	/** Attaches the pictures among `files`; says through `onRefused` what was left out. */
 	add(files: readonly File[]): void;
 	remove(id: string): void;
+	/** The attached pictures once every file being read is among them or refused. */
+	ready(): Promise<readonly Picture[]>;
 	/** Takes all of them away: they were sent. */
 	clear(): void;
 	/** Puts `pictures` back in front of those attached since: their send was refused. */
@@ -51,21 +54,38 @@ export function imageInputs(list: readonly Picture[]): ImageInput[] {
 /** A composer's attached pictures; `onRefused` takes the words for a file that wasn't attached. */
 export function usePictures(onRefused: (text: string) => void): Pictures {
 	const [list, setList] = useState(NONE);
+	// The list as it is before the next render, and the files being read: what a send waits for and takes.
+	const now = useRef(NONE);
+	const reading = useRef(new Set<Promise<void>>());
+	const change = useCallback((next: (before: readonly Picture[]) => readonly Picture[]) => {
+		now.current = next(now.current);
+		setList(now.current);
+	}, []);
 	const add = useCallback(
 		(files: readonly File[]) => {
 			const pictures = files.filter((file) => file.type.startsWith("image/"));
 			if (pictures.length < files.length) onRefused(messages.onlyPictures);
 			for (const file of pictures) {
-				read(file).then(
-					(picture) => setList((before) => [...before, picture]),
-					() => onRefused(messages.pictureUnread(file.name)),
-				);
+				const one = read(file)
+					.then(
+						(picture) => change((before) => [...before, picture]),
+						() => onRefused(messages.pictureUnread(file.name)),
+					)
+					.finally(() => reading.current.delete(one));
+				reading.current.add(one);
 			}
 		},
-		[onRefused],
+		[onRefused, change],
 	);
-	const remove = useCallback((id: string) => setList((before) => before.filter((each) => each.id !== id)), []);
-	const clear = useCallback(() => setList(NONE), []);
-	const restore = useCallback((pictures: readonly Picture[]) => setList((before) => [...pictures, ...before]), []);
-	return useMemo(() => ({ list, add, remove, clear, restore }), [list, add, remove, clear, restore]);
+	const remove = useCallback((id: string) => change((before) => before.filter((each) => each.id !== id)), [change]);
+	const ready = useCallback(async () => {
+		while (reading.current.size > 0) await Promise.all(reading.current);
+		return now.current;
+	}, []);
+	const clear = useCallback(() => change(() => NONE), [change]);
+	const restore = useCallback(
+		(pictures: readonly Picture[]) => change((before) => [...pictures, ...before]),
+		[change],
+	);
+	return useMemo(() => ({ list, add, remove, ready, clear, restore }), [list, add, remove, ready, clear, restore]);
 }

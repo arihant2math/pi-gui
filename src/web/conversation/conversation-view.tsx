@@ -1,17 +1,11 @@
 // The conversation pane: the transcript over the composer, the whole of it a drop zone for pictures. What the two
-// share that belongs to this page alone lives here: the messages kept until a compaction ends, and the `!` command
-// this page started.
+// share that belongs to this page alone lives here: the `!` command this page started.
 
-import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import type { ConversationId } from "../../protocol/session.ts";
 import { SubagentsBar } from "../subagents/subagents-bar.tsx";
 import { SessionComposer } from "./composer/session-composer.tsx";
-import {
-	type ComposerHandle,
-	type ConversationPlace,
-	ConversationPlaceContext,
-	type HeldSend,
-} from "./conversation-place.ts";
+import { type ComposerHandle, type ConversationPlace, ConversationPlaceContext } from "./conversation-place.ts";
 import styles from "./conversation-view.module.css";
 import { conversationHandlers } from "./handlers.ts";
 import type { ConversationState } from "./model/state.ts";
@@ -32,35 +26,25 @@ export interface ConversationViewProps {
 
 /** The conversation pane: the transcript over the composer. */
 export function ConversationView(props: ConversationViewProps): ReactNode {
-	// Another conversation is another view: its list, its reveals and what it holds start anew.
+	// Another conversation is another view: its list and its reveals start anew.
 	return <View key={`${props.session} ${props.conversation}`} {...props} />;
 }
 
 function View({ session, conversation, state, placeholder }: ConversationViewProps) {
 	const composer = useRef<ComposerHandle>(null);
 	const emptyEscape = useRef<(() => void) | null>(null);
-	const [held, setHeld] = useState<readonly HeldSend[]>([]);
 	const [ownCommand, setOwnCommand] = useState<string>();
-	const heldNow = useRef(held);
-	useLayoutEffect(() => {
-		heldNow.current = held;
-	});
-	const takeHeld = useCallback((index: number) => {
-		const taken = heldNow.current[index];
-		setHeld((now) => now.filter((each) => each !== taken));
-		return taken;
-	}, []);
 	const { cwd } = state;
 	const place = useMemo<ConversationPlace>(
-		() => ({ session, conversation, cwd, composer, takeHeld, emptyEscape }),
-		[session, conversation, cwd, takeHeld],
+		() => ({ session, conversation, cwd, composer, emptyEscape }),
+		[session, conversation, cwd],
 	);
 	return (
 		<ConversationPlaceContext value={place}>
 			<PictureViewer>
 				<AttachDrop to={composer}>
 					<section className={styles.view} aria-label={messages.conversation}>
-						<Transcript state={state} held={held} ownCommand={ownCommand} />
+						<Transcript state={state} ownCommand={ownCommand} />
 						<TranscriptDock>
 							{conversation === "main" ? <SubagentsBar session={session} state={state.session} /> : null}
 							<SessionComposer
@@ -68,8 +52,6 @@ function View({ session, conversation, state, placeholder }: ConversationViewPro
 								session={session}
 								conversation={conversation}
 								state={state}
-								held={held}
-								onHeldChange={setHeld}
 								onBashCommand={setOwnCommand}
 								placeholder={placeholder}
 							/>

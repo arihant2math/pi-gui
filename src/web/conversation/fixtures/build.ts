@@ -22,7 +22,6 @@ import type {
 	SessionState,
 	WireAgentEvent,
 	WireAssistantEvent,
-	WireImage,
 } from "../../../protocol/session.ts";
 
 /** The folder every fixture's session works in. */
@@ -88,7 +87,7 @@ export function usage(input: number, output: number, cacheRead = 0, cacheWrite =
 }
 
 /** A message of the person's, with any pictures after its text. */
-export function user(at: number, text: string, images: WireImage[] = []): UserMessage {
+export function user(at: number, text: string, images: ImageContent[] = []): UserMessage {
 	return { role: "user", content: [{ type: "text", text }, ...images], timestamp: at };
 }
 
@@ -173,9 +172,9 @@ export function toolResult(
 	};
 }
 
-/** A picture as the wire carries it; `url` is a whole `data:` URL. */
-export function image(url: string): WireImage {
-	return { type: "image", mimeType: url.slice(5, url.indexOf(";")), data: "", blob: url };
+/** A picture that carries its own data; `url` is a whole `data:` URL. */
+export function image(url: string): ImageContent {
+	return { type: "image", mimeType: url.slice(5, url.indexOf(";")), data: url.slice(url.indexOf(",") + 1) };
 }
 
 type Body = {
@@ -312,7 +311,7 @@ function restingState(stats: SessionStats): SessionState {
 		speed: { live: undefined, last: undefined },
 		kernel: { running: false, tasks: [] },
 		subagents: [],
-		side: { mode: "contextual", exchanges: 0, busy: false },
+		side: { mode: "contextual", busy: false },
 		canvases: [],
 		diagnostics: [],
 		projectTrusted: true,

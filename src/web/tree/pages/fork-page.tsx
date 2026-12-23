@@ -40,7 +40,7 @@ function ForkPage({ hold, query, close }: MenuPageProps & { hold: TreeHold }) {
 		close();
 		forkBefore(hold, id).then(
 			(forked) => (forked ? undefined : notify("info", messages.forkRefused)),
-			(error: unknown) => notify("error", messages.couldnt(messages.forkFromHere, errorText(error))),
+			(error: unknown) => notify("error", messages.couldntFork(errorText(error))),
 		);
 	};
 	return found.map((point) => (

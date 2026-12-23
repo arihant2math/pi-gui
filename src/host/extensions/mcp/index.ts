@@ -1,43 +1,68 @@
 // The session's MCP servers for the page: what pi's MCP extension has connected, and its acts on one of them.
 //
-// pi's extension keeps its servers to itself and shows them only in a terminal. Two things of the pinned pi reach
-// them from outside. Every server's connection is an `McpServerConnection`, whose `changed()` runs on each change of
-// its state: wrapped here, it collects the connections of this process, which are one session's. And the extension's
-// command `/mcp reconnect|login|logout <server>` works without a terminal; it is run with a `ctx.ui` of this file's,
-// so what it says comes back as the act's outcome and nothing of it reaches the conversation.
+// pi's extension keeps its servers to itself and shows them only in a terminal. Three things reach them from outside.
+// The extension is made with this file's options, so it says what it read of `mcp.json` and which address a sign-in
+// opens. Every server's connection is an `McpServerConnection`, whose `changed()` runs on each change of its state:
+// wrapped here, it collects the connections of this process, which are one session's. And the extension's command
+// `/mcp reconnect|login|logout <server>` works without a terminal; it is run with a `ctx.ui` of this file's, so what
+// it says comes back as the act's outcome and nothing of it reaches the conversation.
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { join } from "node:path";
 import {
 	type ExtensionAPI,
 	type ExtensionUIContext,
 	getAgentDir,
 	type LoadedMcpConfig,
+	type McpExtensionOptions,
 	type McpServerEntry,
 } from "@earendil-works/pi-coding-agent";
 import type { McpServerInfo, McpServers } from "../../../protocol/session.ts";
+import { equal } from "../../equal.ts";
 import type { Feature, HostContext } from "../../feature.ts";
-import { describeServer, getMcpToolExposure, loadMcpConfig } from "../../mcp-config.ts";
-
-/** What this file reads of one of pi's connections. */
-interface Connection {
-	entry: McpServerEntry;
-	state: "connecting" | "connected" | "disconnected" | "needs-auth" | "failed" | "closed";
-	error: string | undefined;
-	tools: { name: string; description?: string }[];
-	oauthUrl: string | undefined;
-	changed(): void;
-}
-
-const { McpServerConnection } = (await import(
-	new URL("./extensions/mcp/runtime.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href
-)) as { McpServerConnection: { prototype: Connection } };
+import { describeServer } from "../../mcp-config.ts";
+import {
+	getMcpToolExposure,
+	loadMcpConfig,
+	type McpConnection,
+	McpServerConnection,
+	openBrowser,
+} from "../../pi-internal.ts";
 
 /** The open connection of each server, by its name. */
-const connections = new Map<string, Connection>();
+const connections = new Map<string, McpConnection>();
 let onChange: () => void = () => {};
 
+/** The configuration the session started with: what its connections were made from. */
+let loaded: LoadedMcpConfig = { servers: [], errors: [] };
+
+/** A sign-in going on: the address to open, and how to give it up. */
+interface SignIn {
+	url: string | undefined;
+	cancel(): void;
+}
+
+/** The sign-in on whose behalf pi runs right now. */
+const signingIn = new AsyncLocalStorage<SignIn>();
+
+const read = (cwd: string, projectTrusted: boolean) => loadMcpConfig({ agentDir: getAgentDir(), cwd, projectTrusted });
+
+/** What pi's MCP extension is made with for this file: it reads `mcp.json` and opens a sign-in's address through here. */
+export const mcpOptions: Pick<McpExtensionOptions, "loadConfig" | "openUrl"> = {
+	loadConfig: (ctx) => {
+		loaded = read(ctx.cwd, ctx.isProjectTrusted());
+		return loaded;
+	},
+	openUrl: (url) => {
+		const signIn = signingIn.getStore();
+		if (signIn) signIn.url = url;
+		onChange();
+		openBrowser(url);
+	},
+};
+
 const changed = McpServerConnection.prototype.changed;
-McpServerConnection.prototype.changed = function (this: Connection) {
+McpServerConnection.prototype.changed = function (this: McpConnection) {
 	if (this.state !== "closed") connections.set(this.entry.name, this);
 	else if (connections.get(this.entry.name) === this) connections.delete(this.entry.name);
 	onChange();
@@ -76,13 +101,11 @@ function live(entry: McpServerEntry, signIn: McpServerInfo["signIn"]): McpServer
 
 function create(): Feature {
 	let api: ExtensionAPI | undefined;
-	/** The configuration the session started with: what its connections were made from. */
-	let loaded: LoadedMcpConfig = { servers: [], errors: [] };
-	/** The sign-ins going on, by server: the address to open, and how to give one up. */
-	const signIns = new Map<string, { url: string | undefined; cancel(): void }>();
+	/** The sign-ins going on, by server. */
+	const signIns = new Map<string, SignIn>();
 	let timer: NodeJS.Timeout | undefined;
 
-	const read = (): McpServers => {
+	const servers = (): McpServers => {
 		const taken = new Set(loaded.servers.map(({ name }) => namespace(name)));
 		// Servers an extension registers, the built-in `pi-gui` among them; `mcp.json` wins a name, as in pi.
 		const registered = (api?.getMcpServers() ?? [])
@@ -110,7 +133,7 @@ function create(): Feature {
 		if (timer !== undefined) return;
 		timer = setTimeout(() => {
 			timer = undefined;
-			host.patchState({ mcp: read() });
+			host.patchState({ mcp: servers() });
 		}, SOON);
 	};
 
@@ -132,32 +155,22 @@ function create(): Feature {
 	/** Sign in to a server in the browser; over when the browser came back, the person gave up, or it failed. */
 	const signIn = async (host: HostContext, server: string): Promise<void> => {
 		if (signIns.has(server)) throw new Error("A sign-in to this server is already going on.");
-		const flow = { url: undefined as string | undefined, cancel: () => {} };
+		const flow: SignIn = { url: undefined, cancel: () => {} };
 		signIns.set(server, flow);
 		publish(host);
-		let failure: string | undefined;
-		try {
-			await command(host, `login ${server}`, {
-				// pi says the address to open in a line of its own, then opens it; "Sign-in cancelled." is no failure.
-				notify: (message, level) => {
-					const address = message.split("\n").at(-1) ?? "";
-					if (level === "error") failure = message;
-					else if (URL.canParse(address)) flow.url = address;
-					publish(host);
-				},
-				// pi waits here for the address the browser ended on, pasted by hand. The browser is on this machine and
-				// reaches pi by itself, so nothing is asked: the wait ends when it did, or when the person gives up.
-				input: (_title, _placeholder, options) =>
-					new Promise((resolve) => {
-						flow.cancel = () => resolve(undefined);
-						options?.signal?.addEventListener("abort", () => resolve(undefined), { once: true });
-					}),
+		// pi waits in `input` for the address the browser ended on, pasted by hand. The browser is on this machine and
+		// reaches pi by itself, so nothing is asked: the wait ends when it did, or when the person gives up.
+		const input: ExtensionUIContext["input"] = (_title, _placeholder, options) =>
+			new Promise((resolve) => {
+				flow.cancel = () => resolve(undefined);
+				options?.signal?.addEventListener("abort", () => resolve(undefined), { once: true });
 			});
+		try {
+			await signingIn.run(flow, () => command(host, `login ${server}`, { input }));
 		} finally {
 			signIns.delete(server);
 			publish(host);
 		}
-		if (failure !== undefined) throw new Error(failure);
 	};
 
 	return {
@@ -165,16 +178,19 @@ function create(): Feature {
 		extension: (host) => (pi) => {
 			api = pi;
 			onChange = () => publish(host);
-			pi.on("session_start", (_event, ctx) => {
-				// As pi's MCP extension reads it at the same moment.
-				loaded = loadMcpConfig({ agentDir: getAgentDir(), cwd: ctx.cwd, projectTrusted: ctx.isProjectTrusted() });
-				publish(host);
-			});
+			pi.on("session_start", () => publish(host));
 			pi.on("mcp_servers_change", () => publish(host));
 			// pi refuses a `pi` whose session ended; connections still change as they close, until the next one starts.
 			pi.on("session_shutdown", () => {
 				api = undefined;
 			});
+		},
+		// `mcp.json` changed in Settings or another session. pi reads it as a session starts, so one whose servers are
+		// no longer what the file says starts over; a change that is not this folder's leaves it alone.
+		changed: (host, what) => {
+			if (what !== "mcp") return;
+			const now = read(host.runtime.cwd, host.session.settingsManager.isProjectTrusted());
+			if (!equal(now, loaded)) host.reloadWhenIdle();
 		},
 		methods: (host) => ({
 			"session.mcpAct": async ({ server, act }) => {

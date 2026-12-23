@@ -44,8 +44,8 @@ function TrustNotice({ state }: FooterItemProps) {
 			<Popover.Portal>
 				<Popover.Positioner align="start" side="top" sideOffset={4}>
 					<Popover.Popup className={styles.popup}>
-						<Popover.Title className={styles.title}>{messages.notTrustedName}</Popover.Title>
-						<p className={styles.text}>{messages.notTrustedText}</p>
+						<Popover.Title>{messages.notTrustedName}</Popover.Title>
+						<Popover.Description>{messages.notTrustedText}</Popover.Description>
 						<Popover.Close
 							render={
 								<Button

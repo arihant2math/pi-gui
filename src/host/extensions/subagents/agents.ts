@@ -168,14 +168,14 @@ export class Agents {
 	private async blob(path: string, blob: string): Promise<{ mimeType: string; data: string }> {
 		const { id, parent } = ends(path, this.session);
 		const file = sessionFile(subagentsDir(parent), id);
-		if (!file) throw new Error("That image is not in this session.");
+		if (!file) throw new Error("That image isn't in this session.");
 		return readBlob(file, blob);
 	}
 
 	/** The conversation of the agent at `path` as it is now: its host's while that runs, else its file's. */
 	private async snapshot(path: string): Promise<SessionSnapshot> {
 		const known = this.known.get(path);
-		if (!known) throw new Error("That conversation is not open.");
+		if (!known) throw new Error("That conversation isn't open.");
 		const { live } = known;
 		if (live) {
 			try {

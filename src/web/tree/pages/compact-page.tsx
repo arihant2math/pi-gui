@@ -13,9 +13,7 @@ function CompactPage({ hold, query, close }: MenuPageProps & { hold: TreeHold })
 	const instructions = query.trim();
 	const pick = () => {
 		close();
-		compact(hold, instructions).catch((error: unknown) =>
-			notify("error", messages.couldnt(messages.compactNow, errorText(error))),
-		);
+		compact(hold, instructions).catch((error: unknown) => notify("error", messages.couldntCompact(errorText(error))));
 	};
 	return (
 		<MenuResult

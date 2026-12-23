@@ -74,13 +74,15 @@ export const messages = {
 	skill: (name: string) => `Skill: ${name}`,
 
 	answerFailed: "The answer failed",
-	signIn: "Sign in",
+	signIn: "Sign in…",
 	summaryFailed: "The summary failed",
 	answerCut: "The answer was cut off at the model's output limit",
 	compactionFailed: "Couldn't compact the context",
 	tryingAgain: (seconds: number, attempt: number, of: number) =>
 		`${seconds <= 0 ? "Trying again now" : `Trying again in ${seconds}s`} (${attempt} of ${of})`,
-	didntWork: (what: string, why: string) => `${what} didn't work: ${sentence(why)}`,
+	couldntCancel: (why: string) => `Couldn't cancel. ${sentence(why)}`,
+	couldntEditQueued: (why: string) => `Couldn't edit the queued message. ${sentence(why)}`,
+	couldntCancelQueued: (why: string) => `Couldn't cancel the queued message. ${sentence(why)}`,
 
 	cacheMiss: (tokens: number, cost: number, after: "switch" | number | undefined) =>
 		`${
@@ -110,7 +112,6 @@ export const messages = {
 
 	queuedSteer: "Queued (steer)",
 	queuedFollowUp: "Queued (follow-up)",
-	queuedHeld: "Queued (after compaction)",
 	editQueued: "Edit",
 	cancelQueued: "Cancel",
 

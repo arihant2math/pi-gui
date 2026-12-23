@@ -3,7 +3,7 @@
 // browser's permission, asked for on a press and never on load, and the switch kept on this device.
 
 import { useSyncExternalStore } from "react";
-import { hasHost, hostNotify } from "../app/host-bridge.ts";
+import { hasHost, hostNotifications, hostNotify } from "../app/host-bridge.ts";
 import { stored } from "./stored.ts";
 
 /** Whether notifications are on on this device, once the browser allows them. */
@@ -13,10 +13,10 @@ export const notificationsOn = stored("pi-gui.notifications", true, (raw) =>
 
 /**
  * How the browser stands on notifications; "unsupported" where it has none. In the Mac app they are the app's own,
- * which macOS asks about itself the first time one shows.
+ * which macOS asks about itself the first time one shows: granted until the person turns them off for the app.
  */
 export function notificationPermission(): NotificationPermission | "unsupported" {
-	if (hasHost) return "granted";
+	if (hasHost) return hostNotifications.read() ? "granted" : "denied";
 	return typeof Notification === "undefined" ? "unsupported" : Notification.permission;
 }
 
@@ -33,9 +33,11 @@ export function useCanNotify(): boolean {
 	return useSyncExternalStore((changed) => {
 		followers.add(changed);
 		const unfollow = notificationsOn.subscribe(changed);
+		const unfollowHost = hostNotifications.subscribe(changed);
 		return () => {
 			followers.delete(changed);
 			unfollow();
+			unfollowHost();
 		};
 	}, canNotify);
 }

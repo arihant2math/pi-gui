@@ -4,10 +4,11 @@
  *
  * The settings modal (settings-modal.tsx). On a desktop a modal of one size whatever its section, so moving between
  * sections never resizes it: as wide as the navigation and a medium content column beside it, as tall as a long
- * section wants, and never more than the window less the viewport's margins; the title and the sections in a side
- * navigation at its start, on the surface and set off by a hairline; the chosen section beside it under a one-line
- * head (its title, the close button), scrolling within the modal. On a phone a sheet at the window's height on the
- * page's own colour, in pages, its bar's buttons touch targets. Elanor's tokens only.
+ * section wants, and never more than the window less the modals' margins (page.css: in an app window it stays below
+ * the window's own buttons); the title and the sections in a side navigation at its start, on the surface and set off
+ * by a hairline; the chosen section beside it under a one-line head (its title, the close button), scrolling within
+ * the modal. On a phone a sheet at the window's height on the page's own colour, in pages, its bar's buttons touch
+ * targets. Elanor's tokens only.
  */
 .modal.modal {
 	/* The section's inset: its rows' text starts where its title's does, a row's fill reaching past it. */
@@ -28,7 +29,7 @@
 		),
 		100%
 	);
-	block-size: min(44rem, calc(100dvh - 2 * var(--semantic-dimension-space-padding-medium)));
+	block-size: min(44rem, calc(100dvh - 2 * var(--modal-margin-block)));
 	padding: 0;
 	overflow: hidden;
 	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);

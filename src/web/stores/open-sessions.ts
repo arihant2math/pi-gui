@@ -1,10 +1,16 @@
 // The sessions the page has open: for each, its conversations' states (built from a snapshot, moved on by events),
 // the requests its agent waits on, and whether its host is up. `sessions.open` starts following a session;
 // `session.event` pushes move it on. A conversation's state is the conversation area's own: this store only keeps it.
+//
+// The server follows a session for the page before it answers with the snapshot, so events may come first: those of
+// a conversation whose snapshot is on its way are kept and applied after it. A session opened again starts over from
+// its main conversation: its host may be another, which numbers every conversation's events anew.
 
 import { createContext, use, useEffect, useSyncExternalStore } from "react";
 import type { ConversationId, SessionEvent, SessionSnapshot, UiRequest, UiResponse } from "../../protocol/session.ts";
-import { applyEvent, type ConversationState, conversationSummary, createConversation } from "../conversation/index.ts";
+import { applyEvent } from "../conversation/model/events.ts";
+import { type ConversationState, createConversation } from "../conversation/model/state.ts";
+import { conversationSummary } from "../conversation/model/summary.ts";
 import { errorText, notify } from "../notices/notices.ts";
 import type { Server } from "../transport/server.ts";
 
@@ -68,6 +74,15 @@ export function openSessions(server: Server): OpenSessions {
 	const followers = new Map<string, number>();
 	// The last event number taken per conversation: an event at or below it is in the state already.
 	const seqs = new Map<string, number>();
+	// The conversations whose snapshot was asked for and isn't here: the events that came meanwhile, and whether the
+	// host pushed a snapshot of its own in that time.
+	const fetching = new Map<string, { events: SessionEvent[]; pushed: boolean }>();
+	const keyOf = (session: string, conversation: ConversationId) => `${session}\n${conversation}`;
+	const forget = (session: string) => {
+		for (const map of [seqs, fetching]) {
+			for (const key of [...map.keys()]) if (key.startsWith(`${session}\n`)) map.delete(key);
+		}
+	};
 
 	let statuses: ReadonlyMap<string, { status: LiveStatus }> = new Map();
 
@@ -77,9 +92,11 @@ export function openSessions(server: Server): OpenSessions {
 		for (const changed of listeners) changed();
 	};
 
-	// A streaming answer moves a state many times a second; its status changes rarely, and the map only then.
+	// A streaming answer moves a state many times a second; its status changes rarely, and the map only then. A
+	// session whose host is gone has no status of its own: what it was doing stopped with the host.
 	const summarize = (session: string) => {
-		const main = sessions.get(session)?.conversations.get("main");
+		const open = sessions.get(session);
+		const main = open?.status === "open" ? open.conversations.get("main") : undefined;
 		const now = main === undefined ? undefined : conversationSummary(main).status;
 		if (statuses.get(session)?.status === now) return;
 		const next = new Map(statuses);
@@ -90,7 +107,7 @@ export function openSessions(server: Server): OpenSessions {
 
 	const take = (session: string, snapshot: SessionSnapshot) => {
 		const now = sessions.get(session) ?? OPENING;
-		seqs.set(`${session}\n${snapshot.conversation}`, snapshot.seq);
+		seqs.set(keyOf(session, snapshot.conversation), snapshot.seq);
 		const conversations = new Map(now.conversations).set(snapshot.conversation, createConversation(snapshot));
 		// The snapshot says what its conversation waits on; the other conversations' requests stay.
 		const requests = [
@@ -100,26 +117,61 @@ export function openSessions(server: Server): OpenSessions {
 		set(session, { ...now, status: "open", error: undefined, cwd: snapshot.cwd, conversations, requests });
 	};
 
+	/** Takes the snapshot `asked` for, then the events of its conversation that came before it did. */
+	const fetch = async (session: string, conversation: ConversationId, asked: Promise<SessionSnapshot>) => {
+		const key = keyOf(session, conversation);
+		const mine = { events: [] as SessionEvent[], pushed: false };
+		fetching.set(key, mine);
+		// Asked again since, or nobody follows the session any more: this answer is nobody's.
+		const lapsed = () => fetching.get(key) !== mine;
+		let snapshot: SessionSnapshot;
+		try {
+			snapshot = await asked;
+		} catch (error) {
+			if (lapsed()) return;
+			fetching.delete(key);
+			throw error;
+		}
+		if (lapsed()) return;
+		fetching.delete(key);
+		// A snapshot the host pushed meanwhile stays unless this one is the host's too, and later: the read-only
+		// snapshot of a session's file never replaces its host's.
+		if (!mine.pushed || (snapshot.live && snapshot.seq > (seqs.get(key) ?? -1))) take(session, snapshot);
+		for (const event of mine.events) onEvent(session, event);
+	};
+
 	const open = (session: string) => {
-		set(session, { ...(sessions.get(session) ?? OPENING), status: "opening", error: undefined });
-		server.call("sessions.open", { session }).then(
-			(snapshot) => {
-				if (followers.has(session)) take(session, snapshot);
-			},
-			(error: unknown) => {
-				if (followers.has(session)) set(session, { ...OPENING, status: "failed", error: errorText(error) });
-			},
-		);
+		const now = sessions.get(session) ?? OPENING;
+		const main = now.conversations.get("main");
+		// Only the main conversation stays to be seen until the answer: the others are asked for again once it came.
+		forget(session);
+		set(session, {
+			...now,
+			status: "opening",
+			error: undefined,
+			conversations: new Map(main && [["main", main]]),
+			unavailable: new Set(),
+		});
+		fetch(session, "main", server.call("sessions.open", { session })).catch((error: unknown) => {
+			set(session, { ...OPENING, status: "failed", error: errorText(error) });
+		});
 	};
 
 	const onEvent = (session: string, event: SessionEvent) => {
 		const now = sessions.get(session);
 		if (now === undefined) return;
+		const key = keyOf(session, event.conversation);
+		const awaited = fetching.get(key);
 		if (event.type === "snapshot") {
 			take(session, event.snapshot);
+			// What came before it is in it.
+			if (awaited !== undefined) Object.assign(awaited, { events: [], pushed: true });
 			return;
 		}
-		const key = `${session}\n${event.conversation}`;
+		if (awaited !== undefined) {
+			awaited.events.push(event);
+			return;
+		}
 		if (event.seq <= (seqs.get(key) ?? -1)) return;
 		seqs.set(key, event.seq);
 		let { requests } = now;
@@ -168,7 +220,7 @@ export function openSessions(server: Server): OpenSessions {
 				sessions.delete(session);
 				summarize(session);
 				for (const changed of listeners) changed();
-				for (const key of [...seqs.keys()]) if (key.startsWith(`${session}\n`)) seqs.delete(key);
+				forget(session);
 				// Nobody shows it now; a failure to say so changes nothing the page shows.
 				server.call("sessions.close", { session }).catch(() => {});
 			};
@@ -184,14 +236,8 @@ export function openSessions(server: Server): OpenSessions {
 				set(session, { ...now, unavailable: next });
 			};
 			mark(false);
-			server.call("session.snapshot", { session, conversation }).then(
-				(snapshot) => {
-					if (followers.has(session)) take(session, snapshot);
-				},
-				(error: unknown) => {
-					mark(true);
-					notify("error", errorText(error));
-				},
+			fetch(session, conversation, server.call("session.snapshot", { session, conversation })).catch(() =>
+				mark(true),
 			);
 		},
 		respond: async (session, id, response) => {

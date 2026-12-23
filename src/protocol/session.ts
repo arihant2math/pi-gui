@@ -202,9 +202,7 @@ export type SideMode = "contextual" | "tangent" | "readonly";
 /** The side chat of a session, as the main conversation's state and its own tell it. */
 export interface SideChatState {
 	mode: SideMode;
-	/** The finished exchanges of its thread: what a hand-over gives the main conversation. */
-	exchanges: number;
-	/** It is answering, has questions waiting, or is summarizing its thread. */
+	/** It is answering, has questions waiting, or is handing its thread over. */
 	busy: boolean;
 }
 

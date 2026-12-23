@@ -61,10 +61,10 @@ test("a session's MCP servers show their state and tools, reconnect, and follow 
 		await assert.rejects(host.request("session.mcpAct", { server: "broken", act: "reconnect" }), /no such database/);
 		await assert.rejects(host.request("session.mcpAct", { server: "notes", act: "signIn" }), /uses OAuth/);
 
-		// Switched off in the file as pi's `/mcp` writes it; the session follows once it reloads.
+		// Switched off in the file as pi's `/mcp` and Settings write it; told of the change, the session follows.
 		writeMcpServer(host.agentDir, host.cwd, false, "notes", { enabled: false }, false);
 		assert.equal(JSON.parse(readFileSync(join(host.agentDir, "mcp.json"), "utf8")).mcpServers.notes.enabled, false);
-		await host.request("session.reload", {});
+		host.changed("mcp");
 		assert.equal((await server(host, "notes", ({ state }) => state === "disabled")).tools.length, 0);
 	} finally {
 		await host.stop();

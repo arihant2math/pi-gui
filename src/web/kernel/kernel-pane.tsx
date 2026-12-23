@@ -7,7 +7,7 @@
 
 import { CodeIcon } from "@earendil-works/elanor-icons-react/code";
 import { Button, EmptyState, Text } from "@earendil-works/elanor-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Kernel } from "../../protocol/session.ts";
 import { defineSessionBuiltin } from "../builtin/builtin.ts";
 import { defineCommand } from "../commands/commands.ts";
@@ -16,6 +16,7 @@ import { ErrorLine } from "../kit/error-line.tsx";
 import { errorText } from "../notices/notices.ts";
 import { definePane, type PaneProps } from "../panes/panes.ts";
 import { useConversation, useOpenSession } from "../stores/open-sessions.ts";
+import pane from "../terminal/pane.module.css";
 import { Terminal } from "../terminal/terminal.tsx";
 import { useServer } from "../transport/server.ts";
 import { kernelFeed } from "./kernel-feed.ts";
@@ -27,9 +28,9 @@ import { TaskList } from "./task-list.tsx";
 function KernelPane({ session }: PaneProps) {
 	const { status } = useOpenSession(session);
 	const state = useConversation(session, "main");
-	if (status === "failed" || status === "stopped") return <Text className={styles.faded}>{messages.notOpen}</Text>;
+	if (status === "failed" || status === "stopped") return <Text className={pane.faded}>{messages.notOpen}</Text>;
 	// The server's read-only snapshot comes first: no host yet, so no kernel to ask.
-	if (state === undefined || !state.live) return <Text className={styles.faded}>{messages.loading}</Text>;
+	if (state === undefined || !state.live) return <Text className={pane.faded}>{messages.loading}</Text>;
 	return <KernelView kernel={state.session.kernel} session={session} />;
 }
 
@@ -47,12 +48,19 @@ export function KernelView({ session, kernel }: { session: string; kernel: Kerne
 		setFeed(follow());
 	};
 	const empty = shown === false && !kernel.running;
+	const terminal = useRef<HTMLDivElement>(null);
+	// The terminal took the focus its pane was given. Empty, it can't hold it: the pane keeps it.
+	useLayoutEffect(() => {
+		const held = terminal.current;
+		if (empty && held?.contains(document.activeElement))
+			held.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
+	}, [empty]);
 	return (
-		<section className={styles.pane} data-kernel-pane="">
+		<section className={pane.pane} data-kernel-pane="">
 			<TaskList session={session} tasks={kernel.tasks} />
 			{failure === undefined ? (
-				<div className={styles.body}>
-					<div className={styles.terminal} data-kernel-terminal="" inert={empty}>
+				<div className={pane.body}>
+					<div className={pane.terminal} data-kernel-terminal="" inert={empty} ref={terminal}>
 						<Terminal feed={feed} label={messages.terminal} />
 					</div>
 					{empty ? <Empty /> : null}
@@ -73,7 +81,7 @@ export function KernelView({ session, kernel }: { session: string; kernel: Kerne
 						text={messages.resetText}
 						title={messages.resetTitle}
 						trigger={
-							<Button className={styles.reset} data-kernel-reset="" density="compact" hierarchy="tertiary">
+							<Button data-kernel-reset="" density="compact" hierarchy="tertiary">
 								{messages.reset}
 							</Button>
 						}
@@ -87,14 +95,14 @@ export function KernelView({ session, kernel }: { session: string; kernel: Kerne
 /** The pane before the session's first script: what it says where the terminal would be. */
 function Empty() {
 	return (
-		<div className={styles.empty}>
-			<EmptyState.Root className={styles.emptyState} data-kernel-empty="">
-				<EmptyState.Illustration className={styles.emptyIcon}>
+		<div className={`${pane.empty} ${styles.empty}`}>
+			<EmptyState.Root className={pane.emptyState} data-kernel-empty="">
+				<EmptyState.Illustration className={pane.emptyIcon}>
 					<CodeIcon aria-hidden />
 				</EmptyState.Illustration>
 				<EmptyState.Body>
 					<EmptyState.Copy>
-						<EmptyState.Description className={styles.emptyWords}>{messages.empty}</EmptyState.Description>
+						<EmptyState.Description className={pane.emptyWords}>{messages.empty}</EmptyState.Description>
 					</EmptyState.Copy>
 				</EmptyState.Body>
 			</EmptyState.Root>

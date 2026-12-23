@@ -98,7 +98,7 @@ test("a folder's resources are what pi would load there, each with where it come
 	// A trusted project's own skill of the same name is the one pi loads; the person's is warned of.
 	mkdirSync(join(server.workDir, ".pi", "skills", "deploy"), { recursive: true });
 	writeFileSync(join(server.workDir, ".pi", "skills", "deploy", "SKILL.md"), skill("Ship it another way"));
-	await page.call("global.setTrust", { cwd: server.workDir, trusted: true, remember: true, parent: false });
+	await page.call("global.setTrust", { cwd: server.workDir, trusted: true, parent: false });
 
 	const { resources, warnings } = await page.call("global.resources", { cwd: server.workDir });
 	const of = (kind: string) => resources.filter((resource) => resource.kind === kind);
@@ -124,7 +124,7 @@ test("a folder's resources are what pi would load there, each with where it come
 		of("prompt").map(({ name, description, source }) => [name, description, source]),
 		[["review", "Review the change", { from: "person" }]],
 	);
-	const subagents = of("extension").find(({ name }) => name === "subagents");
+	const subagents = of("extension").find(({ name }) => name === "Subagents");
 	assert.deepEqual(subagents?.source, { from: "builtin", app: "pi-gui" });
 	assert.deepEqual(
 		warnings.filter(({ shadowedBy }) => shadowedBy === mine).map(({ kind, path }) => [kind, path]),

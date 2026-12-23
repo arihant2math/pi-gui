@@ -6,7 +6,7 @@ import { FileOpenIcon } from "@earendil-works/elanor-icons-react/file-open";
 import { FolderIcon } from "@earendil-works/elanor-icons-react/folder";
 import { useEffect, useState } from "react";
 import { hrefOf } from "../app/router.ts";
-import { defineCommand } from "../commands/commands.ts";
+import { defineCommand, keyCaps } from "../commands/commands.ts";
 import { MenuMessage, MenuResult } from "../commands/menu-parts.tsx";
 import { type MenuPageProps, openMenu } from "../commands/menu-store.ts";
 import { errorText, notify } from "../notices/notices.ts";
@@ -121,7 +121,7 @@ defineSessionBuiltin({
 		const page = {
 			title: messages.importChip,
 			placeholder: messages.importPlaceholder,
-			hints: [{ key: "Tab", does: messages.importHint }],
+			hints: [{ key: keyCaps("tab"), does: messages.importHint, row: true }],
 			component: importPage(world, cwd),
 		};
 		// The path typed with the command stands in the field: Enter on its row is the yes pi asks for.

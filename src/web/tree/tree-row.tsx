@@ -13,6 +13,7 @@ import { TerminalIcon } from "@earendil-works/elanor-icons-react/terminal";
 import { Chip, IconButton, InlineCode } from "@earendil-works/elanor-react";
 import { memo, type ReactNode } from "react";
 import { CallIcon, CallWords, callLabel } from "../conversation/index.ts";
+import { useModelName } from "../models/model-name.ts";
 import { LabelField } from "./label-field.tsx";
 import { messages } from "./messages.ts";
 import type { TreeRow } from "./model/rows.ts";
@@ -180,6 +181,11 @@ function sameRow(a: TreeRowProps, b: TreeRowProps): boolean {
 	);
 }
 
+/** A change of model, naming the model as the composer's picker does. */
+function SwitchedTo({ provider, id }: { provider: string; id: string }) {
+	return messages.switchedTo(useModelName(provider, id));
+}
+
 /** An entry's words on one line, cut short where the row ends. */
 function Words({ words, session, cwd }: { words: EntryWords; session: string; cwd: string }) {
 	const { kind, lead, text } = words;
@@ -200,7 +206,13 @@ function Words({ words, session, cwd }: { words: EntryWords; session: string; cw
 			{kind === "command" ? <TerminalIcon /> : null}
 			{lead === undefined ? null : <span className={styles.lead}>{lead}</span>}
 			<span className={styles.text} dir="auto">
-				{kind === "command" ? <InlineCode variant="plain">{text}</InlineCode> : text}
+				{kind === "command" ? (
+					<InlineCode variant="plain">{text}</InlineCode>
+				) : words.model === undefined ? (
+					text
+				) : (
+					<SwitchedTo id={words.model.id} provider={words.model.provider} />
+				)}
 			</span>
 		</span>
 	);

@@ -63,9 +63,9 @@ const found: FolderResources = {
 		named("prompt", "review", `${HOME}/.pi/agent/prompts/review.md`, YOURS, "Review the code at a path"),
 		named("prompt", "changelog", `${FOLDER}/.pi/prompts/changelog.md`, PROJECT, "Write the changelog entry"),
 		named("theme", "solarized", `${HOME}/.pi/agent/themes/solarized.json`, YOURS),
-		named("extension", "mcp", undefined, { from: "builtin", app: "pi" }),
-		named("extension", "codemode", undefined, { from: "builtin", app: "pi-gui" }),
-		named("extension", "subagents", undefined, { from: "builtin", app: "pi-gui" }),
+		named("extension", "MCP servers", undefined, { from: "builtin", app: "pi" }),
+		named("extension", "Kernel", undefined, { from: "builtin", app: "pi-gui" }),
+		named("extension", "Subagents", undefined, { from: "builtin", app: "pi-gui" }),
 		named("extension", "pi-web-access", `${HOME}/.pi/agent/npm/node_modules/pi-web-access`, YOURS),
 	],
 	warnings: [

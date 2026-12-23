@@ -1,7 +1,8 @@
 // The start screen's composer: the session composer's field, before there is a session. The same text field, Attach
 // and Send, files of the chosen folder after `@`, pictures, and a draft of its own; in its footer the model and the
 // thinking level the session will start on, picked here and kept by the start screen until it makes the session. No
-// queueing and no slash commands: there is no session yet to take them.
+// queueing and no slash commands: there is no session yet to take them. What is written stays until the session has
+// started with it, and nothing more is sent meanwhile.
 
 import { Composer, type ComposerActions } from "@earendil-works/elanor-react";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
@@ -42,11 +43,11 @@ export interface StartChoice {
 }
 
 /**
- * The composer of the start screen: `onSend` takes the first message of the session to make in `cwd`; `choice` is
- * what that session starts on, none while it is read.
+ * The composer of the start screen: `onSend` takes the first message of the session to make in `cwd` and answers
+ * whether that session started; `choice` is what it starts on, none while it is read.
  */
 export function StartComposer(props: {
-	onSend(text: string, images: ImageInput[]): void;
+	onSend(text: string, images: ImageInput[]): Promise<boolean>;
 	cwd: string;
 	choice: StartChoice | undefined;
 }): ReactNode {
@@ -55,20 +56,27 @@ export function StartComposer(props: {
 	const draft = startDraft();
 	const [failure, setFailure] = useState<string>();
 	const pictures = usePictures(setFailure);
-	const latest = useRef({ props, pictures });
+	// A session is being started with what is written.
+	const [starting, setStarting] = useState(false);
+	const latest = useRef({ props, pictures, starting });
 	useLayoutEffect(() => {
-		latest.current = { props, pictures };
+		latest.current = { props, pictures, starting };
 	});
 	const onSubmit = useCallback(
-		(value: Message) => {
-			const { props, pictures } = latest.current;
+		async (value: Message) => {
+			const { props, pictures, starting } = latest.current;
 			const text = toText(value).trim();
-			if (text === "" && pictures.list.length === 0) return;
-			actions.current?.clearHistory();
-			draft.write(NOTHING);
+			if (starting || (text === "" && pictures.list.length === 0)) return;
+			// At once, not a render later: a second Enter comes sooner than that.
+			latest.current.starting = true;
+			setStarting(true);
 			setFailure(undefined);
-			props.onSend(text, imageInputs(pictures.list));
-			pictures.clear();
+			if (await props.onSend(text, imageInputs(await pictures.ready()))) {
+				actions.current?.clearHistory();
+				draft.write(NOTHING);
+				pictures.clear();
+			}
+			setStarting(false);
 		},
 		[draft],
 	);
@@ -97,11 +105,11 @@ export function StartComposer(props: {
 						className={styles.attach}
 						data-composer-attach=""
 					/>
-					<SendOrStop attached={attached} blocked={false} menu={false} sendAs={undefined} stop={undefined} />
+					<SendOrStop attached={attached} blocked={starting} menu={false} sendAs={undefined} stop={undefined} />
 				</Composer.Controls>
 			</Composer.InputGroup>
 		),
-		[send, attached],
+		[send, attached, starting],
 	);
 	return (
 		<ComposerRoot actions={actions} draft={draft} historyKey="start" onAttach={pictures.add} onSubmit={onSubmit}>

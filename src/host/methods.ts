@@ -9,6 +9,7 @@ import type { ConversationId } from "../protocol/session.ts";
 import { writeDebugLog } from "./debug-log.ts";
 import type { ConversationSource, SessionHandlers } from "./feature.ts";
 import type { Host } from "./host.ts";
+import { appendSettled } from "./settled.ts";
 import { share } from "./share.ts";
 import { findBlob } from "./snapshot.ts";
 import { readModel, readScope, readSettings, readTools, shortcutsOf } from "./state.ts";
@@ -192,8 +193,13 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 		},
 
 		"session.setName": ({ name }) => {
-			if (!name.trim()) throw new Error("A session's name cannot be empty.");
+			if (!name.trim()) throw new Error("A session's name can't be empty.");
 			host.session.setSessionName(name.trim());
+			return null;
+		},
+
+		"session.setSettled": ({ settled }) => {
+			appendSettled(host.session.sessionManager, settled);
 			return null;
 		},
 

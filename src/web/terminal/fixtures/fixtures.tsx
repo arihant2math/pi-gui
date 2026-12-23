@@ -131,4 +131,4 @@ pane("one", () => [listed(1, colours)]);
 pane("several", () => [listed(1, colours), listed(2, ended, 1), listed(3, fullScreen)]);
 pane("ended", () => [listed(1, ended, 1)]);
 pane("loading", () => [], { "pty.list": undefined });
-pane("couldn't list", () => [], { "pty.list": fails("Couldn't list the terminals. The server is shutting down.") });
+pane("couldn't list", () => [], { "pty.list": fails("The connection to Pi was lost.") });

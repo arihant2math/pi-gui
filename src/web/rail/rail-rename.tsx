@@ -2,7 +2,7 @@
 // Rename starts it (a double click opens the session, as a single one does).
 //
 // A session's name edited in place in its row: Enter or leaving the field saves, Escape cancels, a refusal stays
-// under the field.
+// under the field. Ended by a key, the row's link takes the focus the field held.
 
 import { Input } from "@earendil-works/elanor-react";
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
@@ -26,9 +26,19 @@ export function RenameField({
 	const [pending, setPending] = useState(false);
 	const errorId = useId();
 	const field = useRef<HTMLInputElement>(null);
+	// Whether a key ended the edit with the focus still in the field.
+	const toRow = useRef(false);
 	useLayoutEffect(() => {
 		field.current?.focus();
 		field.current?.select();
+		const link = field.current?.closest("[data-rail-row]")?.querySelector<HTMLElement>("a[href]");
+		return () => {
+			// After the commit that takes the field away: the link shows again, and the focus is on nothing.
+			if (toRow.current)
+				queueMicrotask(() => {
+					if (document.activeElement === document.body) link?.focus();
+				});
+		};
 	}, []);
 	// Enter and the following blur can run in the same turn, before pending renders. Only a refusal reopens the edit.
 	const ending = useRef(false);
@@ -47,6 +57,7 @@ export function RenameField({
 				return;
 			}
 		}
+		toRow.current = by === "enter" && document.activeElement === field.current;
 		onEnd();
 	};
 	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -59,6 +70,7 @@ export function RenameField({
 		} else if (event.key === "Escape" && !ending.current) {
 			event.preventDefault();
 			ending.current = true;
+			toRow.current = true;
 			onEnd();
 		}
 	};

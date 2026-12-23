@@ -20,12 +20,13 @@ let server: RunningServer;
 let browser: Browser;
 let page: Page;
 
-/** What a window of 1100 px gives: the buttons at the left of a 52 px row. */
+/** What a window of 1100 px gives: the buttons at the left of a 52 px row, the area as far after them as they stand
+ * from the edge. */
 const values = {
 	insets: { top: 52, right: 0, bottom: 0, left: 0 },
-	titlebarArea: { x: 87, y: 0, width: 1013, height: 52 },
+	titlebarArea: { x: 98, y: 0, width: 1002, height: 52 },
 	titlebarAreaInsetRight: 0,
-	regions: [{ id: "window-controls", x: 19, y: 19, width: 60, height: 14 }],
+	regions: [{ id: "window-controls", x: 18, y: 18, width: 62, height: 16 }],
 };
 
 /** Everything the page said to the app so far. */
@@ -69,6 +70,8 @@ before(async () => {
 	browser = await chromium.launch({ channel: "chrome" });
 	page = await browser.newPage({ viewport: { width: 1100, height: 720 } });
 	await page.addInitScript(() => {
+		// These are tests of the page: the intro that covers it as a window starts counts as played.
+		sessionStorage.setItem("pi-gui.intro", "played");
 		const said: unknown[] = [];
 		const piHost = { postMessage: (message: unknown) => said.push(message) };
 		Object.assign(window, { said, webkit: { messageHandlers: { piHost } } });
@@ -93,8 +96,8 @@ test("the page lays itself out by the app's values and says ready once they are 
 	await says({ kind: "hello", sequence: 1, values, capabilities: ["pointer", "route"] });
 	assert.deepEqual(await hears("ready"), { kind: "ready", sequence: 1, version: 1 });
 	assert.deepEqual(await hears("route"), { kind: "route", key: "/", version: 1 });
-	assert.equal(await property("--titlebar-area-x"), "87px");
-	assert.equal(await property("--titlebar-area-width"), "calc(100vw - 87px - 0px)");
+	assert.equal(await property("--titlebar-area-x"), "98px");
+	assert.equal(await property("--titlebar-area-width"), "calc(100vw - 98px - 0px)");
 	assert.equal(await property("--safe-area-inset-top"), "52px");
 	const top = await page.getByRole("link", { name: "New", exact: true }).boundingBox();
 	assert.ok(top !== null && top.y >= 52, "the rail's first item is below the window buttons' row");

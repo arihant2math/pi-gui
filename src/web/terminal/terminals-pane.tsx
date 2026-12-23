@@ -59,7 +59,7 @@ function TerminalsPane({ session }: PaneProps) {
 	if (view.status === "failed") {
 		return (
 			<div className={styles.failed}>
-				<ErrorLine text={view.error} />
+				<ErrorLine text={messages.couldntList(view.error)} />
 				<Button hierarchy="secondary" onClick={terminals.load}>
 					{messages.retry}
 				</Button>

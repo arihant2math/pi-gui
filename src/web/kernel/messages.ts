@@ -11,6 +11,11 @@ const SECONDS = new Intl.NumberFormat(undefined, {
 /** How a background task ended, as its report says it. */
 export type TaskEnd = "ok" | "error" | "cancelled" | "killed";
 
+/** The number of the script a task is, where the task is one that went on past its time: its name is its cell's id. */
+function scriptOf(name: string): string | undefined {
+	return /^cell(\d+)$/.exec(name)?.[1];
+}
+
 /** Every string of this area, by key. */
 export const messages = {
 	title: "Kernel",
@@ -22,10 +27,20 @@ export const messages = {
 	notOpen: "This session isn't open.",
 	empty: "No scripts have run in this session",
 	/** What the kernel showed so far couldn't be read, then why. */
-	couldntShow: (why: string) => `Couldn't load the kernel's terminal: ${why}`,
+	couldntShow: (why: string) => `Couldn't load the kernel's terminal. ${why}`,
 	retry: "Retry",
 	tasks: "Background tasks",
 	cancel: "Cancel",
+	/** A task by the name the agent gave it; a script that went on past its time by its number. */
+	task: (name: string) => {
+		const script = scriptOf(name);
+		return script === undefined ? name : `Script ${script}`;
+	},
+	/** What a task is doing, without the name of the tool it called: the command, or the tool's last line. */
+	doing: (activity: string) => {
+		const rest = activity.replace(/^\S+ (?=\S)/, "");
+		return /^[{[]/.test(rest) ? "" : rest;
+	},
 	cancelTask: (name: string) => `Cancel ${name}`,
 	couldntCancel: (why: string) => `Couldn't cancel the task. ${why}`,
 	reset: "Reset kernel…",
@@ -38,7 +53,9 @@ export const messages = {
 	/** A finished task in the transcript, with how long it ran. */
 	ended: (name: string, how: TaskEnd, seconds: number) => {
 		const words = { ok: "finished", error: "failed", cancelled: "was canceled", killed: "was lost" }[how];
-		return `Background task ${name} ${words} · ${SECONDS.format(seconds)}`;
+		const script = scriptOf(name);
+		const task = script === undefined ? `Background task ${name}` : `Background script ${script}`;
+		return `${task} ${words} · ${SECONDS.format(seconds)}`;
 	},
 	endedSeveral: (count: number) => `${NUMBER.format(count)} background tasks ended`,
 	/** The marker of the note the agent gets after a move in the session's tree. */

@@ -1,27 +1,11 @@
 // The MCP servers pi is configured with, as the page lists them: read from `mcp.json` the way pi's MCP extension reads
 // it, and changed there the way its `/mcp` manager changes it. The server answers with this for a folder without a
-// session; a session's host adds what its connections know (mcp.ts).
-//
-// pi does not export its reader and writer of `mcp.json`. pi is pinned, so they are loaded from its files.
+// session; a session's host adds what its connections know (extensions/mcp).
 
 import { join } from "node:path";
-import type { LoadedMcpConfig, McpServerEntry } from "@earendil-works/pi-coding-agent";
+import type { McpServerEntry } from "@earendil-works/pi-coding-agent";
 import type { McpExposure, McpServerInfo, McpServers } from "../protocol/session.ts";
-
-const { loadMcpConfig, updateMcpServerConfig, getMcpToolExposure } = (await import(
-	new URL("./extensions/mcp/config.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href
-)) as {
-	loadMcpConfig(options: { agentDir: string; cwd: string; projectTrusted: boolean }): LoadedMcpConfig;
-	updateMcpServerConfig(
-		path: string,
-		name: string,
-		patch: { enabled?: boolean; exposure?: McpExposure },
-		options: { override: boolean },
-	): void;
-	getMcpToolExposure(config: McpServerEntry["config"], tool: string): McpExposure;
-};
-
-export { getMcpToolExposure, loadMcpConfig };
+import { loadMcpConfig, updateMcpServerConfig } from "./pi-internal.ts";
 
 /** A configured server as the page lists it, before anything is known of its connection. */
 export function describeServer({ name, config, source, scope, override }: McpServerEntry): McpServerInfo {

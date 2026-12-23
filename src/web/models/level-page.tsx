@@ -4,6 +4,7 @@
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { useSyncExternalStore } from "react";
+import { keyCaps } from "../commands/commands.ts";
 import { MenuMessage, MenuResult } from "../commands/menu-parts.tsx";
 import type { MenuPage, MenuPageProps } from "../commands/menu-store.ts";
 import { rankLabel } from "../commands/rank.ts";
@@ -19,7 +20,7 @@ export function levelPage(target: Target, save: boolean): MenuPage {
 	return {
 		title: save ? messages.defaultLevelChip : messages.levelChip,
 		placeholder: messages.searchLevels,
-		hints: save ? undefined : [{ key: "Tab", does: messages.alsoDefault }],
+		hints: save ? undefined : [{ key: keyCaps("tab"), does: messages.alsoDefault, row: true }],
 		component: (props) => <LevelPage {...props} save={save} target={target} />,
 	};
 }

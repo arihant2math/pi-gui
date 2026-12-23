@@ -8,7 +8,7 @@ import { createElement, type ReactNode, useEffect, useSyncExternalStore } from "
 import { messages as noticeMessages } from "../notices/messages.ts";
 import { errorText, notify } from "../notices/notices.ts";
 import { type Command, type CommandHandler, declaredCommands, handledIn, handlerOf, keyBindings } from "./commands.ts";
-import { appleDevice, isModifierKey, keyLabel, pressedOf, stepMatches } from "./key-events.ts";
+import { appleDevice, isModifierKey, keyLabel, type Pressed, pressedOf, stepMatches } from "./key-events.ts";
 import { isPlainStep, type KeyStep } from "./key-names.ts";
 import { messages } from "./messages.ts";
 import { scopeChain } from "./scope.ts";
@@ -86,9 +86,20 @@ function onKeyDown(event: KeyboardEvent): void {
 		runCommand(nearest.command, nearest.run);
 		return;
 	}
-	if (first === undefined) return;
+	if (first === undefined) {
+		if (unclaimed?.(pressed, typing)) event.preventDefault();
+		return;
+	}
 	event.preventDefault();
 	setPending({ label: keyLabel([first], apple), seconds });
+}
+
+/** Asked about a key no command claims; it answers whether it took the key. */
+let unclaimed: ((pressed: Pressed, typing: boolean) => boolean) | undefined;
+
+/** Have `take` asked about every key no command claims (a session's extension shortcuts: extension-keys.ts). */
+export function onUnclaimedKey(take: typeof unclaimed): void {
+	unclaimed = take;
 }
 
 function isTextField(element: Element | null): boolean {

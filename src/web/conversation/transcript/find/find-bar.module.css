@@ -8,6 +8,7 @@
 	position: absolute;
 	inset-block-start: var(--semantic-dimension-space-padding-x-small);
 	inset-inline-end: var(--semantic-dimension-space-padding-small);
+	/* Over the list's fade (1) and its actions (2), plain-list.module.css. */
 	z-index: 3;
 	display: flex;
 	align-items: center;

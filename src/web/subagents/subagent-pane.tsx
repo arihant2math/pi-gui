@@ -32,8 +32,6 @@ import styles from "./subagent-pane.module.css";
 import { useAgentTargets } from "./targets.ts";
 
 const NO_AGENTS: readonly Subagent[] = [];
-const NOTHING_HELD: readonly never[] = [];
-const noHeld = () => undefined;
 
 /** The conversation of the subagent at `target`. */
 function SubagentPane({ session, target }: PaneProps) {
@@ -78,7 +76,7 @@ function Ready(props: {
 	const composer = useRef<ComposerHandle>(null);
 	const emptyEscape = useRef<(() => void) | null>(null);
 	const place = useMemo<ConversationPlace>(
-		() => ({ session, conversation, cwd, composer, takeHeld: noHeld, emptyEscape }),
+		() => ({ session, conversation, cwd, composer, emptyEscape }),
 		[session, conversation, cwd],
 	);
 	return (
@@ -90,7 +88,7 @@ function Ready(props: {
 					data-subagent-pane={path}
 					data-subagent-status={agent?.status}
 				>
-					<Transcript held={NOTHING_HELD} ownCommand={undefined} state={state} />
+					<Transcript ownCommand={undefined} state={state} />
 					<InColumn>
 						<div className={styles.foot}>
 							{agent?.status === "running" ? <Stop path={path} session={session} /> : null}

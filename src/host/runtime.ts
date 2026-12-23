@@ -8,7 +8,6 @@ import {
 	createAgentSessionFromServices,
 	createAgentSessionRuntime,
 	createAgentSessionServices,
-	DefaultPackageManager,
 	type InlineExtension,
 	resolveCliModel,
 	resolveModelScopeWithDiagnostics,
@@ -19,14 +18,6 @@ import type { HostStart, SubagentStart } from "../protocol/host.ts";
 import { lockedExtensions } from "./extensions/index.ts";
 import { scriptedModel } from "./faux.ts";
 import type { Trust } from "./trust.ts";
-
-// pi's resource loader installs the packages its settings name when they are missing. pi-gui only uses what pi has
-// installed, so a missing package is skipped, as pi skips it offline. The loader has no option for this; the package
-// manager it calls does.
-const resolvePackages = DefaultPackageManager.prototype.resolve;
-DefaultPackageManager.prototype.resolve = function (onMissing) {
-	return resolvePackages.call(this, onMissing ?? (async () => "skip"));
-};
 
 /** What a host fixes for all of its sessions. */
 export interface RuntimeOptions {
@@ -39,7 +30,7 @@ export interface RuntimeOptions {
 /** pi's settings for a folder, with the folder's own settings only if it is trusted. */
 function settingsFor(cwd: string, { agentDir, trust }: RuntimeOptions): SettingsManager {
 	const settings = SettingsManager.create(cwd, agentDir, { projectTrusted: false });
-	settings.setProjectTrusted(trust.decided(cwd, settings.getDefaultProjectTrust()) === true);
+	settings.setProjectTrusted(trust.decided(cwd) === true);
 	return settings;
 }
 
@@ -60,13 +51,15 @@ function factory(options: RuntimeOptions, subagent?: SubagentStart, chosen?: Cho
 		const picked = chosen;
 		chosen = undefined;
 		const scripted = scriptedModel(subagent !== undefined);
+		const settings = settingsFor(cwd, options);
+		const extensions = [...(scripted ? [scripted.extension] : []), ...options.extensions];
 		const services = await createAgentSessionServices({
 			cwd,
 			agentDir,
-			settingsManager: settingsFor(cwd, options),
+			settingsManager: settings,
 			modelRuntimeSignal: AbortSignal.timeout(15_000),
 			resourceLoaderOptions: {
-				...lockedExtensions(agentDir, [...(scripted ? [scripted.extension] : []), ...options.extensions]),
+				...(await lockedExtensions(cwd, agentDir, settings, extensions)),
 				...(subagent && { appendSystemPrompt: subagent.appendSystemPrompt }),
 			},
 		});

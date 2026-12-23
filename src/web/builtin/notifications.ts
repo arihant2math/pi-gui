@@ -3,6 +3,7 @@
 
 import { NotificationsIcon } from "@earendil-works/elanor-icons-react/notifications";
 import { NotificationsOffIcon } from "@earendil-works/elanor-icons-react/notifications-off";
+import { hasHost } from "../app/host-bridge.ts";
 import { defineCommand, useCommand } from "../commands/commands.ts";
 import { allowNotifications, notificationPermission, notificationsOn, useCanNotify } from "../kit/notification.ts";
 import { definePageBuiltin } from "./builtin.ts";
@@ -17,7 +18,9 @@ const TurnOff = defineCommand({
 
 /** Turns notifications on, asking the browser where it hasn't been asked; says so where the browser blocks them. */
 export async function turnOnNotifications(): Promise<void> {
-	if (notificationPermission() === "denied") throw new Error(messages.notificationsBlocked);
+	if (notificationPermission() === "denied") {
+		throw new Error(hasHost ? messages.notificationsOffForApp : messages.notificationsBlocked);
+	}
 	await allowNotifications();
 }
 

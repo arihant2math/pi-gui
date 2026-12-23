@@ -9,6 +9,7 @@ import { App } from "./app/app.tsx";
 import { startHostBridge } from "./app/host-bridge.ts";
 import { historyRouter } from "./app/router.ts";
 import { World } from "./app/world.tsx";
+import { StartIntro } from "./intro/start-intro.tsx";
 import { connect } from "./transport/socket.ts";
 
 const connection = connect(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
@@ -16,7 +17,10 @@ const router = historyRouter();
 startHostBridge(router);
 
 createRoot(document.getElementById("root")!).render(
-	<World connection={connection} router={router} server={connection}>
-		<App />
-	</World>,
+	<>
+		<World connection={connection} router={router} server={connection}>
+			<App />
+		</World>
+		<StartIntro />
+	</>,
 );

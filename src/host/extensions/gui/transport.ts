@@ -4,17 +4,11 @@
 
 import type { McpTransportFactory } from "@earendil-works/pi-coding-agent";
 import type { JsonRpcMessage, McpTransport } from "@earendil-works/pi-mcp";
-import { createInMemoryTransportPair } from "@earendil-works/pi-mcp/testing";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
+import { createDefaultTransport } from "../../pi-internal.ts";
 import { SERVER_NAME } from "./server.ts";
-
-// pi lets a host replace the factory but does not export the one it replaces. pi is pinned, so it stays where it is
-// (as with `server/pi-internal.ts`).
-const { createDefaultTransport } = (await import(
-	new URL("./extensions/mcp/runtime.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href
-)) as { createDefaultTransport: McpTransportFactory };
 
 /** The command of the server's registration: pi wants one, and nothing ever runs it. */
 export const IN_PROCESS = "(inside pi-gui)";
@@ -26,19 +20,39 @@ export function serve(make: () => Server): void {
 	create = make;
 }
 
-/** The client's end of a connection to `server`. */
+/** The client's end of a connection to `server`: the near end of the MCP SDK's in-memory pair, as pi's client takes one. */
 function connect(server: Server): McpTransport {
-	const { client, server: far } = createInMemoryTransportPair();
-	const side: Transport = {
-		start: () => far.start(),
-		send: (message) => far.send(message as JsonRpcMessage),
-		close: () => far.close(),
+	const [near, far] = InMemoryTransport.createLinkedPair();
+	const listeners = {
+		message: new Set<(message: JsonRpcMessage) => void>(),
+		error: new Set<(error: Error) => void>(),
+		close: new Set<() => void>(),
 	};
-	far.onMessage((message) => side.onmessage?.(message as JSONRPCMessage));
-	far.onClose(() => side.onclose?.());
-	// `connect` takes the far end's messages and starts it before it first waits, so the client finds its peer there.
-	void server.connect(side);
-	return client;
+	const on =
+		<L>(all: Set<L>) =>
+		(listener: L) => {
+			all.add(listener);
+			return () => void all.delete(listener);
+		};
+	near.onmessage = (message) => {
+		for (const listener of listeners.message) listener(message as JsonRpcMessage);
+	};
+	near.onerror = (error) => {
+		for (const listener of listeners.error) listener(error);
+	};
+	near.onclose = () => {
+		for (const listener of listeners.close) listener();
+	};
+	// The far end keeps what is sent to it before it starts, so the client finds its peer whichever starts first.
+	void server.connect(far);
+	return {
+		start: () => near.start(),
+		send: (message) => near.send(message as JSONRPCMessage),
+		close: () => near.close(),
+		onMessage: on(listeners.message),
+		onError: on(listeners.error),
+		onClose: on(listeners.close),
+	};
 }
 
 /** The transport factory for pi's MCP extension (see the file's head). */

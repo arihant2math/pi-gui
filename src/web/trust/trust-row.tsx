@@ -59,7 +59,6 @@ export function TrustRow({ cwd }: { cwd: string }) {
 					server.call("global.setTrust", {
 						cwd,
 						trusted: choice !== "distrust",
-						remember: true,
 						parent: choice === "parent",
 					})
 				}

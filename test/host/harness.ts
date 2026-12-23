@@ -135,11 +135,11 @@ export async function startHost(setup: Setup = {}): Promise<TestHost> {
 				break;
 			}
 			case "push":
-				if (message.push.event === "session.replaced") replaced.push((message.push.data as { to: string }).to);
-				else if ((message.push.data as SessionEvent).conversation === "main")
-					events.push(message.push.data as SessionEvent);
-				else others.push(message.push.data as SessionEvent);
+				(message.push.data.conversation === "main" ? events : others).push(message.push.data);
 				waiting?.();
+				break;
+			case "replaced":
+				replaced.push(message.to);
 				break;
 			case "summary":
 				summaries.push(message.summary);

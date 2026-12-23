@@ -8,7 +8,7 @@ export const messages = {
 	openSideChat: "Open side chat",
 	placeholder: "Ask on the side…",
 	loading: "Loading the side chat…",
-	notAvailable: "The side chat isn't available while the session is stopped.",
+	notAvailable: "The side chat isn't available.",
 
 	/** An empty side chat, by what its thread reads of the main conversation. */
 	empty: (mode: SideMode) =>

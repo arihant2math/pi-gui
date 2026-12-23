@@ -21,8 +21,6 @@ export const messages = {
 	noContextFiles: "No context files.",
 	replacesSystemPrompt: "Replaces the system prompt",
 	addsToSystemPrompt: "Adds to the system prompt",
-	extensionsFixed:
-		"This app loads these extensions and no others. Skills, prompt templates and context files load as they do in the terminal.",
 
 	yours: "Yours",
 	thisProject: "This project",

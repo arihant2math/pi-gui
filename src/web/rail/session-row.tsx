@@ -7,7 +7,7 @@ import { CheckIcon } from "@earendil-works/elanor-icons-react/check";
 import { MoreHorizIcon } from "@earendil-works/elanor-icons-react/more-horiz";
 import { UndoIcon } from "@earendil-works/elanor-icons-react/undo";
 import { IconButton, SideNavigation } from "@earendil-works/elanor-react";
-import { type CSSProperties, type MouseEvent, memo, type RefObject, useRef } from "react";
+import { type CSSProperties, type MouseEvent, memo, type RefObject, useLayoutEffect, useRef } from "react";
 import { hrefOf } from "../app/router.ts";
 import { ConfirmPopover } from "../kit/confirm-popover.tsx";
 import { Menu } from "../kit/overlays.ts";
@@ -74,7 +74,7 @@ export const SessionRow = memo(function SessionRow({
 						<span className={styles.status}>
 							{row.mark === "idle" ? null : <SessionMark status={row.mark} />}
 						</span>
-						<TimeAgo at={row.at} className={`${styles.meta} ${styles.sessionTime}`} />
+						<TimeAgo at={row.at} className={styles.meta} />
 						<span className={styles.reveal}>
 							<SettleButton actions={actions} row={row} />
 							<Menu.Trigger
@@ -111,12 +111,32 @@ export function RowActPopovers({
 	anchor: RefObject<HTMLDivElement | null>;
 }) {
 	const name = row.name ?? messages.untitled;
+	// Where the focus goes once this row was deleted; nothing while it wasn't.
+	const onward = useRef<HTMLElement[]>(undefined);
+	useLayoutEffect(
+		() => () => {
+			const links = onward.current;
+			if (links === undefined) return;
+			// After the commit that takes the row away, which leaves the focus it or its question held on nothing.
+			queueMicrotask(() => {
+				if (document.activeElement === document.body) links.find((link) => link.isConnected)?.focus();
+			});
+		},
+		[],
+	);
 	if (act === "delete")
 		return (
 			<ConfirmPopover
 				act={messages.deleteAct}
 				anchor={anchor.current}
-				onConfirm={() => actions.remove(row.id)}
+				onConfirm={() => {
+					// Read before the delete: the row may go before its answer comes.
+					onward.current = linksAround(anchor.current);
+					return actions.remove(row.id).catch((error: unknown) => {
+						onward.current = undefined;
+						throw error;
+					});
+				}}
 				onOpenChange={(open) => (open ? undefined : onActEnd())}
 				open
 				text={messages.deleteText}
@@ -133,6 +153,15 @@ export function RowActPopovers({
 			/>
 		);
 	return null;
+}
+
+/** The links the focus can go on to from the row at `line`, nearest first: the rows after it, those before it, New. */
+function linksAround(line: HTMLElement | null): HTMLElement[] {
+	const rail = line?.closest("[data-rail]");
+	if (line == null || rail == null) return [];
+	const links = [...rail.querySelectorAll<HTMLElement>("[data-rail-row] a[href], [data-rail-new]")];
+	const at = links.findIndex((link) => line.contains(link));
+	return [...links.slice(at + 1), ...links.slice(0, at).reverse()];
 }
 
 /** Settle, or its way back, beside a row's ⋯ on a desktop; a phone has it in the menu. Nothing where neither can be. */

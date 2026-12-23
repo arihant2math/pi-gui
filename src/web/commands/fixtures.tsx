@@ -10,6 +10,13 @@ import { folderPage } from "../start/folder-page.tsx";
 import { type MenuPage, openMenu } from "./menu-store.ts";
 import { switchSessionPage } from "./pages/switch-session.tsx";
 
+/** pi's keys for the session search, as its defaults have them. */
+const SESSION_KEYS = {
+	"app.session.rename": ["ctrl+r"],
+	"app.session.delete": ["ctrl+d"],
+	"app.session.deleteNoninvasive": ["ctrl+backspace"],
+};
+
 /** Opens the menu once the page is drawn, on `page` with `query` in its field. */
 function Open({ page, query }: { page?: MenuPage; query?: string }) {
 	useEffect(() => openMenu(page, query), [page, query]);
@@ -21,7 +28,7 @@ function menu(id: string, page?: MenuPage, query?: string) {
 		id: `command menu/${id}`,
 		render: () => (
 			<FixtureWorld
-				answers={{ ...BASE, "sessions.list": () => fewProjects() }}
+				answers={{ ...BASE, "sessions.list": () => fewProjects(), "global.keybindings": () => SESSION_KEYS }}
 				href="/?folder=/Users/ann/code/webshop"
 			>
 				<App />

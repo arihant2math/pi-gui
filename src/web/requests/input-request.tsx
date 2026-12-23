@@ -6,7 +6,7 @@ import { AnswerForm } from "./answer-form.tsx";
 import type { KindProps } from "./answering.ts";
 import { messages } from "./messages.ts";
 
-/** The field of an `input` request, Cancel and Send. */
+/** The field of an `input` request, Decline and Send. */
 export function InputRequest({ request, ...answering }: KindProps<"input">) {
 	const [text, setText] = useState("");
 	return (

@@ -3,6 +3,7 @@
 
 import { Button, CopyButton, SegmentedControl } from "@earendil-works/elanor-react";
 import { useState } from "react";
+import confirm from "../kit/confirm-popover.module.css";
 import { ErrorLine } from "../kit/error-line.tsx";
 import { Popover } from "../kit/overlays.ts";
 import { errorText } from "../notices/notices.ts";
@@ -56,7 +57,7 @@ export function SessionExport({
 									<SegmentedControl.Item value="jsonl">{messages.exportJsonl}</SegmentedControl.Item>
 								</SegmentedControl.Root>
 								<ErrorLine text={refused} />
-								<div className={styles.buttons}>
+								<div className={confirm.buttons}>
 									<Popover.Close render={<Button disabled={pending} hierarchy="secondary" />}>
 										{messages.cancel}
 									</Popover.Close>
@@ -69,7 +70,7 @@ export function SessionExport({
 							<>
 								<Popover.Description>{messages.exportedTo}</Popover.Description>
 								<p className={styles.exportPath}>{path}</p>
-								<div className={styles.buttons}>
+								<div className={confirm.buttons}>
 									<CopyButton copiedLabel={messages.copied} errorLabel={messages.couldntCopy} value={path}>
 										{messages.copy}
 									</CopyButton>

@@ -1,7 +1,6 @@
 // The words of an agent's requests to the person.
 
 export const messages = {
-	cancel: "Cancel",
 	decline: "Decline",
 	yes: "Yes",
 	no: "No",
@@ -17,5 +16,5 @@ export const messages = {
 	closesIn: (seconds: number) =>
 		seconds < 60 ? `Closes in ${seconds}s` : `Closes in ${Math.floor(seconds / 60)}m ${seconds % 60}s`,
 	/** An answer that didn't reach the agent, then why. */
-	couldntSend: (why: string) => `Couldn't send your answer: ${why}`,
+	couldntSend: (why: string) => `Couldn't send your answer. ${why}`,
 };

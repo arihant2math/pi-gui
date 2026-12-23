@@ -39,9 +39,6 @@ final class WindowChrome {
 	/// Reports the pointer's moves over the window while it is not the key one; the monitor sees them first.
 	private let trackingOwner = NSResponder()
 
-	/// The gap between the window buttons and the titlebar area.
-	private static let gap: CGFloat = 8
-
 	isolated deinit {
 		observers.forEach(NotificationCenter.default.removeObserver)
 		if let monitor { NSEvent.removeMonitor(monitor) }
@@ -109,11 +106,13 @@ final class WindowChrome {
 		if bar.height > 0, !buttons.isEmpty {
 			bar.buttons = buttons.map { content.convert($0.bounds, from: $0) }.reduce(.null) { $0.union($1) }
 			if !content.isFlipped { bar.buttons.origin.y = size.height - bar.buttons.maxY }
-			// The buttons are at the left in a left-to-right layout, at the right in a right-to-left one.
+			// The buttons are at the left in a left-to-right layout, at the right in a right-to-left one. The area
+			// keeps as far from them as they stand from the window's edge, so what the page puts first in its row (the
+			// screen's title) reads apart from them.
 			if bar.buttons.midX < size.width / 2 {
-				bar.left = bar.buttons.maxX + Self.gap
+				bar.left = bar.buttons.maxX + bar.buttons.minX
 			} else {
-				bar.right = size.width - bar.buttons.minX + Self.gap
+				bar.right = 2 * size.width - bar.buttons.minX - bar.buttons.maxX
 			}
 		}
 		guard bar != self.bar else { return }

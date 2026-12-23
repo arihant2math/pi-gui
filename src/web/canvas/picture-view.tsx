@@ -1,8 +1,9 @@
 // An `image` canvas: the picture fitted into its pane; a press opens it in Elanor's viewer. Its data comes from the
 // host on demand (a picture shown by path is read from its file then), so the view has a wait and a failure.
 
-import { Button, ImageViewer, type ImageViewerItem, Text } from "@earendil-works/elanor-react";
+import { Button, ImageViewer, type ImageViewerItem } from "@earendil-works/elanor-react";
 import { useEffect, useState } from "react";
+import { ErrorLine } from "../kit/error-line.tsx";
 import { errorText } from "../notices/notices.ts";
 import { useServer } from "../transport/server.ts";
 import styles from "./canvas-pane.module.css";
@@ -41,10 +42,10 @@ export function PictureView({
 					const item = { src, alt: title, width: image.naturalWidth, height: image.naturalHeight };
 					if (current) setPicture({ status: "ready", item });
 				};
-				image.onerror = () => failed(messages.couldntLoadPicture);
+				image.onerror = () => failed(messages.couldntLoadPicture());
 				image.src = src;
 			},
-			(error: unknown) => failed(errorText(error)),
+			(error: unknown) => failed(messages.couldntLoadPicture(errorText(error))),
 		);
 		return () => {
 			current = false;
@@ -54,9 +55,8 @@ export function PictureView({
 	if (picture.status === "failed") {
 		return (
 			<div className={styles.words}>
-				<Text role="alert">{messages.couldntLoadPicture}</Text>
-				<Text className={styles.quiet}>{picture.why}</Text>
-				<Button density="compact" hierarchy="secondary" onClick={() => setAttempt(attempt + 1)}>
+				<ErrorLine text={picture.why} />
+				<Button hierarchy="secondary" onClick={() => setAttempt(attempt + 1)}>
 					{messages.retry}
 				</Button>
 			</div>

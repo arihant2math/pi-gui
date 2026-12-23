@@ -55,7 +55,6 @@ export const messages = {
 	steer: "Steer",
 	queue: "Queue",
 	close: "Close",
-	tryAgain: "Try again",
 
 	/** The composer's keys as the keys editor lists them (`composer-keys.ts`). */
 	sendCommand: "Send message",
@@ -69,13 +68,9 @@ export const messages = {
 	notSent: (why: string) => `Couldn't send the message. ${sentence(why)}`,
 	notStopped: (why: string) => `Couldn't stop. ${sentence(why)}`,
 	queueNotTaken: (why: string) => `Couldn't take the queued messages back. ${sentence(why)}`,
-	commandFailed: (name: string, why: string) => `/${name} didn't work. ${sentence(why)}`,
+	commandFailed: (name: string, why: string) => `/${name} didn't work: ${sentence(why)}`,
 	bashRunning: "A command is already running.",
 	bashFailed: (why: string) => `Couldn't run the command. ${sentence(why)}`,
-	heldNotSent: (count: number, why: string) =>
-		count === 1
-			? `Couldn't send the queued message. ${sentence(why)}`
-			: `Couldn't send ${NUMBER.format(count)} queued messages. ${sentence(why)}`,
 	modelRefused: (name: string, why: string) => `${name} wasn't chosen. ${sentence(why)}`,
 	levelRefused: (level: ThinkingLevel, why: string) =>
 		`Thinking level ${LEVELS[level].toLowerCase()} wasn't set. ${sentence(why)}`,
@@ -88,6 +83,7 @@ export const messages = {
 	pastedLines: (lines: number) => `Pasted text · ${NUMBER.format(lines)} lines`,
 	pastedCharacters: (characters: number) => `Pasted text · ${NUMBER.format(characters)} characters`,
 	pastedText: "pasted text",
+	pasteTooLong: "That's too long to paste. Save it as a file and mention the file with @.",
 	chipSelected: (name: string, key: string) => `${name}, selected. Press ${key} to remove it`,
 	chipRemoved: (name: string) => `Removed ${name}`,
 
@@ -119,7 +115,7 @@ export const messages = {
 	defaultModelSet: (name: string) => `Default model: ${name}`,
 	defaultRefused: (name: string, why: string) => `${name} wasn't made the default. ${sentence(why)}`,
 	noProviderSignedIn: "No provider is signed in",
-	signIn: "Sign in",
+	signIn: "Sign in…",
 	thinkingLevel: "Thinking level",
 	level: (level: ThinkingLevel) => LEVELS[level],
 	shortLevel: (level: ThinkingLevel) => SHORT_LEVELS[level],
@@ -166,5 +162,5 @@ export const messages = {
 	money: (amount: number) => exactDollars(amount),
 	noFigure: "–",
 
-	statuses: "Extension statuses",
+	statuses: "Status",
 };

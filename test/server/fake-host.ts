@@ -59,7 +59,7 @@ process.on("message", async (message: ToHost) => {
 		}
 		case "session.fork": {
 			const to = `${snapshot.sessionId}-fork`;
-			send({ type: "push", push: { event: "session.replaced", session: snapshot.sessionId, data: { to } } });
+			send({ type: "replaced", to, request: id });
 			snapshot = { ...snapshot, sessionId: to, file: undefined };
 			return answer({ cancelled: false, session: to, editorText: undefined });
 		}

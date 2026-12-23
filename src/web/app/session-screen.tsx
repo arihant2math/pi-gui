@@ -7,6 +7,7 @@ import { Button, Notice } from "@earendil-works/elanor-react";
 import { useMemo } from "react";
 import { SessionBuiltins } from "../builtin/builtins.tsx";
 import { onFieldKey } from "../builtin/field-keys.ts";
+import { ExtensionKeys } from "../commands/extension-keys.ts";
 import { ScopeContext, useScope } from "../commands/scope.ts";
 import { ConversationView } from "../conversation/index.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
@@ -30,6 +31,7 @@ export function SessionScreen({ session }: { session: string }) {
 				{/* Drawn in the grid, where a session's layout is reached from, but handled in the session's own scope. */}
 				<ScopeContext value={scope}>
 					<SessionBuiltins session={session} />
+					<ExtensionKeys session={session} />
 				</ScopeContext>
 				{/* Keys bubble here from the message field: pi's editor keys are taken on their way (field-keys.ts). */}
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: see above; the field inside is the control. */}
@@ -42,9 +44,8 @@ export function SessionScreen({ session }: { session: string }) {
 	);
 	if (open.status === "failed")
 		return (
-			<div className={styles.failed} role="alert">
-				<p className={styles.words}>{messages.couldntOpen}</p>
-				<ErrorLine text={open.error} />
+			<div className={styles.failed}>
+				<ErrorLine text={messages.couldntOpen(open.error)} />
 				<Button hierarchy="secondary" onClick={() => store.reopen(session)}>
 					{messages.retry}
 				</Button>
@@ -58,10 +59,11 @@ export function SessionScreen({ session }: { session: string }) {
 				{open.status === "stopped" && open.error !== undefined ? (
 					<Notice.Root className={styles.stopped} semantic="negative">
 						<Notice.Icon />
-						<Notice.Title>{messages.sessionStopped(open.error)}</Notice.Title>
+						<Notice.Trigger>{messages.sessionStopped}</Notice.Trigger>
 						<Notice.Actions>
 							<Notice.Action onClick={() => store.reopen(session)}>{messages.startAgain}</Notice.Action>
 						</Notice.Actions>
+						<Notice.Detail>{open.error}</Notice.Detail>
 					</Notice.Root>
 				) : null}
 				<SessionPanes conversation={conversation} session={session} />

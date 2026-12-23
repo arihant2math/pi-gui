@@ -9,9 +9,12 @@ import { NeurologyIcon } from "@earendil-works/elanor-icons-react/neurology";
 import { StopCircleIcon } from "@earendil-works/elanor-icons-react/stop-circle";
 import { SwapHorizIcon } from "@earendil-works/elanor-icons-react/swap-horiz";
 import { Collapsible, Marker } from "@earendil-works/elanor-react";
+import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { memo, useState } from "react";
 import { ErrorLine } from "../../../kit/error-line.tsx";
+import { useModelName } from "../../../models/model-name.ts";
 import { useServer } from "../../../transport/server.ts";
+import { messages as composerMessages } from "../../composer/messages.ts";
 import { useConversationPlace } from "../../conversation-place.ts";
 import type { Compacting, Marker as Marks, RowOf } from "../../model/rows.ts";
 import { AnswerMarkdown } from "../answer-markdown.tsx";
@@ -54,18 +57,23 @@ export const MarkerRow = memo(function MarkerRow({ row }: { readonly row: RowOf<
 				) : marker.type === "model" ? (
 					<>
 						<SwapHorizIcon />
-						{messages.switchedTo} <bdi>{marker.modelId}</bdi>
+						{messages.switchedTo} <ModelName id={marker.modelId} provider={marker.provider} />
 					</>
 				) : (
 					<>
 						<NeurologyIcon />
-						{messages.thinkingLevel(marker.level)}
+						{messages.thinkingLevel(composerMessages.level(marker.level as ThinkingLevel) ?? marker.level)}
 					</>
 				)}
 			</Marker.Label>
 		</Marker.Root>
 	);
 });
+
+/** The model a marker names, as the composer's picker names it. */
+function ModelName({ provider, id }: { readonly provider: string; readonly id: string }) {
+	return <bdi>{useModelName(provider, id)}</bdi>;
+}
 
 /** What a live marker says: pi's words for each reason it compacts, and for a branch's summary. */
 const COMPACTING: Record<Compacting, string> = {
@@ -144,7 +152,7 @@ function Cancel({ what }: { readonly what: Compacting }) {
 			>
 				{messages.cancel}
 			</Marker.Action>
-			{failed === undefined ? null : <ErrorLine text={messages.didntWork(messages.cancel, failed)} />}
+			{failed === undefined ? null : <ErrorLine text={messages.couldntCancel(failed)} />}
 		</>
 	);
 }

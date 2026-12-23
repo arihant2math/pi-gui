@@ -17,7 +17,7 @@ export const messages = {
 	shortcuts: "Show keyboard shortcuts",
 	shortcutsSlash: "Show keyboard shortcuts",
 	trustSlash: "Trust this folder",
-	changelogSlash: "Show what's new in pi",
+	changelogSlash: "Show what's new in Pi",
 
 	modelSlash: "Change the model",
 	thinkingSlash: "Set the thinking level",
@@ -76,15 +76,15 @@ export const messages = {
 	shared: (url: string) => `Shared at ${url}`,
 	copyLink: "Copy link",
 
-	reload: "Reload keybindings, skills, prompts and context files",
-	reloadSlash: "Reload keybindings, extensions, skills, prompts, themes and context files",
-	reloaded: "Reloaded keybindings, extensions, skills, prompts, themes and context files.",
+	reload: "Reload settings, skills, prompts and context files",
+	reloadSlash: "Reload settings, skills, prompts and context files",
+	reloaded: "Reloaded settings, skills, prompts and context files.",
 
 	closeSession: "Close session",
 	quitSlash: "Close this session",
 
 	debug: "Write debug log",
-	debugSlash: "Write the session's messages to pi's debug log",
+	debugSlash: "Write the session's messages to Pi's debug log",
 	debugWritten: (path: string) => `Debug log written to ${path}`,
 
 	expandTools: "Show or hide every step",
@@ -101,4 +101,5 @@ export const messages = {
 	notificationsOn: "Turn on notifications",
 	notificationsOff: "Turn off notifications",
 	notificationsBlocked: "This browser blocks notifications for this page. Allow them in the browser's settings.",
+	notificationsOffForApp: "Notifications are turned off for Pi GUI. Allow them in System Settings.",
 };

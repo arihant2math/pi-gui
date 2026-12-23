@@ -1,19 +1,7 @@
 // Pictures: a message of the person's with two, and one the agent read from a file. Each is a small drawing behind a
 // `data:` URL, which the views take as the picture's whole address.
 
-import {
-	assistant,
-	callId,
-	clock,
-	entries,
-	image,
-	snapshot,
-	system,
-	text,
-	toolCall,
-	toolResult,
-	user,
-} from "./build.ts";
+import { assistant, callId, clock, entries, image, snapshot, system, text, toolCall, toolResult } from "./build.ts";
 import type { ConversationFixture } from "./fixture.ts";
 
 function drawing(width: number, height: number, shapes: string): string {
@@ -61,10 +49,19 @@ export const images: ConversationFixture = {
 		"images",
 		entries(
 			system(t(0)),
-			user(t(0), "The Buy button is fine on desktop but runs off the screen on my phone. Screenshots of both.", [
-				image(DESKTOP),
-				image(PHONE),
-			]),
+			{
+				role: "user",
+				content: [
+					text("The Buy button is fine on desktop but runs off the screen on my phone. Screenshots of both."),
+					image(DESKTOP),
+					image(PHONE),
+					// pi's note to the model about a picture it shrank: a transcript leaves it out.
+					text(
+						"[Image: original 2500x2500, displayed at 2000x2000. Multiply coordinates by 1.25 to map to original image.]",
+					),
+				],
+				timestamp: t(0),
+			},
 			assistant(t(1), [
 				text(
 					"The button has a fixed width and a left margin that only fits wide screens. I'll make it fill the column.",

@@ -85,7 +85,7 @@ export const messages = {
 	/** Under a script, the way to the terminal it ran in. */
 	showInKernel: "Show in kernel",
 	/** A script still running at its timeout: the background task it goes on as. */
-	continuesAs: (task: string) => `Continues as background task ${task}`,
+	continuesAs: "Continues as a background task",
 	input: "Input",
 	output: "Output",
 	error: "Error",

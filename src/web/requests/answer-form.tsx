@@ -1,8 +1,8 @@
 // From Pi Roam (apps/roam/plugins/things/request-card.tsx, `RequestActions` and `ResponseError`, and the form's frame
 // of question-form.tsx): one form for every kind of request, its send a plain answer.
 //
-// The form of a request's card: the kind's fields, the words of a send that failed, then at the end side the button
-// that answers `cancelled` and the kind's own. While an answer is on its way its button is pending and the others
+// The form of a request's card: the kind's fields, the words of a send that failed, then at the end side Decline,
+// which answers `cancelled`, and the kind's own buttons. While an answer is on its way its button is pending and the others
 // wait; a failed send keeps what was entered. Enter in a one-line field sends, and so does Mod+Enter anywhere.
 
 import { Button, Form, Notice } from "@earendil-works/elanor-react";
@@ -19,16 +19,16 @@ export interface Submit {
 	value: Extract<UiResponse, { kind: "value" }>["value"] | undefined;
 }
 
-/** A request's form (see the file's head): `cancel` is the cancelling button's word, `actions` buttons that answer by themselves. */
+/** A request's form (see the file's head): `actions` are buttons that answer by themselves; `decline` off leaves Decline out. */
 export function AnswerForm({
-	cancel = messages.cancel,
+	decline = true,
 	submit,
 	actions,
 	children,
 	sending,
 	failed,
 	onAnswer,
-}: Answering & { cancel?: string; submit?: Submit; actions?: ReactNode; children?: ReactNode }) {
+}: Answering & { decline?: boolean; submit?: Submit; actions?: ReactNode; children?: ReactNode }) {
 	const value = submit?.value;
 	return (
 		<Form
@@ -50,14 +50,16 @@ export function AnswerForm({
 				</Notice.Root>
 			)}
 			<div className={styles.actions}>
-				<Button
-					disabled={sending !== undefined}
-					hierarchy="tertiary"
-					onClick={() => onAnswer(CANCELLED)}
-					pending={sending?.kind === "cancelled"}
-				>
-					{cancel}
-				</Button>
+				{decline ? (
+					<Button
+						disabled={sending !== undefined}
+						hierarchy="tertiary"
+						onClick={() => onAnswer(CANCELLED)}
+						pending={sending?.kind === "cancelled"}
+					>
+						{messages.decline}
+					</Button>
+				) : null}
 				{actions}
 				{submit === undefined ? null : (
 					<Button

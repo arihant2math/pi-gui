@@ -3,6 +3,7 @@
 
 import { memo } from "react";
 import type { Call } from "../model/rows.ts";
+import timeline from "../steps/timeline.module.css";
 import { isGoing } from "./call-text.ts";
 import { CallEnd, CallIcon, CallWords } from "./call-words.tsx";
 import { type CallPlace, registeredCard } from "./card.ts";
@@ -23,9 +24,10 @@ export function NestedCalls({ calls, place }: { readonly calls: readonly Call[];
 const NestedCall = memo(function NestedCall({ call, place }: { readonly call: Call; readonly place: CallPlace }) {
 	const label = callLabel(call, place);
 	const Action = registeredCard(call.name)?.action;
+	const going = isGoing(call);
 	return (
-		<li className={styles.call} data-status={isGoing(call) ? "running" : call.status}>
-			<span className={styles.icon} aria-hidden="true">
+		<li className={styles.call} data-status={going ? "running" : call.status}>
+			<span className={going ? `${styles.icon} ${timeline.breathing}` : styles.icon} aria-hidden="true">
 				<CallIcon kind={label.kind} />
 			</span>
 			<span className={styles.words}>

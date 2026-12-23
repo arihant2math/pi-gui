@@ -13,6 +13,7 @@ export const messages = {
 	/** Reading the clipboard was refused: how to paste anyway. */
 	pasteKey: (key: string) => `The clipboard can't be read. Press ${key} in the terminal to paste.`,
 	loading: "Loading…",
+	couldntList: (why: string | undefined) => `Couldn't list the terminals.${why === undefined ? "" : ` ${why}`}`,
 	retry: "Retry",
 	empty: "No terminals in this session",
 	/** An ended terminal in the switcher's menu. */

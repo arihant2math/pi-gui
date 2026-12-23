@@ -19,7 +19,6 @@ import { type AgentDefinition, describeAgents, discoverAgents, findAgent } from 
 import { type AgentLaunch, readLaunch } from "./files.ts";
 import { depth, launch } from "./launch.ts";
 import { oneLine } from "./text.ts";
-import { createWorktree } from "./worktree.ts";
 
 const MAX_DEPTH = Number(process.env.PI_SUBAGENT_MAX_DEPTH) || 3;
 
@@ -71,16 +70,11 @@ function extension(pi: ExtensionAPI, agents: Agents): void {
 					const names = discoverAgents(ctx.cwd, ctx.isProjectTrusted()).map(({ name }) => name);
 					throw new Error(`Unknown subagent_type "${params.subagent_type}". Available: ${names.join(", ")}`);
 				}
-				let cwd = params.cwd ? resolve(ctx.cwd, params.cwd) : ctx.cwd;
-				let worktree: AgentLaunch["worktree"];
-				if ((params.isolation ?? definition.isolation) === "worktree") {
-					({ worktree, cwd } = await createWorktree(cwd));
-				}
 				const inherits = !params.model && !definition.model;
 				const spec: AgentLaunch = {
 					agentType: definition.name,
 					description: oneLine(params.description, 80),
-					cwd,
+					cwd: params.cwd ? resolve(ctx.cwd, params.cwd) : ctx.cwd,
 					model:
 						params.model ?? definition.model ?? (ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined),
 					// The session's thinking level goes with the session's model only.
@@ -88,9 +82,9 @@ function extension(pi: ExtensionAPI, agents: Agents): void {
 					tools: definition.tools,
 					excludeTools: definition.disallowedTools,
 					systemPrompt: definition.prompt,
-					worktree,
 				};
-				return launch({ agents, ctx, toolCallId, signal, onUpdate, spec, prompt: params.prompt });
+				const isolate = (params.isolation ?? definition.isolation) === "worktree";
+				return launch({ agents, ctx, toolCallId, signal, onUpdate, spec, isolate, prompt: params.prompt });
 			},
 		});
 
@@ -136,6 +130,7 @@ function extension(pi: ExtensionAPI, agents: Agents): void {
 /** The `agent` and `send_message` tools, and the session's subagents as the page follows them. */
 export const subagents: Feature = {
 	name: "subagents",
+	title: "Subagents",
 	extension: (host) => (pi) => extension(pi, agentsOf(host)),
 	methods: (host) => ({
 		"session.stopSubagent": async ({ agent }) => {

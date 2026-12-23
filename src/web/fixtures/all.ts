@@ -29,3 +29,4 @@ import "../settings/providers/fixtures.tsx";
 import "../settings/mcp/fixtures.tsx";
 import "../models/fixtures.tsx";
 import "../tree/fixtures/fixtures.tsx";
+import "../intro/fixtures.tsx";

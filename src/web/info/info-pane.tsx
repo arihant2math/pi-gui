@@ -1,8 +1,8 @@
 // The Session info pane: what pi's `/session` prints and what its footer shows beside the figures under the
 // composer, as plain rows in groups. The session (name, id, file, folder, branch, where it was forked from), the
 // conversation's counts, tokens, cost (by model where several answered), the context, pi's cache warming, the tools
-// (each a switch while the session is live), what extensions say of themselves, and what went wrong as it started.
-// Everything is read from the session's snapshot and state.
+// (each a switch while the session is live), and what went wrong as it started. Everything is read from the session's
+// snapshot and state.
 
 import { InfoIcon } from "@earendil-works/elanor-icons-react/info";
 import { CopyButton } from "@earendil-works/elanor-react";
@@ -10,9 +10,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { Methods } from "../../protocol/methods.ts";
 import type { Diagnostic, ToolInfo } from "../../protocol/session.ts";
 import { hrefOf } from "../app/router.ts";
+import { useModels } from "../conversation/composer/footer/models.ts";
 import type { ConversationState } from "../conversation/index.ts";
 import { definePane, type PaneProps } from "../panes/panes.ts";
-import { FoldRow, RowHeading, RowList, RowNote, SwitchRow, TextRow, ValueRow } from "../settings/rows.tsx";
+import { settingAt } from "../settings/pi/settings.ts";
+import { FoldRow, RowHeading, RowList, SwitchRow, TextRow, ValueRow } from "../settings/rows.tsx";
 import { shortPath, useInfo } from "../stores/info.ts";
 import { useConversation } from "../stores/open-sessions.ts";
 import { useSessionIndex } from "../stores/session-index.ts";
@@ -25,7 +27,7 @@ function InfoPane({ session }: PaneProps) {
 	const state = useConversation(session, "main");
 	return (
 		<div className={styles.pane} data-session-info="">
-			{state === undefined ? <RowNote>{messages.loading}</RowNote> : <Info session={session} state={state} />}
+			{state === undefined ? null : <Info session={session} state={state} />}
 		</div>
 	);
 }
@@ -33,12 +35,16 @@ function InfoPane({ session }: PaneProps) {
 /** Every group of the pane over a conversation's state. */
 export function Info({ session, state }: { session: string; state: ConversationState }) {
 	const { entries } = state;
-	const { stats, model, tools, ui, diagnostics, gitBranch } = state.session;
+	const { stats, model, tools, diagnostics, gitBranch } = state.session;
 	const costs = useMemo(() => costByModel(entries), [entries]);
 	const compacted = useMemo(() => compactions(entries), [entries]);
 	const context = stats.contextUsage;
 	const chosen = model === undefined ? undefined : `${model.provider}/${model.id}`;
-	const statuses = Object.entries(ui.statuses).sort(([a], [b]) => a.localeCompare(b));
+	const offered = useModels();
+	const nameOf = (each: string) =>
+		(offered.kind === "ready"
+			? offered.models.find((model) => `${model.provider}/${model.id}` === each)?.name
+			: undefined) ?? each.slice(each.indexOf("/") + 1);
 	return (
 		<>
 			<About state={state} gitBranch={gitBranch} />
@@ -69,7 +75,7 @@ export function Info({ session, state }: { session: string; state: ConversationS
 					? costs.map((each) => (
 							<ValueRow
 								key={each.model ?? ""}
-								label={each.model ?? messages.toolsAndSummaries}
+								label={each.model === undefined ? messages.toolsAndSummaries : nameOf(each.model)}
 								value={messages.modelCost(each.cost, each.tokens)}
 							/>
 						))
@@ -96,17 +102,6 @@ export function Info({ session, state }: { session: string; state: ConversationS
 			{state.live ? <CacheWarming session={session} stats={stats} /> : null}
 
 			<Tools live={state.live} session={session} tools={tools} />
-
-			{statuses.length === 0 ? null : (
-				<>
-					<RowHeading>{messages.extensions}</RowHeading>
-					<RowList>
-						{statuses.map(([key, status]) => (
-							<ValueRow key={key} label={key} value={status.text} />
-						))}
-					</RowList>
-				</>
-			)}
 
 			<Startup diagnostics={diagnostics} />
 		</>
@@ -190,11 +185,15 @@ function CacheWarming({ session, stats }: { session: string; stats: unknown }) {
 	}, [server, session, stats]);
 	if (warming === undefined) return null;
 	const decision = warming.status?.decision;
+	// The mode as General's "Cache warming" row names it.
+	const modes = settingAt("cacheWarming")?.control;
+	const mode =
+		modes?.kind === "choice" ? modes.options.find((option) => option.value === warming.mode)?.label : undefined;
 	return (
 		<>
 			<RowHeading>{messages.cacheWarming}</RowHeading>
 			<RowList>
-				<ValueRow label={messages.mode} value={warming.mode} />
+				<ValueRow label={messages.mode} value={mode ?? warming.mode} />
 				<ValueRow label={messages.status} value={messages.warming(warming.status)} />
 				{decision?.economicsAvailable ? (
 					<>

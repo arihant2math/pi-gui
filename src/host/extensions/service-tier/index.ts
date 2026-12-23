@@ -110,6 +110,7 @@ function create(): Feature {
 
 	return {
 		name: "service-tier",
+		title: "Service tier",
 		extension,
 		methods: (host) => ({
 			"session.setServiceTier": async ({ tier }) => {

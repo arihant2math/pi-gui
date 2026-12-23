@@ -30,15 +30,17 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 	useCommand(ChangeFolder, () => openMenu(folderPage));
 	const cwd = start.kind === "ready" ? start.cwd : undefined;
 	const send = async (text: string, images: ImageInput[]) => {
-		if (cwd === undefined) return;
+		if (cwd === undefined) return false;
 		setRefused(undefined);
 		try {
 			const { sessionId } = await server.call("sessions.create", { cwd, ...picked });
 			await server.call("session.prompt", { session: sessionId, text, images });
 			lastFolder.write(cwd);
 			router.go(hrefOf({ screen: "session", session: sessionId }));
+			return true;
 		} catch (error) {
 			setRefused(messages.couldntStart(errorText(error)));
+			return false;
 		}
 	};
 	return (

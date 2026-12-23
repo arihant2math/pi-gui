@@ -3,6 +3,7 @@
 
 import { memo } from "react";
 import type { ExtensionUi } from "../../../../protocol/session.ts";
+import { AnsiHtml } from "../../../kit/ansi-html.tsx";
 import { defineFooterItem, type FooterItemProps } from "../footer-items.ts";
 import { messages } from "../messages.ts";
 import styles from "./statuses-item.module.css";
@@ -14,7 +15,7 @@ function StatusesItem({ state }: FooterItemProps) {
 const Statuses = memo(function Statuses({ statuses }: { statuses: ExtensionUi["statuses"] }) {
 	const shown = Object.keys(statuses)
 		.sort()
-		.map((key) => statuses[key]!)
+		.map((key) => ({ key, ...statuses[key]! }))
 		.filter((status) => status.text.trim() !== "");
 	if (shown.length === 0) return null;
 	// One line, as pi joins them; the whole of it on hover where the row cuts it.
@@ -26,9 +27,7 @@ const Statuses = memo(function Statuses({ statuses }: { statuses: ExtensionUi["s
 			title={shown.map((status) => status.text).join("\n")}
 		>
 			{shown.map((status) => (
-				// The host's HTML: escaped text in spans whose styles it built from numbers.
-				// biome-ignore lint/security/noDangerouslySetInnerHtml: see above.
-				<span key={status.text} dangerouslySetInnerHTML={{ __html: status.html }} />
+				<AnsiHtml html={status.html} key={status.key} />
 			))}
 		</output>
 	);

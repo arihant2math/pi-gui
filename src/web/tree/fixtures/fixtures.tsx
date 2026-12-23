@@ -13,6 +13,7 @@ import type { Answers } from "../../fixtures/fake-server.ts";
 import { defineFixture } from "../../fixtures/fixtures.ts";
 import { session as listed } from "../../fixtures/sessions.ts";
 import { FixtureWorld } from "../../fixtures/world.tsx";
+import { MODELS, PROVIDERS } from "../../models/fixture-data.ts";
 import { BASE } from "../../rail/fixtures.tsx";
 import { holdOf, type TreeHold } from "../hold.ts";
 import { compactPage } from "../pages/compact-page.tsx";
@@ -94,7 +95,8 @@ function tree(
 		"sessions.open": () => state,
 		"sessions.close": () => null,
 		"global.settings": () => ({ merged: options.settings ?? {}, global: {}, project: {} }),
-		"global.models": () => [],
+		"global.models": () => MODELS,
+		"global.providers": () => PROVIDERS,
 		"session.setLabel": () => null,
 		"session.abortWork": () => null,
 		"session.navigate": () => ({ cancelled: false, aborted: false, editorText: undefined }),

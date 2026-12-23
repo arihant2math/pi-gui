@@ -7,7 +7,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { getAgentDir, ModelRuntime, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { WebSocketServer } from "ws";
+import { applyHttpSettings } from "../host/pi-internal.ts";
 import { readBlob } from "../host/snapshot.ts";
+import { Trust } from "../host/trust.ts";
 import type { Events } from "../protocol/methods.ts";
 import type { ServerMessage } from "../protocol/wire.ts";
 import { answer } from "./dispatch.ts";
@@ -20,8 +22,7 @@ import { defaultAfterSignIn } from "./models.ts";
 import { type Page, pageOf, push } from "./page.ts";
 import { Ptys } from "./ptys.ts";
 import { SessionIndex } from "./session-index.ts";
-import { SettledMarks } from "./settled-marks.ts";
-import { Trust } from "./trust.ts";
+import { migrateSettled } from "./settled-migration.ts";
 
 /** How to start the server. */
 export interface ServerOptions {
@@ -39,7 +40,7 @@ export interface ServerOptions {
 export interface RunningServer {
 	/** The address to open, token included. */
 	url: string;
-	/** Stop the hosts and terminals, then the server. */
+	/** Stop listening, then end the terminals and the hosts. */
 	close(): Promise<void>;
 }
 
@@ -70,31 +71,31 @@ async function listen(server: Server, port: number): Promise<number> {
 /** Start the server on pi's agent directory. */
 export async function startServer({ port, webDir, hostEntry, launchFolder }: ServerOptions): Promise<RunningServer> {
 	const agentDir = getAgentDir();
-	// What hosts and terminals start with: the person's own environment, taken before the line below changes it.
+	// What hosts and terminals start with: the person's own environment, taken before the lines below change it.
 	const env = { ...process.env };
+	const settings = () => SettingsManager.create(homedir(), agentDir, { projectTrusted: false });
+	// The server asks for model catalogs and signs in to providers; a host applies the same to its own requests.
+	applyHttpSettings(settings());
 	const runtime = await ModelRuntime.create({
 		authPath: join(agentDir, "auth.json"),
 		modelsPath: join(agentDir, "models.json"),
 	});
-	// pi installs the packages named in settings while it loads resources, unless it is offline. pi-gui never
-	// installs them. The model catalog above already took its own view of the network and is not affected.
-	process.env.PI_OFFLINE = "1";
-
 	const pages = new Set<Page>();
 	const broadcast = (message: ServerMessage) => {
 		for (const page of pages) page.send(message);
 	};
-	const marks = new SettledMarks(join(agentDir, "pi-gui", "settled.json"));
-	const index = new SessionIndex(sessionsRoot(agentDir), marks, (upserts, removed) =>
+	const index = new SessionIndex(sessionsRoot(agentDir), (upserts, removed) =>
 		broadcast(push("sessions.changed", { upserts, removed })),
 	);
+	void migrateSettled(agentDir, index);
 	// pi's shared state changed, here or in the host `from`: every page and every other host hears of it.
 	const changed = (what: Events["global.changed"]["what"], from?: Host) => {
+		if (what === "settings") applyHttpSettings(settings());
 		broadcast(push("global.changed", { what }));
 		hosts.changed(what, from);
 	};
 	const hosts = new Hosts(hostEntry, env, index, changed, broadcast);
-	const deviceId = () => SettingsManager.create(homedir(), agentDir, { projectTrusted: false }).getOrCreateDeviceId();
+	const deviceId = () => settings().getOrCreateDeviceId();
 	const logins = new Logins(runtime, deviceId, async (provider) => {
 		changed("auth");
 		// The provider's own catalog may list more once it is signed in; a default model is chosen among them.
@@ -158,7 +159,7 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 			pages.add(page);
 			socket.on("message", async (data, binary) => {
 				if (binary) return;
-				const response = await answer(data.toString(), page, table, (request) => hosts.relay(request));
+				const response = await answer(data.toString(), page, table, (request) => hosts.relay(request, page));
 				if (response) page.send(response);
 			});
 			// A frame that breaks the protocol is the end of that socket, not of the server.
@@ -175,13 +176,15 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 	return {
 		url: `${origins[0]}/?token=${site.token}`,
 		close: async () => {
-			index.close();
-			ptys.closeAll();
-			for (const socket of sockets.clients) socket.terminate();
-			await hosts.stopAll();
-			await runtime.settleCredentialWrites();
+			// The listener goes first. Hosts take seconds to end, and a server that still answered meanwhile would be
+			// taken for a running one by a page that reloads or an app that starts.
 			http.close();
 			http.closeAllConnections();
+			for (const socket of sockets.clients) socket.terminate();
+			index.close();
+			ptys.closeAll();
+			await hosts.stopAll();
+			await runtime.settleCredentialWrites();
 		},
 	};
 }

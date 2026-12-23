@@ -10,6 +10,7 @@ import { ConversationView } from "../conversation-view.tsx";
 import { applyEvent } from "../model/events.ts";
 import { createConversation } from "../model/state.ts";
 import { conversationPanes } from "../steps/steps-pane.tsx";
+import { MODEL, OTHER_MODEL } from "./build.ts";
 import type { ConversationFixture } from "./fixture.ts";
 import styles from "./fixture-view.module.css";
 
@@ -19,11 +20,14 @@ const EMPTY_QUEUE = { steering: [], followUp: [] };
 const ANSWERS: Answers = {
 	"global.settings": () => ({ merged: {}, global: {}, project: {} }),
 	"global.models": () => [
+		model(MODEL.provider, MODEL.id, MODEL.name, MODEL.contextWindow),
+		model(OTHER_MODEL.provider, OTHER_MODEL.id, OTHER_MODEL.name, OTHER_MODEL.contextWindow),
 		model("anthropic", "claude-sonnet-4-5", "Claude Sonnet 4.5", 200_000),
 		model("anthropic", "claude-opus-4-5", "Claude Opus 4.5", 200_000),
 		model("openai", "gpt-5.6-luna", "GPT-5.6 Luna", 400_000),
 		model("google", "gemini-3-pro", "Gemini 3 Pro", 1_000_000),
 	],
+	"global.providers": () => [],
 	"fs.find": ({ query }) =>
 		["README.md", "package.json", "scripts/", "scripts/build.mjs", "src/", "src/ui/theme.css"]
 			.filter((path) => path.includes(query))

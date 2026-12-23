@@ -3,7 +3,7 @@
 // it is open, Find in conversation's bar.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type HeldSend, useConversationPlace } from "../conversation-place.ts";
+import { useConversationPlace } from "../conversation-place.ts";
 import { KeptValues } from "../model/kept.ts";
 import { conversationRows, type Row } from "../model/rows.ts";
 import type { ConversationState } from "../model/state.ts";
@@ -25,26 +25,15 @@ const noAlias = () => undefined;
 const notCommitted = () => false;
 const nothing = () => {};
 
-/**
- * The transcript of `state`: `held` are messages the page keeps until a compaction ends, `ownCommand` the `!` command
- * this page started while it runs.
- */
-export function Transcript(props: {
-	readonly state: ConversationState;
-	readonly held: readonly HeldSend[];
-	readonly ownCommand: string | undefined;
-}) {
-	const { state, held, ownCommand } = props;
+/** The transcript of `state`; `ownCommand` is the `!` command this page started, while it runs. */
+export function Transcript(props: { readonly state: ConversationState; readonly ownCommand: string | undefined }) {
+	const { state, ownCommand } = props;
 	const { session, conversation, cwd } = useConversationPlace();
 	const detail = useDetail();
 	const [kept] = useState(() => new KeptValues());
-	const heldTexts = useMemo(() => held.map((each) => each.text), [held]);
 	const drawn = useRef<readonly Row[]>([]);
 	const notices = useNoticeChoice(state, drawn);
-	const rows = useMemo(
-		() => conversationRows(state, detail, kept, heldTexts, notices),
-		[state, detail, kept, heldTexts, notices],
-	);
+	const rows = useMemo(() => conversationRows(state, detail, kept, notices), [state, detail, kept, notices]);
 	useLayoutEffect(() => {
 		drawn.current = rows;
 	});

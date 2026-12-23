@@ -4,6 +4,7 @@
 // the points where it can change. When pi replaces the session (a fork, a switch) the host binds to the new one and
 // tells the page to start over from a fresh snapshot.
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync } from "node:fs";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import {
@@ -12,6 +13,7 @@ import {
 	type AgentSessionRuntime,
 	type ExtensionFactory,
 	getAgentDir,
+	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import type { FromHost, HostStart } from "../protocol/host.ts";
 import type { Events, SessionMethods, SessionSummary } from "../protocol/methods.ts";
@@ -41,6 +43,7 @@ import type {
 import { watchBranch } from "./git.ts";
 import { Held, type HeldMessage } from "./held.ts";
 import { ownMethods } from "./methods.ts";
+import { applyHttpSettings } from "./pi-internal.ts";
 import { type QueueKind, removeQueued } from "./queue.ts";
 import { Requests } from "./requests.ts";
 import { createRuntime } from "./runtime.ts";
@@ -60,6 +63,9 @@ const AT_REST: Activity = {
 	retry: undefined,
 	bash: false,
 };
+
+/** The id of the request being answered, for what happens on its behalf. */
+const answering = new AsyncLocalStorage<number>();
 
 /** Messages that were queued: pi's two queues as texts. */
 type Queue = SessionState["queue"];
@@ -97,7 +103,9 @@ export class Host implements HostContext {
 	private watched = true;
 	/** A subagent's host: nobody is there to answer it. */
 	private unattended = false;
-	private askingTrust = false;
+	/** Ends the trust question while it stands. */
+	private trustQuestion: AbortController | undefined;
+	private reloadDue = false;
 	private reported: Partial<SessionSummary> = {};
 	private idleTimer: NodeJS.Timeout | undefined;
 	private unsubscribe: (() => void) | undefined;
@@ -114,7 +122,7 @@ export class Host implements HostContext {
 	async start(start: HostStart): Promise<void> {
 		if (start.kind === "subagent") {
 			this.unattended = true;
-			this.trust.assume(start.cwd, start.trusted);
+			if (start.trusted !== undefined) this.trust.assume(start.cwd, start.trusted);
 		}
 		// As under pi's subagents, extensions and the programs a session starts can tell how deep below the person's
 		// session they are. That is 0 here whatever the server itself was started from.
@@ -122,18 +130,15 @@ export class Host implements HostContext {
 		process.env.PI_SUBAGENT_DEPTH = String(depth);
 		if (depth > 0) process.env.PI_SUBAGENT = "1";
 		else delete process.env.PI_SUBAGENT;
+		// The person's own settings first: making the session already asks model catalogs and MCP servers.
+		applyHttpSettings(SettingsManager.create(process.cwd(), getAgentDir(), { projectTrusted: false }));
 		this.started = await createRuntime(start, {
 			agentDir: getAgentDir(),
 			trust: this.trust,
 			extensions: [this.listen, ...features.map((feature) => feature.extension(this))],
 		});
 		this.started.setRebindSession(async (session) => {
-			const replaced = {
-				event: "session.replaced" as const,
-				session: this.sessionId,
-				data: { to: session.sessionId },
-			};
-			this.post({ type: "push", push: replaced });
+			this.post({ type: "replaced", to: session.sessionId, request: answering.getStore() });
 			await this.bind();
 			this.pushSnapshot();
 		});
@@ -144,7 +149,7 @@ export class Host implements HostContext {
 	}
 
 	get runtime(): AgentSessionRuntime {
-		if (!this.started) throw new Error("The session has not started.");
+		if (!this.started) throw new Error("The session hasn't started.");
 		return this.started;
 	}
 
@@ -174,6 +179,7 @@ export class Host implements HostContext {
 		this.held.clear();
 		this.toolCalls.clear();
 		followTheme(session);
+		applyHttpSettings(session.settingsManager);
 		// Subscribed first, so that what extensions do as the session starts reaches the page.
 		this.unsubscribe = session.subscribe((event) => this.onEvent(event));
 		await session.bindExtensions({
@@ -232,22 +238,33 @@ export class Host implements HostContext {
 		);
 	}
 
-	/** Ask whether to trust the session's folder when nobody has decided, and load its resources on a yes. */
+	/**
+	 * Have the session's folder trusted as is decided now, which the person is asked when nobody has decided, and load
+	 * or drop its resources when that changed. Runs as a session starts and whenever Settings may have decided anew.
+	 */
 	private async settleTrust(): Promise<void> {
 		const cwd = this.runtime.cwd;
-		const fallback = this.session.settingsManager.getDefaultProjectTrust();
-		if (this.askingTrust || this.trust.decided(cwd, fallback) !== undefined) return;
-		this.askingTrust = true;
-		const trusted = await this.trust
-			.ask(cwd, (question) => this.ask(question))
-			.finally(() => {
-				this.askingTrust = false;
-			});
-		// The session may have moved to another folder while the question stood.
-		if (this.runtime.cwd !== cwd) return this.settleTrust();
-		if (!trusted) return;
+		if (this.trustQuestion) {
+			// The question stands. Answered in Settings meanwhile, it is taken back, and what follows it below applies.
+			if (this.trust.decided(cwd) !== undefined) this.trustQuestion.abort();
+			return;
+		}
+		if (this.trust.decided(cwd) === undefined) {
+			const question = new AbortController();
+			this.trustQuestion = question;
+			await this.trust
+				.ask(cwd, (asked) => this.ask(asked, { signal: question.signal }))
+				.finally(() => {
+					this.trustQuestion = undefined;
+				});
+			// The session may have moved to another folder while the question stood.
+			if (this.runtime.cwd !== cwd) return this.settleTrust();
+		}
+		const trusted = this.trust.decided(cwd) === true;
+		if (trusted === this.session.settingsManager.isProjectTrusted()) return;
 		await this.session.waitForIdle();
-		this.session.settingsManager.setProjectTrusted(true);
+		if (this.runtime.cwd !== cwd) return;
+		this.session.settingsManager.setProjectTrusted(trusted);
 		await this.reload();
 	}
 
@@ -268,6 +285,17 @@ export class Host implements HostContext {
 		);
 		this.sync();
 		this.pushSnapshot();
+	}
+
+	reloadWhenIdle(): void {
+		if (this.reloadDue) return;
+		this.reloadDue = true;
+		const reload = async () => {
+			await this.session.waitForIdle();
+			this.reloadDue = false;
+			await this.reload();
+		};
+		this.background(reload());
 	}
 
 	/** pi's queues, followed by what the host holds for it. */
@@ -373,7 +401,7 @@ export class Host implements HostContext {
 	/** What a feature answers for the conversation `id`. */
 	conversation(id: ConversationId): ConversationSource {
 		const source = this.conversations.get(id);
-		if (!source) throw new Error("That conversation is not open.");
+		if (!source) throw new Error("That conversation isn't open.");
 		return source;
 	}
 
@@ -434,7 +462,8 @@ export class Host implements HostContext {
 		const handler = this.handlers[request.method] as ((params: unknown) => unknown) | undefined;
 		try {
 			if (!handler) throw new Error("Not available.");
-			return { id: request.id, ok: true, result: (await handler(request.params)) as never };
+			const result = await answering.run(request.id, () => handler(request.params));
+			return { id: request.id, ok: true, result: result as never };
 		} catch (error) {
 			return { id: request.id, ok: false, error: error instanceof Error ? error.message : String(error) };
 		} finally {
@@ -449,12 +478,15 @@ export class Host implements HostContext {
 			case "settings":
 				await session.settingsManager.reload();
 				followTheme(session);
+				applyHttpSettings(session.settingsManager);
 				// The agent keeps its own copy of these three; pi's `/settings` sets it along with the setting.
 				session.agent.steeringMode = session.settingsManager.getSteeringMode();
 				session.agent.followUpMode = session.settingsManager.getFollowUpMode();
 				session.agent.transport = session.settingsManager.getTransport();
 				// Skill commands are listed by a setting.
 				this.patchState({ ...readSettings(session), commands: readCommands(session) });
+				// Trust decisions are announced as settings: Settings may have made one for this folder.
+				this.background(this.settleTrust());
 				break;
 			case "auth":
 			case "models": {
@@ -473,15 +505,18 @@ export class Host implements HostContext {
 				break;
 			}
 			case "keybindings":
-			case "mcp":
 				// Read when they are next needed.
+				break;
+			case "mcp":
+				// The session's MCP feature compares `mcp.json` with what it runs with (extensions/mcp).
 				break;
 		}
 		for (const feature of features) feature.changed?.(this, what);
 	}
 
 	announce(what: Changed): void {
-		this.post({ type: "changed", what });
+		// pi writes a setting a moment after it is set, and whoever hears of the change reads the file.
+		this.background(this.session.settingsManager.flush().then(() => this.post({ type: "changed", what })));
 	}
 
 	/** Whether a page follows the session. */

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { ProjectTrustStore } from "@earendil-works/pi-coding-agent";
 import type { StyledText } from "../../src/protocol/session.ts";
 import { startHost, type TestHost } from "./harness.ts";
 
@@ -49,12 +50,16 @@ export default function (pi) {
 }
 `;
 
-/** Put `EXTENSION` in the place of an allowed package: the lock loads it by its path. */
+const PACKAGES = { packages: ["npm:pi-ghostty"] };
+
+/** Put `EXTENSION` in the place of an allowed package, installed as pi's settings name it: the lock loads it. */
 function installExtension(agentDir: string): void {
 	const dir = join(agentDir, "npm", "node_modules", "pi-ghostty");
 	mkdirSync(dir, { recursive: true });
-	writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "pi-ghostty", pi: { extensions: ["./index.js"] } }));
+	const manifest = { name: "pi-ghostty", version: "1.0.0", pi: { extensions: ["./index.js"] } };
+	writeFileSync(join(dir, "package.json"), JSON.stringify(manifest));
 	writeFileSync(join(dir, "index.js"), EXTENSION);
+	writeFileSync(join(agentDir, "settings.json"), JSON.stringify(PACKAGES));
 }
 
 /** The next `pick` status an extension shows. */
@@ -97,7 +102,7 @@ test("an extension's question reaches the person and takes the answer", async ()
 
 test("an extension's shortcut runs, coloured by pi's theme setting as it is and as it becomes", async () => {
 	const settings = (agentDir: string, theme: string, steeringMode = "one-at-a-time") =>
-		writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ theme, steeringMode }));
+		writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ ...PACKAGES, theme, steeringMode }));
 	const host = await startHost({
 		prepare: ({ agentDir }) => {
 			installExtension(agentDir);
@@ -152,6 +157,37 @@ test("a folder with its own pi resources is not trusted until the person says so
 			reloaded.snapshot.state.commands.some((command) => command.name === "local" && command.kind === "prompt"),
 		);
 		assert.deepEqual(Object.values(JSON.parse(readFileSync(join(host.agentDir, "trust.json"), "utf8"))), [true]);
+	} finally {
+		await host.stop();
+	}
+});
+
+test("a trust decision made in Settings reaches an open session, and takes its question back", async () => {
+	const host = await startHost({
+		prepare: ({ cwd }) => {
+			mkdirSync(join(cwd, ".pi", "prompts"), { recursive: true });
+			writeFileSync(join(cwd, ".pi", "prompts", "local.md"), "Do the local thing.");
+		},
+	});
+	try {
+		const [question] = (await host.request("session.snapshot", {})).requests;
+		// As the server does for Settings: the decision is saved, and every host hears that settings changed.
+		const decide = async (trusted: boolean) => {
+			new ProjectTrustStore(host.agentDir).set(host.cwd, trusted);
+			host.changed("settings");
+			const reloaded = await host.until((event) => event.type === "snapshot");
+			assert.ok(reloaded.type === "snapshot");
+			return reloaded.snapshot;
+		};
+		const local = (commands: { name: string }[]) => commands.some((command) => command.name === "local");
+		const trusted = await decide(true);
+		assert.ok(host.events.some((event) => event.type === "ui_dismiss" && event.id === question.id));
+		assert.deepEqual(
+			[trusted.requests, trusted.state.projectTrusted, local(trusted.state.commands)],
+			[[], true, true],
+		);
+		const distrusted = await decide(false);
+		assert.deepEqual([distrusted.state.projectTrusted, local(distrusted.state.commands)], [false, false]);
 	} finally {
 		await host.stop();
 	}

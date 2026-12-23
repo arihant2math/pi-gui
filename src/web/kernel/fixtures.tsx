@@ -52,7 +52,7 @@ const scripts = [
 	``,
 ].join("\r\n");
 
-const reset = `${scripts}\x1b[?1047l\x1b[!p\r\n${dim("Kernel was reset from the Kernel pane")}\r\n`;
+const reset = `${scripts}\x1b[?1047l\x1b[!p\r\n${dim("Kernel was reset")}\r\n`;
 
 const MINUTE = 60_000;
 

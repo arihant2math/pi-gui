@@ -11,6 +11,7 @@ import type { Canvas } from "../../protocol/session.ts";
 import { AnswerMarkdown } from "../conversation/transcript/answer-markdown.tsx";
 import { codeLanguage } from "../kit/code/code-language.ts";
 import { ConfirmPopover } from "../kit/confirm-popover.tsx";
+import { ErrorLine } from "../kit/error-line.tsx";
 import { errorText, notify } from "../notices/notices.ts";
 import { definePane, type PaneProps, usePanes } from "../panes/panes.ts";
 import { useServer } from "../transport/server.ts";
@@ -72,7 +73,13 @@ function Remove({ canvas, session }: { canvas: Canvas; session: string }) {
 
 /** `canvas` by its kind; the words for one whose file gave nothing. */
 function Content({ canvas, session }: { canvas: Canvas; session: string }) {
-	if (canvas.error !== undefined) return <Words alert>{canvas.error}</Words>;
+	if (canvas.error !== undefined) {
+		return (
+			<div className={styles.words}>
+				<ErrorLine text={messages.couldntShow(canvas.error)} />
+			</div>
+		);
+	}
 	switch (canvas.kind) {
 		case "html":
 			return <Page canvas={canvas} session={session} />;
@@ -93,12 +100,10 @@ function Content({ canvas, session }: { canvas: Canvas; session: string }) {
 	}
 }
 
-function Words({ children, alert }: { children: string; alert?: boolean }) {
+function Words({ children }: { children: string }) {
 	return (
 		<div className={styles.words}>
-			<Text className={alert ? undefined : styles.quiet} role={alert ? "alert" : undefined}>
-				{children}
-			</Text>
+			<Text className={styles.quiet}>{children}</Text>
 		</div>
 	);
 }

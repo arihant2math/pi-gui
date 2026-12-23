@@ -100,6 +100,15 @@ export function scopeChain(focused: Element | null): (Scope | undefined)[] {
 	return chain;
 }
 
+/** Whether `focused` is in a popup: a modal scope, or a scope inside one. */
+export function inPopup(focused: Element): boolean {
+	let scope: Scope | undefined;
+	for (let at: Element | null = focused; at !== null && scope === undefined; at = at.parentElement)
+		scope = byElement.get(at);
+	for (; scope !== undefined; scope = scope.parent) if (scope.modal) return true;
+	return false;
+}
+
 function within(scope: Scope | undefined, ancestor: Scope): boolean {
 	for (let at = scope; at !== undefined; at = at.parent) if (at === ancestor) return true;
 	return false;

@@ -195,6 +195,33 @@ test("a project's own agent type runs once the folder is trusted, and the agent'
 	}
 });
 
+test("an agent sent to another folder does not take this session's trust there", async () => {
+	const host = await startHost({
+		replies: [calls("agent", { description: "Look there", prompt: "Look", cwd: "../elsewhere" }), says("Done.")],
+		subagents: { Look: [says("Looked.")] },
+		prepare: ({ cwd }) => {
+			mkdirSync(join(cwd, "..", "elsewhere", ".pi", "prompts"), { recursive: true });
+			writeFileSync(join(cwd, "..", "elsewhere", ".pi", "prompts", "theirs.md"), "Do their thing.");
+		},
+	});
+	try {
+		// This session's folder has no pi resources of its own, so it is trusted; nobody decided about the other.
+		assert.equal((await host.request("session.snapshot", {})).state.projectTrusted, true);
+		await host.request("session.prompt", { text: "Go" });
+		const { details } = (await host.agent("tool_execution_end")).result as Result;
+		await host.agent("agent_settled");
+		const began = firstSnapshot(eventsOf(host, `agent:${details.id}`));
+		assert.match(began.cwd, /elsewhere$/);
+		assert.equal(began.state.projectTrusted, false);
+		assert.equal(
+			began.state.commands.some((command) => command.name === "theirs"),
+			false,
+		);
+	} finally {
+		await host.stop();
+	}
+});
+
 const SESSION = "0190aaaa-0000-7000-8000-000000000001";
 
 test("send_message continues an agent a terminal session left, with its history", async () => {

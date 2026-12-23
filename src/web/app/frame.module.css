@@ -5,16 +5,21 @@
  * main area shows do.
  *
  * In an app window the host sets `--titlebar-area-{x,y,width,height}` and `--safe-area-inset-*` on the root: the
- * rail and the main area then start with an empty row as tall as the titlebar area, which drags the window
- * (`--app-region: drag`), and content keeps clear of the window's own controls. In a browser the properties are
- * absent and every rule falls back: the row has no height unless it has something to say (the screen's title while
- * the rail is out of view). Elanor's tokens only, but the 44 px touch target. */
+ * rail and the main area then start with a row as tall as the titlebar area, which drags the window
+ * (`--app-region: drag`), and content keeps clear of the window's own controls. The two rows read as the window's one
+ * bar, as Pi Roam's in its apps: a hairline at their foot across the window, which the rail's edge starts from. In a
+ * browser the properties are absent and every rule falls back: no bar, and the row has no height unless it has
+ * something to say (the screen's title while the rail is out of view). Elanor's tokens only, but the 44 px touch
+ * target. */
 
 .frame {
 	display: flex;
 	block-size: 100%;
 	/* The title row where the host gives none and the main area needs one: a large control. */
 	--title-row: max(var(--titlebar-area-height, 0px), var(--semantic-dimension-size-large));
+	/* The bar's foot and the hairline there: none where the titlebar area has no height (a browser, full screen). */
+	--bar-foot: calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px));
+	--bar-line: min(var(--semantic-dimension-border-width-default), var(--titlebar-area-height, 0px));
 }
 
 @supports (block-size: 100dvh) {
@@ -36,6 +41,13 @@
 	padding-block: 0 var(--semantic-dimension-space-padding-x-large);
 	padding-inline: 0;
 	border-inline-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	/* The edge starts at the bar's hairline: one vertical gradient, sliced at the sides only, so it draws at whichever
+	 * side is the inline end. */
+	border-image: linear-gradient(
+			transparent calc(var(--bar-foot) - var(--bar-line)),
+			var(--semantic-color-border-secondary) 0
+		)
+		0 1;
 }
 
 .sidebar:not([data-collapsed]) {
@@ -43,17 +55,9 @@
 	max-inline-size: 50%;
 }
 
-/* Collapsed, the sidebar is as wide as its foot's column. In an app window that is narrower than the window's own
- * buttons, which then stand over its border: the border starts below their row (one vertical gradient, sliced at the
- * sides only, so it draws at whichever side is the inline end). */
+/* Collapsed, the sidebar is as wide as its foot's column. */
 .sidebar[data-collapsed] {
-	--window-row: calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px));
 	inline-size: auto;
-	border-image: linear-gradient(
-			transparent var(--window-row),
-			var(--semantic-color-border-secondary) var(--window-row)
-		)
-		0 1;
 	/* In a short window, reaching the foot must scroll the rail, not the main area beside it. */
 	overflow-y: auto;
 	scrollbar-width: none;
@@ -69,6 +73,7 @@
 	position: relative;
 	z-index: 1;
 	flex: none;
+	margin-block-start: calc(var(--bar-foot) - var(--bar-line));
 	margin-inline-start: calc(-1 * var(--semantic-dimension-border-width-small));
 	inline-size: var(--semantic-dimension-border-width-small);
 	background: var(--semantic-color-border-secondary);
@@ -106,6 +111,7 @@
 	flex: none;
 	block-size: var(--titlebar-area-height, 0px);
 	margin-block-start: var(--titlebar-area-y, 0px);
+	border-block-end: var(--bar-line) solid var(--semantic-color-border-secondary);
 	/* In a browser the rail's actions start a little below the window's edge. */
 	margin-block-end: var(--semantic-dimension-space-padding-medium);
 }
@@ -153,9 +159,9 @@
 }
 
 /* The window's title row over the main area: the host's titlebar area where there is one, else nothing; with the rail
- * out of view (a phone, a collapsed sidebar) at least a large control tall, naming the screen. It drags the window
- * from its empty parts; its controls take presses. Physical sides: the area is the window's, whatever the writing
- * direction. */
+ * out of view (a phone, a collapsed sidebar) at least a large control tall, naming the screen. It drags the window,
+ * from the screen's name too, as a title bar does; ☰ takes presses. Physical sides: the area is the window's, whatever
+ * the writing direction. */
 .titleRow {
 	--app-region: drag;
 	--bar-padding: var(--semantic-dimension-space-padding-x-large);
@@ -167,11 +173,8 @@
 	block-size: var(--titlebar-area-height, 0px);
 	margin-block-start: var(--titlebar-area-y, 0px);
 	padding-inline: var(--bar-padding);
+	border-block-end: var(--bar-line) solid var(--semantic-color-border-secondary);
 	overflow: clip;
-}
-
-.titleRow > * {
-	--app-region: no-drag;
 }
 
 .main[data-rail-hidden] {
@@ -212,6 +215,7 @@
 
 /* ☰ on a phone is a touch target (48 px, Elanor's x-large size). */
 .railOpen {
+	--app-region: no-drag;
 	inline-size: var(--semantic-dimension-size-x-large);
 	block-size: var(--semantic-dimension-size-x-large);
 }
@@ -229,12 +233,26 @@
 	display: flex;
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
-	block-size: var(--top-row);
+	block-size: calc(var(--top-row) - var(--bar-line));
 	padding-inline: var(--semantic-dimension-space-padding-medium);
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-icon-warning);
 	font: var(--semantic-typography-ui-secondary);
 	pointer-events: none;
+}
+
+/* With the rail out of view the row names the screen: the state stands in the row's flow, at its end, and the name
+ * gives way to it. Clear of the window's own controls at that side, as above. */
+.main[data-rail-hidden] .status {
+	position: static;
+	flex: none;
+	block-size: auto;
+	margin-inline-start: auto;
+	margin-right: max(
+		0px,
+		calc(100% - var(--titlebar-area-x, 0px) - var(--titlebar-area-width, 100%) - var(--bar-padding))
+	);
+	background: none;
 }
 
 .status:empty {

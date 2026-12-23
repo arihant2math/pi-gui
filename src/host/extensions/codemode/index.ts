@@ -49,7 +49,6 @@ const MISSING_TOOL_LIST = 10;
 const ACTIVITY_PREVIEW_CHARS = 80;
 const TASK_OUTPUT_TOKENS = 4_000;
 const ARGS_PREVIEW_CHARS = 200;
-const ERROR_PREVIEW_CHARS = 500;
 const MODEL_TYPES = new Set(["chat", "image", "classifier"]);
 
 /** The built-in's description says the same of `tools`, `api()`, and the other globals, for its sandbox. */
@@ -83,19 +82,10 @@ function builtinCodemode(pi: ExtensionAPI): ToolDefinition {
 	return definition;
 }
 
-interface NestedCall {
-	id: string;
+/** A call a script made, as the summary of its failure names it. pi itself keeps the calls the page shows. */
+interface MadeCall {
 	name: string;
-	args: string;
 	status: "running" | "ok" | "error" | "cancelled";
-	durationMs?: number;
-	error?: string;
-	cost?: number;
-}
-
-interface CodemodeDetails {
-	calls: NestedCall[];
-	fullOutputPath?: string;
 }
 
 function preview(text: string, max: number): string {
@@ -163,7 +153,7 @@ function age(startedAt: number): string {
 	return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s`;
 }
 
-function callSummary(calls: NestedCall[]): string {
+function callSummary(calls: MadeCall[]): string {
 	if (calls.length === 0) return "No tool calls were made.";
 	return `Tool calls made before the failure (they are not undone): ${calls.map((call) => `${call.name} (${call.status})`).join(", ")}`;
 }
@@ -193,7 +183,9 @@ interface Shell {
 function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell {
 	const builtin = builtinCodemode(pi);
 	let kernel: Kernel | undefined;
-	// Calls from background work outlive the script that started them, so they use the latest script's context.
+	/** Each script's context by its cell: its calls, and those of the tasks it started, show under its card. */
+	const contexts = new Map<number, ExtensionToolContext>();
+	/** The latest script's, for a call that is no script's: a typed line's, or its tasks'. */
 	let toolContext: ExtensionToolContext | undefined;
 	let context: ExtensionContext | undefined;
 	let size: { cols: number; rows: number } | undefined;
@@ -207,8 +199,8 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 	const cancelledByUser = new Set<string>();
 	let shuttingDown = false;
 	let storeWrites: { set: Record<string, unknown>; delete: Set<string> } = { set: {}, delete: new Set() };
-	/** Nested call rows of the scripts still running in the foreground, by cell. */
-	const cellCalls = new Map<number, { calls: NestedCall[]; publish(): void; toolCallId: string }>();
+	/** The calls of the scripts still running in the foreground, by cell. */
+	const cellCalls = new Map<number, MadeCall[]>();
 
 	const catalog = (ctx: ExtensionToolContext) => {
 		const tools = pi.getAllTools();
@@ -224,17 +216,12 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 		storeWrites = { set: {}, delete: new Set() };
 	};
 
-	/** A row in the running script's call list, if `owner` is a script still in the foreground. */
-	const track = (owner: Owner, name: string, args: string) => {
-		const cell = owner.kind === "cell" ? cellCalls.get(owner.cell) : undefined;
-		if (!cell) return undefined;
-		const record: NestedCall = { id: `${cell.toolCallId}/${cell.calls.length + 1}`, name, args, status: "running" };
-		cell.calls.push(record);
-		cell.publish();
-		const startedAt = performance.now();
-		return (update: Partial<NestedCall>) => {
-			Object.assign(record, { durationMs: performance.now() - startedAt }, update);
-			cell.publish();
+	/** Lists a call with its script's, if `owner` is a script still in the foreground, and answers the way to say how it ended. */
+	const track = (owner: Owner, name: string) => {
+		const call: MadeCall = { name, status: "running" };
+		if (owner.kind === "cell") cellCalls.get(owner.cell)?.push(call);
+		return (status: MadeCall["status"]) => {
+			call.status = status;
 		};
 	};
 
@@ -278,21 +265,13 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 					throw new Error(
 						`Unknown ${kind} model "${given.provider}/${given.id}". List them with models.getAvailableOfType("${kind}").`,
 					);
-				const done = track(owner, `models.${name}`, `${model.provider}/${model.id}`);
+				const done = track(owner, `models.${name}`);
 				const result =
 					name === "classify"
 						? await registry.classify(model as never, args[1] as never, { signal })
 						: await registry.generateImages(model as never, args[1] as never, { signal });
-				const { stopReason, errorMessage, usage } = result as {
-					stopReason?: string;
-					errorMessage?: string;
-					usage?: { cost?: { total?: number } };
-				};
-				done?.({
-					status: stopReason === "stop" ? "ok" : stopReason === "aborted" ? "cancelled" : "error",
-					...(errorMessage ? { error: preview(errorMessage, ERROR_PREVIEW_CHARS) } : {}),
-					...(usage?.cost?.total ? { cost: usage.cost.total } : {}),
-				});
+				const { stopReason } = result as { stopReason?: string };
+				done(stopReason === "stop" ? "ok" : stopReason === "aborted" ? "cancelled" : "error");
 				return result;
 			}
 		}
@@ -346,7 +325,8 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 	};
 
 	const rpc = async (method: RpcMethod, args: unknown, owner: Owner, signal: AbortSignal): Promise<unknown> => {
-		const ctx = toolContext;
+		const cell = owner.kind === "none" ? undefined : owner.cell;
+		const ctx = (cell === undefined ? undefined : contexts.get(cell)) ?? toolContext;
 		if (!ctx) throw new Error("No session context yet");
 		if (method.startsWith("models."))
 			return callModel(ctx, method.slice("models.".length), args as unknown[], owner, signal);
@@ -355,7 +335,7 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 
 		const { name, args: toolArgs } = (args ?? {}) as { name?: unknown; args?: unknown };
 		const tool = await findTool(ctx, name, signal);
-		const done = track(owner, tool.name, previewArgs(toolArgs));
+		const done = track(owner, tool.name);
 		note(owner, `${tool.name} ${sayArgs(toolArgs)}`);
 		const outcome = await ctx.executeTool(tool.name, toolArgs ?? {}, {
 			signal,
@@ -365,15 +345,7 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 			},
 		});
 		const { result } = outcome;
-		done?.(
-			outcome.isError
-				? {
-						id: outcome.toolCall.id,
-						status: signal.aborted ? "cancelled" : "error",
-						error: preview(textOf(result) || `Tool "${tool.name}" failed`, ERROR_PREVIEW_CHARS),
-					}
-				: { id: outcome.toolCall.id, status: "ok" },
-		);
+		done(!outcome.isError ? "ok" : signal.aborted ? "cancelled" : "error");
 		if (method === "callToolRaw") {
 			return {
 				content: result.content,
@@ -430,10 +402,11 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 	};
 
 	/**
-	 * Run a line the person typed as the next cell. What it gives is the terminal's alone; the agent hears of it only
-	 * if it runs past the timeout and so becomes a background task, as any script does.
+	 * Run a line the person typed as the next cell, or the lines they pasted, which the terminal has not shown yet.
+	 * What it gives is the terminal's alone; the agent hears of it only if it runs past the timeout and so becomes a
+	 * background task, as any script does.
 	 */
-	const runTyped = (code: string) => {
+	const runTyped = (code: string, pasted = false) => {
 		if (!kernel || !context) return;
 		flushStore();
 		void kernel
@@ -442,19 +415,25 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 				timeoutMs: DEFAULT_TIMEOUT_MS,
 				catalog: toolContext ? catalog(toolContext).all() : [],
 				store: readStore(context),
+				...(pasted ? { echo: (cell: number) => display.echo(cell, code) } : {}),
 			})
 			.then(flushStore, () => {});
 	};
 
 	const getKernel = (cwd: string) => {
 		if (kernel) return kernel;
+		// What still reaches this instance after its session ended would start a kernel nothing ever stops.
+		if (shuttingDown) throw new Error("The session ended, and its kernel with it");
 		kernel = new Kernel({
 			cwd,
 			hooks: {
 				rpc,
 				onOutput: (data) => display.write(data),
-				onLine: runTyped,
-				onExit: (reason) => display.ended(reason),
+				onLine: (code) => runTyped(code),
+				onExit(reason) {
+					contexts.clear();
+					display.ended(reason);
+				},
 				onTaskDone(report) {
 					if (shuttingDown) return;
 					flushStore();
@@ -488,7 +467,7 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 		return true;
 	};
 
-	const formatResult = (result: CellResult, calls: NestedCall[], startedAt: number, maxTokens: number) => {
+	const formatResult = (result: CellResult, calls: MadeCall[], startedAt: number, maxTokens: number) => {
 		const failed = result.status === "error" || result.status === "aborted" || result.status === "killed";
 		const items: ContentItem[] = [];
 		const late = layoutOutput(result.lateOutput);
@@ -518,13 +497,9 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 					? "Script failed"
 					: "Script completed";
 		const header = `${state}\nWall time ${((performance.now() - startedAt) / 1000).toFixed(1)} seconds\nOutput:\n`;
-		const details: CodemodeDetails = {
-			calls: calls.map((call) => ({ ...call })),
-			...(fullOutputPath ? { fullOutputPath } : {}),
-		};
 		return {
 			content: [{ type: "text" as const, text: header }, ...output],
-			details,
+			details: fullOutputPath ? { fullOutputPath } : {},
 			...(failed ? { isError: true } : {}),
 		};
 	};
@@ -535,15 +510,12 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 		promptGuidelines: [...(builtin.promptGuidelines ?? []), BACKGROUND_GUIDELINE],
 		// Always available, not just once an MCP server activates it.
 		defaultActive: true,
-		async execute(toolCallId, params: { code: string }, signal, onUpdate, ctx) {
+		async execute(_toolCallId, params: { code: string }, signal, _onUpdate, ctx) {
 			const startedAt = performance.now();
 			const { code, options } = parseCodemodeSource(params.code);
 			toolContext = ctx;
-			context = ctx;
 			flushStore();
-			const calls: NestedCall[] = [];
-			const publish = () => onUpdate?.({ content: [], details: { calls: calls.map((call) => ({ ...call })) } });
-			publish();
+			const calls: MadeCall[] = [];
 			let cell: number | undefined;
 			try {
 				const result = await getKernel(ctx.cwd).run(code, {
@@ -553,7 +525,8 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 					store: readStore(ctx),
 					onStart(started) {
 						cell = started;
-						cellCalls.set(started, { calls, publish, toolCallId });
+						contexts.set(started, ctx);
+						cellCalls.set(started, calls);
 					},
 					echo: (started) => display.echo(started, code),
 				});
@@ -569,16 +542,16 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 	pi.registerTool(definition);
 
 	pi.registerCommand("codemode-reset", {
-		description: "Kill the codemode kernel, resetting its globals and background tasks",
+		description: "Reset the kernel: what its scripts kept is lost, and its background tasks stop",
 		handler: async (_args, ctx) => {
-			if (!kernel?.alive) return ctx.ui.notify("The codemode kernel isn't running", "info");
+			if (!kernel?.alive) return ctx.ui.notify("The kernel isn't running.", "info");
 			kernel.kill("Kernel was reset with /codemode-reset");
-			ctx.ui.notify("codemode kernel killed", "info");
+			ctx.ui.notify("Kernel reset.", "info");
 		},
 	});
 
 	pi.registerCommand("bg", {
-		description: "List codemode background tasks and cancel one; /bg cancel <name> cancels directly",
+		description: "List the background tasks and cancel one; /bg cancel <name> cancels it directly",
 		handler: async (args, ctx) => {
 			const cancel = (name: string) =>
 				cancelTask(name)
@@ -637,22 +610,32 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 	});
 
 	pi.on("session_shutdown", async (event) => {
-		shuttingDown = true;
-		clearTimeout(reportTimer);
-		reportTimer = undefined;
-		pendingReports = [];
+		const reload = event.reason === "reload";
 		wake?.();
 		flushStore();
 		const old = kernel;
 		kernel = undefined;
-		old?.kill(event.reason === "reload" ? "Kernel was stopped by a reload" : "Session ended");
+		// The tasks a reload takes with the kernel are reported, below; any other end leaves no agent to tell.
+		shuttingDown = !reload;
+		old?.kill(reload ? "Kernel was stopped by a reload" : "Session ended");
+		shuttingDown = true;
+		// The session goes on after a reload, and its agent, told not to poll, waits to hear of every task.
+		const message = takeReports();
+		if (message && reload) pi.sendMessage(message, { deliverAs: "nextTurn" });
 		toolContext = undefined;
+		context = undefined;
 		publish();
 	});
 
 	return {
 		write(data) {
-			if (context) getKernel(context.cwd).write(data);
+			if (!context) return;
+			const running = getKernel(context.cwd);
+			// Lines that come at once are a paste, and one script: the terminal would hand them over one by one, and
+			// each would run as a script of its own, without the names the lines before it declared.
+			const text = data.replace(/\r\n?/g, "\n");
+			if (text.trim().includes("\n")) runTyped(text, true);
+			else running.write(data);
 		},
 		resize(cols, rows) {
 			size = { cols, rows };
@@ -668,16 +651,20 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 }
 
 function create(): Feature {
-	// pi makes the extension anew for every session of the host and every reload; the terminal's stream outlives them.
+	// pi makes the extension anew for every session of the host and every reload; the terminal's stream outlives
+	// them, and so does its size, which the page says only when it changes.
 	let shell: Shell | undefined;
 	let display: Display | undefined;
+	let size: { cols: number; rows: number } | undefined;
 	return {
 		name: "codemode",
+		title: "Kernel",
 		extension(host) {
 			const shown = new Display((data, at) => host.emit({ type: "kernel_output", data, at }));
 			display = shown;
 			return (pi) => {
 				shell = extension(pi, host, shown);
+				if (size) shell.resize(size.cols, size.rows);
 			};
 		},
 		methods: () => ({
@@ -686,11 +673,12 @@ function create(): Feature {
 				return null;
 			},
 			"session.kernelResize": ({ cols, rows }) => {
+				size = { cols, rows };
 				shell?.resize(cols, rows);
 				return null;
 			},
 			"session.kernelReset": () => {
-				shell?.reset("Kernel was reset from the Kernel pane");
+				shell?.reset("Kernel was reset");
 				return null;
 			},
 			"session.cancelTask": ({ name }) => {

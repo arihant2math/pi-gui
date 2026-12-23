@@ -62,7 +62,7 @@ export function restingState(): SessionState {
 		speed: { live: undefined, last: undefined },
 		kernel: { running: false, tasks: [] },
 		subagents: [],
-		side: { mode: "contextual", exchanges: 0, busy: false },
+		side: { mode: "contextual", busy: false },
 		canvases: [],
 		diagnostics: [],
 		projectTrusted: true,

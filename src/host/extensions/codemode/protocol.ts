@@ -2,8 +2,11 @@
 // Unix socket with `frames.ts`. Ported from the owner's pip/codemode/protocol.ts.
 import type { DiscoveryGlobal } from "@earendil-works/pi-codemode/discovery";
 
-/** Who printed something or made a call: a cell, a background task, or code with no known origin. */
-export type Owner = { kind: "cell"; cell: number } | { kind: "task"; name: string } | { kind: "none" };
+/**
+ * Who printed something or made a call: a cell, a background task, or code with no known origin. A task's `cell` is
+ * the one that started it, itself or through another task, if one did.
+ */
+export type Owner = { kind: "cell"; cell: number } | { kind: "task"; name: string; cell?: number } | { kind: "none" };
 
 /** `console` is anything written to stdout or stderr; `text` comes from `text()` or a returned value. */
 export type OutputKind = "console" | "text";
@@ -32,7 +35,7 @@ export type HostMessage =
 	| { t: "rpcResult"; id: number; ok: true; value: unknown }
 	| { t: "rpcResult"; id: number; ok: false; error: string };
 
-export type CellStatus = "ok" | "error" | "backgrounded" | "aborted";
+type CellStatus = "ok" | "error" | "backgrounded" | "aborted";
 export type TaskStatus = "ok" | "error" | "cancelled";
 
 export type ChildMessage =

@@ -11,7 +11,7 @@
 	align-items: center;
 	justify-content: center;
 	gap: var(--semantic-dimension-space-gap-small);
-	block-size: 32px;
+	block-size: var(--semantic-dimension-size-medium);
 	margin: 0;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
@@ -59,15 +59,6 @@
 
 .extra[data-semantic="negative"] {
 	color: var(--semantic-color-text-negative);
-}
-
-.hidden {
-	position: absolute;
-	inline-size: var(--semantic-dimension-border-width-small);
-	block-size: var(--semantic-dimension-border-width-small);
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
 }
 
 /* A settled context marker's words as its button (`marker-row.tsx`): Elanor's Label, quiet until hovered, its chevron
@@ -157,11 +148,11 @@
 	user-select: text;
 }
 
-/* Use the same muted colour as the session times in the coding rail. */
+/* The times and a queued message's note, as quiet as the session times in the rail. */
 .saidTime,
 .saidNote,
 .answerTime {
-	color: color-mix(in oklab, var(--semantic-color-text-secondary) 88%, var(--semantic-color-background-canvas));
+	color: var(--semantic-color-text-secondary);
 }
 
 /* A queued message's note in its time's place, in the time's look. */
@@ -412,14 +403,9 @@
 	font: inherit;
 }
 
-/* An extension's message: its kind in a quiet line, then its words as an answer's. */
+/* An extension's message: its pictures, then its words as an answer's. */
 .custom {
 	display: flex;
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-x-small);
-}
-
-.customType {
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-tertiary);
 }

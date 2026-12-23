@@ -5,6 +5,7 @@ import { Button } from "@earendil-works/elanor-react";
 import type { TrustAnswer, TrustQuestion } from "../../protocol/session.ts";
 import { AnswerForm } from "../requests/answer-form.tsx";
 import type { Answering } from "../requests/answering.ts";
+import select from "../requests/select-request.module.css";
 import { shortPath, useInfo } from "../stores/info.ts";
 import { messages } from "./messages.ts";
 import styles from "./trust-request.module.css";
@@ -46,7 +47,7 @@ export function TrustRequest({
 				{options.map((option) => (
 					<li key={option}>
 						<Button
-							className={styles.answer}
+							className={select.option}
 							data-trust-answer={option}
 							disabled={sending !== undefined}
 							hierarchy="tertiary"

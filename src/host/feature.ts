@@ -91,6 +91,8 @@ export interface HostContext {
 	ask(question: UiQuestion, options?: { signal?: AbortSignal; timeout?: number }): Promise<UiResponse>;
 	/** Tell the person one line. */
 	notify(message: string, level?: "info" | "warning" | "error"): void;
+	/** Reload settings, extensions and resources as pi's `/reload` does, once, when the session is idle. */
+	reloadWhenIdle(): void;
 	/** Say that this host changed pi's settings, a sign-in or the model list: the other sessions and the pages re-read. */
 	announce(what: Changed): void;
 }
@@ -101,6 +103,8 @@ export type Changed = Events["global.changed"]["what"];
 /** A built-in feature of the host: an extension, plus the session methods and state it owns. */
 export interface Feature {
 	name: string;
+	/** What the page lists it as among the extensions; none for one that only serves another. */
+	title?: string;
 	/** pi's extension factory for this feature; it closes over `host`. */
 	extension(host: HostContext): InlineExtension | ExtensionFactory;
 	/** Handlers for the `session.*` methods this feature owns. */

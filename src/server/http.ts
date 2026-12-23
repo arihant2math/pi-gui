@@ -6,7 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { extname, join, normalize } from "node:path";
+import { basename, extname, join, normalize } from "node:path";
 import { pipeline } from "node:stream";
 
 /** What the HTTP side is made of. */
@@ -36,6 +36,26 @@ const types: Record<string, string> = {
 	".ttf": "font/ttf",
 	".wasm": "application/wasm",
 };
+
+/**
+ * What a page of the app may load and run: its own files, and nothing written into the document. A model's words
+ * that got into the page as markup can then run no script.
+ */
+const pagePolicy = [
+	"default-src 'self'",
+	// The terminal compiles WebAssembly.
+	"script-src 'self' 'wasm-unsafe-eval'",
+	"style-src 'self'",
+	"img-src 'self' data:",
+	"connect-src 'self'",
+	"frame-src 'self'",
+	"object-src 'none'",
+	"base-uri 'none'",
+	"frame-ancestors 'none'",
+].join("; ");
+
+/** A canvas's frame (web/public/canvas-frame.html) runs a model's page: never as this origin, whoever opens it. */
+const framePolicy = "sandbox allow-scripts allow-forms";
 
 /** The page's own routes: a reload of any of them answers the page. */
 const pageRoute = /^\/($|new$|s\/|settings($|\/))/;
@@ -74,6 +94,9 @@ async function sendFile(response: ServerResponse, file: string, cache: string, h
 		"Content-Type": types[extname(file)] ?? "application/octet-stream",
 		"Content-Length": stats.size,
 		"Cache-Control": cache,
+		...(extname(file) === ".html" && {
+			"Content-Security-Policy": basename(file) === "canvas-frame.html" ? framePolicy : pagePolicy,
+		}),
 	});
 	if (headOnly) response.end();
 	// A file that goes away half read, as when the page is rebuilt, ends the answer and nothing else.

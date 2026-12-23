@@ -1,9 +1,9 @@
-// The document an `html` canvas runs as in its frame: the agent's HTML after a policy, the window's look and a small
-// bridge. The frame is sandboxed without `allow-same-origin`, so the page has an origin of its own and reaches none
-// of the app: not its cookie, its storage, its server or its document. The policy keeps it off the network too:
-// scripts and styles are inline, pictures and fonts are `data:`, and nothing is fetched, framed or posted. Forms are
-// allowed to run their `submit` handlers (a sandbox without `allow-forms` never fires them); `form-action 'none'`
-// keeps an unhandled one from going anywhere. Pure.
+// The document an `html` canvas runs as in its frame: the agent's HTML after the window's look and a small bridge.
+// The frame is sandboxed without `allow-same-origin`, so the page has an origin of its own and reaches none of the
+// app: not its cookie, its storage, its server or its document. It runs under the policy of the frame's own page
+// (public/canvas-frame.html), which loads nothing from the network. A page can still send the frame itself to
+// another address: the app's policy lets the frame load only the app's own, and the pane takes such a page away.
+// Forms are allowed to run their `submit` handlers (a sandbox without `allow-forms` never fires them). Pure.
 
 /** The window's look as a canvas takes it: the scheme, and the brand's basic colours and fonts as CSS values. */
 export interface Look {
@@ -16,17 +16,6 @@ export interface Look {
 
 /** The frame's sandbox: scripts, and forms for their `submit` events. No same origin, popups, or top navigation. */
 export const FRAME_SANDBOX = "allow-scripts allow-forms";
-
-const POLICY = [
-	"default-src 'none'",
-	"script-src 'unsafe-inline' 'unsafe-eval'",
-	"style-src 'unsafe-inline'",
-	"img-src data: blob:",
-	"media-src data: blob:",
-	"font-src data:",
-	"form-action 'none'",
-	"base-uri 'none'",
-].join("; ");
 
 /** What the frame's page says to the pane, each a message's `piGui`. */
 export type FrameMessage = { piGui: "send"; value: unknown } | { piGui: "open"; url: string } | { piGui: "here" };
@@ -79,7 +68,7 @@ function sheet(look: Look): string {
 export function framePage(html: string, look: Look): string {
 	const data = JSON.stringify(look).replace(/</g, "\\u003c");
 	return (
-		`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}">` +
+		`<!doctype html><meta charset="utf-8">` +
 		`<style>${sheet(look)}</style><script>const LOOK=${data};${BRIDGE}</script>${html}`
 	);
 }

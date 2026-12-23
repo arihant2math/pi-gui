@@ -5,7 +5,7 @@ import { AnswerForm } from "./answer-form.tsx";
 import type { KindProps } from "./answering.ts";
 import styles from "./select-request.module.css";
 
-/** The options of a `select` request, and Cancel. */
+/** The options of a `select` request, and Decline. */
 export function SelectRequest({ request, ...answering }: KindProps<"select">) {
 	const { sending, onAnswer } = answering;
 	return (

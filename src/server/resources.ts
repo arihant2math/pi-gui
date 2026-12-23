@@ -9,8 +9,8 @@ import {
 	SettingsManager,
 	type SourceInfo,
 } from "@earendil-works/pi-coding-agent";
+import { listExtensions } from "../host/extensions/index.ts";
 import type { FolderResources, ResourceInfo, ResourceSource, ResourceWarning } from "../protocol/methods.ts";
-import { lockedExtensions } from "./extensions.ts";
 
 /** Where pi says a skill, a template or a theme comes from. */
 function sourceOf(info: SourceInfo | undefined): ResourceSource {
@@ -83,15 +83,13 @@ export async function listResources(agentDir: string, cwd: string, projectTruste
 				source: sourceOf(theme.sourceInfo),
 			}),
 		),
-		...lockedExtensions(agentDir).map(
-			({ name, source }): ResourceInfo => ({
+		...(await listExtensions(cwd, agentDir, settingsManager)).map(
+			({ name, from, path }): ResourceInfo => ({
 				kind: "extension",
 				name,
+				path,
 				description: undefined,
-				// One of the person's pi install is named by its folder.
-				...(source === "pi" || source === "pi-gui"
-					? { path: undefined, source: { from: "builtin", app: source } }
-					: { path: source, source: { from: "person" } }),
+				source: from === "person" ? { from } : { from: "builtin", app: from },
 			}),
 		),
 	];

@@ -170,9 +170,9 @@ test("MCP servers are listed from mcp.json and switched in the file that defines
 
 test("a folder's trust says whether it has resources and which saved decision holds", async () => {
 	const trust = await page.call("global.trust", { cwd: server.workDir });
-	assert.deepEqual([trust.trusted, trust.needsDecision, trust.hasResources], [true, false, true]);
+	assert.deepEqual([trust.trusted, trust.hasResources], [true, true]);
 	assert.equal(trust.saved?.trusted, true);
-	await page.call("global.setTrust", { cwd: server.workDir, trusted: false, remember: true, parent: true });
+	await page.call("global.setTrust", { cwd: server.workDir, trusted: false, parent: true });
 	const after = await page.call("global.trust", { cwd: server.workDir });
 	// The parent's decision replaced the folder's own.
 	assert.deepEqual([after.trusted, after.saved?.path.endsWith("/work")], [false, false]);

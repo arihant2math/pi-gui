@@ -1,5 +1,5 @@
 /* The options of a choice (select-request.tsx): a list between two hairlines, each option a button as wide as the
- * card with its words at the start, wrapping. A long list scrolls by itself, so the question and Cancel stay in view. Elanor's tokens only. */
+ * card with its words at the start, wrapping. A long list scrolls by itself, so the question and Decline stay in view. Elanor's tokens only. */
 
 .options {
 	display: flex;

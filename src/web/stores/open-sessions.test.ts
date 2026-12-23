@@ -1,0 +1,86 @@
+// What the page holds of a session while its snapshots and events arrive in any order.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { SessionEvent, SessionSnapshot } from "../../protocol/session.ts";
+import { appended, chain, entries, events, snapshot, user } from "../conversation/fixtures/build.ts";
+import type { Server } from "../transport/server.ts";
+import { openSessions } from "./open-sessions.ts";
+
+const MAIN = snapshot("store", entries(user(1, "one")));
+const SESSION = MAIN.sessionId;
+const SIDE: SessionSnapshot = { ...MAIN, conversation: "side", entries: [], leafId: null, seq: 12 };
+
+/** A server whose calls are answered by hand and whose events are pushed by hand. */
+function fakeServer() {
+	const calls: { method: string; resolve(result: unknown): void }[] = [];
+	let handle: (event: SessionEvent, session: string) => void = () => {};
+	const server = {
+		call: (method: string) => new Promise((resolve) => calls.push({ method, resolve })),
+		on: (name: string, handler: typeof handle) => {
+			if (name === "session.event") handle = handler;
+			return () => {};
+		},
+	} as unknown as Server;
+	return {
+		server,
+		push: (event: SessionEvent) => handle(event, SESSION),
+		/** Answers the oldest call of `method` still waiting. */
+		async answer(method: string, result: unknown) {
+			calls
+				.splice(
+					calls.findIndex((call) => call.method === method),
+					1,
+				)[0]
+				?.resolve(result);
+			await new Promise((resolve) => setImmediate(resolve));
+		},
+		waiting: () => calls.map((call) => call.method),
+	};
+}
+
+/** The message entry that follows `snapshot`'s last, and the event that announces it. */
+function next(from: SessionSnapshot, text: string) {
+	const [entry] = chain(from.entries, user(2, text));
+	return { id: entry?.id, event: events(from, appended(entry!))[0]! };
+}
+
+test("an event that arrives before its conversation's snapshot is applied after it", async () => {
+	const { server, push, answer } = fakeServer();
+	const store = openSessions(server);
+	store.follow(SESSION);
+	const early = next(MAIN, "two");
+	push(early.event);
+	await answer("sessions.open", MAIN);
+	const main = store.read(SESSION)?.conversations.get("main");
+	assert.equal(main?.entries.at(-1)?.id, early.id);
+});
+
+test("the host's snapshot is not replaced by a file's read-only one that arrives after it", async () => {
+	const { server, push, answer } = fakeServer();
+	const store = openSessions(server);
+	store.follow(SESSION);
+	push({ conversation: "main", seq: MAIN.seq, type: "snapshot", snapshot: MAIN });
+	await answer("sessions.open", { ...MAIN, live: false, seq: 0 });
+	assert.equal(store.read(SESSION)?.conversations.get("main")?.live, true);
+});
+
+test("a session opened again asks for its other conversations anew: a new host numbers their events from one", async () => {
+	const { server, push, answer, waiting } = fakeServer();
+	const store = openSessions(server);
+	store.follow(SESSION);
+	await answer("sessions.open", MAIN);
+	store.load(SESSION, "side");
+	await answer("session.snapshot", SIDE);
+	assert.equal(store.read(SESSION)?.conversations.get("side")?.seq, 12);
+
+	store.reopen(SESSION);
+	assert.equal(store.read(SESSION)?.conversations.has("side"), false);
+	await answer("sessions.open", { ...MAIN, seq: 0 });
+	store.load(SESSION, "side");
+	const early = next({ ...SIDE, seq: 1 }, "side question");
+	push(early.event);
+	assert.deepEqual(waiting(), ["session.snapshot"]);
+	await answer("session.snapshot", { ...SIDE, seq: 1 });
+	assert.equal(store.read(SESSION)?.conversations.get("side")?.entries.at(-1)?.id, early.id);
+});

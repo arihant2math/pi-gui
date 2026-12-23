@@ -46,7 +46,7 @@ defineToolCard("codemode", {
 	running: (call, place) => label(call, place, messages.runningScript),
 	description: (call) => {
 		const { error, task } = resultOf(call);
-		return firstLine(error ?? "") ?? (task === undefined ? purpose(call) : messages.continuesAs(task));
+		return firstLine(error ?? "") ?? (task === undefined ? purpose(call) : messages.continuesAs);
 	},
 	summary: messages.ranScripts,
 	detail: ScriptDetail,

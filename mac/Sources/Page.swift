@@ -10,13 +10,14 @@
 //   page → host  route {key}                    where the page is, which the next launch opens
 //   host → page  pointer {ask, at}              the pointer in the title row, or `null`: it left
 //   page → host  pointer {ask, control}         the control under it, or `null`: the window drags from there
-//   host → page  navigate {key, entry}          the route to show (a pressed notification's)
+//   host → page  navigate {key}                 the route to show (a pressed notification's)
 //   page → host  notify {title, body, key, tag} a notification to show; `key` is the route a press leads to
 //   host → page  command {id}                   one of the page's commands to run (a menu item's)
 //   page → host  open {url}                     a web address to open in the person's browser
 //
-// The last three are this app's own. A document that never says `hello` (a picture opened by its address) is shown as
-// it is once it loaded.
+// The last three are this app's own, as is `notifications` among the values: whether macOS lets the app show one
+// (Notifications.swift). A document that never says `hello` (a picture opened by its address) is shown as it is once
+// it loaded.
 
 import SwiftUI
 import WebKit
@@ -59,7 +60,9 @@ final class Page {
 		let configuration = WebPage.Configuration()
 		configuration.userContentController.add(receiver, contentWorld: .page, name: "piHost")
 		web = WebPage(configuration: configuration, navigationDecider: navigation)
-		web.isInspectable = true
+		#if DEBUG
+			web.isInspectable = true
+		#endif
 		receiver.receive = { [weak self] in self?.received($0) }
 		navigation.takesDownload = { [weak self] in self.map { $0.downloads.take(from: $0.chrome.window) } ?? false }
 		navigation.load = { [weak self] in _ = self?.web.load($0) }
@@ -140,7 +143,7 @@ final class Page {
 	private func navigate() {
 		guard let wanted else { return }
 		self.wanted = nil
-		send(["kind": "navigate", "key": wanted, "entry": "push"])
+		send(["kind": "navigate", "key": wanted])
 	}
 
 	private func navigated(_ event: WebPage.NavigationEvent) {
@@ -179,11 +182,12 @@ final class Page {
 	}
 
 	/// Gives the page the values, numbered: in answer to its `hello`, or as they change once it said one.
-	private func sendValues(answering: Bool) {
+	func sendValues(answering: Bool) {
 		guard answering || answered != nil else { return }
 		sequence += 1
 		if answering { answered = sequence }
-		send(["kind": answering ? "hello" : "values", "sequence": sequence, "values": chrome.values])
+		let values = chrome.values.merging(["notifications": Notifications.shared.isAllowed]) { $1 }
+		send(["kind": answering ? "hello" : "values", "sequence": sequence, "values": values])
 	}
 
 	/// A message from the page: taken from the main frame of the server's own page only.

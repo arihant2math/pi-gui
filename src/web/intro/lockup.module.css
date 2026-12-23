@@ -1,0 +1,42 @@
+/* After Pi Roam's hero (apps/roam/plugins/home/hero.module.css, MIT).
+ *
+ * The Pi lockup (lockup.tsx) on its unit `--lock` (one cell of the symbol, set by what shows it), the symbol's 4 x 4
+ * cells beside the lettering. The gap, the lettering's height and its lift are the brand artwork's own proportions
+ * (232, 569.6 and 5 units for the symbol's 560). Elanor's tokens, the logo's among them. */
+
+.lockup {
+	--s: var(--lock);
+	display: grid;
+	grid-template-columns: auto auto;
+	column-gap: calc(var(--s) * 4 * 232 / 560);
+	align-items: start;
+}
+
+.symbol {
+	display: grid;
+	grid-template-columns: repeat(4, var(--s));
+	grid-template-rows: repeat(4, var(--s));
+}
+
+.symbol i {
+	display: block;
+}
+
+.symbol [data-color="coral"] {
+	background: var(--semantic-color-logo-symbol-2);
+}
+
+.symbol [data-color="blue"] {
+	background: var(--semantic-color-logo-symbol-1);
+}
+
+.symbol [data-color="yellow"] {
+	background: var(--semantic-color-logo-symbol-3);
+}
+
+.wordmark {
+	display: block;
+	block-size: calc(var(--s) * 4 * 569.6 / 560);
+	margin-block-start: calc(var(--s) * 4 * -5 / 560);
+	fill: var(--semantic-color-logo-wordmark);
+}

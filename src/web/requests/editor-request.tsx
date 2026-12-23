@@ -6,7 +6,7 @@ import { AnswerForm } from "./answer-form.tsx";
 import type { KindProps } from "./answering.ts";
 import { messages } from "./messages.ts";
 
-/** The text of an `editor` request, Cancel and Save. */
+/** The text of an `editor` request, Decline and Save. */
 export function EditorRequest({ request, ...answering }: KindProps<"editor">) {
 	const [text, setText] = useState(request.prefill);
 	return (

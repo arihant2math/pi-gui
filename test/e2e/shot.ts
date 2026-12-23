@@ -28,6 +28,8 @@ const page = await browser.newPage({
 	colorScheme: values.dark ? "dark" : "light",
 	deviceScaleFactor: 2,
 });
+// A shot is of the page: the intro that covers it as a window starts counts as played.
+await page.addInitScript(() => sessionStorage.setItem("pi-gui.intro", "played"));
 page.on("console", (message) => {
 	if (message.type() === "error") console.error(`console: ${message.text()}`);
 });

@@ -1,6 +1,6 @@
 // A message an extension shows in the conversation: its type's card where a feature gave it one (`message-cards.ts`),
-// else its kind in a quiet line, then its words as Markdown and its pictures. An extension's own drawing of it is a
-// terminal's; the page shows what it says.
+// else its words as Markdown and its pictures. An extension's own drawing of it is a terminal's; the page shows what
+// it says, and never its type's id.
 
 import { memo } from "react";
 import { useConversationPlace } from "../../conversation-place.ts";
@@ -17,7 +17,6 @@ export const CustomRow = memo(function CustomRow({ row }: { readonly row: RowOf<
 	if (Card !== undefined) return <Card row={row} />;
 	return (
 		<article className={`${styles.custom} ${styles.answer}`} data-transcript-custom={row.customType}>
-			<span className={styles.customType}>{row.customType}</span>
 			<Pictures images={row.images} session={session} />
 			{row.text.trim() === "" ? null : <AnswerMarkdown text={row.text} />}
 		</article>

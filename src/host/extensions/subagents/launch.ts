@@ -1,6 +1,8 @@
 // Start or continue an agent and wait for its final report: what the `agent` and `send_message` tools do once they
 // know which agent. From pip/subagents/index.ts, with a host of pi-gui's in place of a `pi --mode json -p` process.
 
+import { realpathSync } from "node:fs";
+import { join, relative } from "node:path";
 import type { AgentToolResult, AgentToolUpdateCallback } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -9,7 +11,7 @@ import type { SubagentRun, WireAgentEvent } from "../../../protocol/session.ts";
 import type { Agents } from "./agents.ts";
 import { type AgentLaunch, STOPPED, sessionFile, writeLaunch } from "./files.ts";
 import { describeToolCall, formatDuration, head } from "./text.ts";
-import { settleWorktree } from "./worktree.ts";
+import { createWorktree, settleWorktree } from "./worktree.ts";
 
 /** How deep this process is nested below the person's session, which is 0. */
 export const depth = (): number => Number(process.env.PI_SUBAGENT_DEPTH) || 0;
@@ -29,7 +31,9 @@ export interface Launch {
 	onUpdate: AgentToolUpdateCallback<SubagentRun> | undefined;
 	/** The agent to continue; a new one when absent. */
 	id?: string;
+	/** How the agent starts. With `isolate`, a git worktree is made of its folder first, and it works there. */
 	spec: AgentLaunch;
+	isolate?: boolean;
 	prompt: string;
 }
 
@@ -52,6 +56,16 @@ function add(into: Usage, usage: Usage): void {
 	}
 }
 
+/**
+ * This session's trust decision, for an agent that works in the session's own folder or in a worktree made of it. An
+ * agent the model sends anywhere else gets none: that folder's resources load only if the person saved that they may.
+ */
+function trustFor(spec: AgentLaunch, ctx: ExtensionContext): boolean | undefined {
+	const { worktree, cwd } = spec;
+	const stands = worktree ? join(worktree.repo, relative(worktree.path, cwd)) : cwd;
+	return realpathSync(stands) === realpathSync(ctx.cwd) ? ctx.isProjectTrusted() : undefined;
+}
+
 /** Run the agent in a host of its own and answer the tool's result: its final message, or why it failed. */
 export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Promise<AgentToolResult<SubagentRun>> {
 	if (agents.running >= MAX_CONCURRENT) {
@@ -61,6 +75,8 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 	}
 	const id = args.id ?? newAgentId();
 	if (agents.isRunning(id)) throw new Error(`Agent ${id} is still running.`);
+	// Made only now: a launch that is refused above leaves no worktree behind.
+	if (args.isolate) Object.assign(spec, await createWorktree(spec.cwd));
 	const dir = agents.dir;
 	writeLaunch(dir, id, spec);
 
@@ -128,7 +144,7 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 			`You are running as a subagent (agent id ${id}, nesting depth ${below}). Nobody will reply to questions. Your final message is returned to the agent that launched you and is the only thing it sees: make it a complete, self-contained report.`,
 		].filter((prompt) => prompt.trim()),
 		depth: below,
-		trusted: ctx.isProjectTrusted(),
+		trusted: trustFor(spec, ctx),
 		prompt: args.prompt,
 	};
 	const agent = {

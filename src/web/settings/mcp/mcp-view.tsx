@@ -7,6 +7,7 @@
 import { Button, ButtonLink, CopyButton } from "@earendil-works/elanor-react";
 import { useState } from "react";
 import type { McpExposure, McpServerInfo, McpServers } from "../../../protocol/session.ts";
+import { ConfirmPopover } from "../../kit/confirm-popover.tsx";
 import { ErrorLine } from "../../kit/error-line.tsx";
 import { ActionRow, FoldRow, PickRow, RowHeading, RowList, RowNote, SwitchRow, TextRow, ValueRow } from "../rows.tsx";
 import { Folded } from "./folded.tsx";
@@ -66,7 +67,6 @@ export function McpView({ mcp, live, short, onAct, onChange }: McpViewProps) {
 			{mcp.errors.map((error) => (
 				<ErrorLine key={error} text={error} />
 			))}
-			{live ? null : <RowNote>{messages.noSession}</RowNote>}
 			{servers.length === 0 ? (
 				<RowNote>{messages.none}</RowNote>
 			) : (
@@ -136,10 +136,15 @@ function Server({
 	const reconnects = state === "connected" || state === "failed" || state === "disconnected" || state === "needs-auth";
 	return (
 		<>
-			<FoldRow description={messages.state(state)} label={server.name} onToggle={onToggle} open={open} />
+			<FoldRow
+				description={messages.state(state)}
+				label={builtIn ? messages.thisApp : server.name}
+				onToggle={onToggle}
+				open={open}
+			/>
 			{!open ? null : (
 				<Folded of={server.name}>
-					<TextRow empty="" text={builtIn ? messages.builtIn : server.target} whole />
+					{builtIn ? null : <TextRow empty="" text={server.target} whole />}
 					{state === "disconnected" ? <TextRow empty="" text={messages.reconnectsLater} whole /> : null}
 					{server.error === undefined ? null : (
 						<li className={styles.reason}>
@@ -185,14 +190,29 @@ function Server({
 						/>
 					) : null}
 					{live && state === "connected" && server.oauth ? (
-						<ActionRow label={messages.signOut} onChoose={() => onAct(server, "signOut")} />
+						<ValueRow
+							control={
+								<ConfirmPopover
+									act={messages.signOutAct}
+									onConfirm={() => onAct(server, "signOut")}
+									text={messages.signOutText}
+									title={messages.signOutOf(server.name)}
+									trigger={
+										<Button density="compact" hierarchy="tertiary">
+											{messages.signOut}
+										</Button>
+									}
+								/>
+							}
+							label={messages.signedIn}
+						/>
 					) : null}
 					{builtIn ? null : (
 						<>
 							<SwitchRow
 								checked={server.enabled}
 								description={written === undefined ? undefined : messages.savedIn(short(written))}
-								label={messages.on}
+								label={messages.use}
 								onChange={(enabled) => onChange(server, { enabled }, false)}
 							/>
 							{forProject ? (

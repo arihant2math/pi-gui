@@ -332,9 +332,11 @@ const globals = {
 		if (tasks.get(name)?.status === "running") throw new Error(`Background task "${name}" is already running`);
 		const controller = new AbortController();
 		const task = startTask(name, controller);
+		const by = currentOwner();
+		const cell = by.kind === "none" ? undefined : by.cell;
 		const promise =
 			typeof work === "function"
-				? scope.run({ owner: { kind: "task", name }, signal: controller.signal }, () =>
+				? scope.run({ owner: { kind: "task", name, cell }, signal: controller.signal }, () =>
 						Promise.resolve().then(() => work(controller.signal)),
 					)
 				: work;

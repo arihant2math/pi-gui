@@ -1,9 +1,9 @@
 // What a message does when it is sent, and what Stop stops: the composer's rules over a session's activity, as pi's
-// own editor has them. A built-in slash command runs, a `!` line is the person's command, a message during a
-// compaction waits in the page, anything else goes to pi (which expands templates and skills and runs extension
-// commands itself).
+// own editor has them. A built-in slash command runs, a `!` line is the person's command, anything else goes to pi
+// (which expands templates and skills and runs extension commands itself). pi takes no message while it compacts:
+// the host keeps one sent then, queued the way it was sent, and sends it on when the compaction ended.
 
-import type { Activity, CommandInfo } from "../../../protocol/session.ts";
+import type { Activity } from "../../../protocol/session.ts";
 import { type SlashCommand, slashCommand } from "./slash-commands.ts";
 
 /** How a message sent while a run goes on reaches it: at its next step, or once it ended. */
@@ -14,8 +14,6 @@ export type Sending =
 	| { kind: "nothing" }
 	| { kind: "command"; command: SlashCommand; args: string }
 	| { kind: "bash"; command: string; excludeFromContext: boolean }
-	/** pi takes no message while it compacts: the page keeps it until then. */
-	| { kind: "hold" }
 	| { kind: "prompt"; behavior: Behavior | undefined };
 
 /** A text's `/name args`, where it has that shape. */
@@ -30,14 +28,8 @@ export function isBash(text: string): boolean {
 }
 
 /** What sending `text` (trimmed), with or without pictures, does now; `how` is the key or button that sent it. */
-export function sendingOf(
-	text: string,
-	pictures: boolean,
-	how: Behavior,
-	activity: Activity,
-	commands: readonly CommandInfo[],
-): Sending {
-	if (text === "") return pictures ? promptOrHold(false, how, activity) : { kind: "nothing" };
+export function sendingOf(text: string, pictures: boolean, how: Behavior, activity: Activity): Sending {
+	if (text === "") return pictures ? prompt(how, activity) : { kind: "nothing" };
 	const slash = slashOf(text);
 	const builtIn = slash === undefined ? undefined : slashCommand(slash.name);
 	if (slash !== undefined && builtIn !== undefined) return { kind: "command", command: builtIn, args: slash.args };
@@ -46,15 +38,12 @@ export function sendingOf(
 		const command = text.slice(excludeFromContext ? 2 : 1).trim();
 		return command === "" ? { kind: "nothing" } : { kind: "bash", command, excludeFromContext };
 	}
-	// pi runs an extension's command at once, also while it compacts.
-	const extension =
-		slash !== undefined && commands.some((each) => each.kind === "extension" && each.name === slash.name);
-	return promptOrHold(extension, how, activity);
+	return prompt(how, activity);
 }
 
-function promptOrHold(extension: boolean, how: Behavior, activity: Activity): Sending {
-	if (!extension && isCompacting(activity)) return { kind: "hold" };
-	return { kind: "prompt", behavior: activity.running ? how : undefined };
+/** While a run goes on or pi compacts the message waits, and `how` says in which of pi's two queues. */
+function prompt(how: Behavior, activity: Activity): Sending {
+	return { kind: "prompt", behavior: activity.running || isCompacting(activity) ? how : undefined };
 }
 
 /** Whether pi compacts or summarizes a branch: it takes no message until that ended. */

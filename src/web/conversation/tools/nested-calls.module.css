@@ -39,14 +39,6 @@
 
 .call[data-status="running"] .icon {
 	color: var(--semantic-color-icon-primary);
-	animation: breathe var(--semantic-transition-pulse-duration) var(--semantic-transition-pulse-timing-function)
-		infinite alternate;
-}
-
-@keyframes breathe {
-	to {
-		opacity: var(--semantic-number-opacity-disabled);
-	}
 }
 
 .words {
@@ -64,10 +56,4 @@
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
 	white-space: nowrap;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.call[data-status="running"] .icon {
-		animation: none;
-	}
 }

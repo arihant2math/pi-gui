@@ -5,10 +5,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { type ModelRuntime, resolveModelScopeWithDiagnostics, SettingsManager } from "@earendil-works/pi-coding-agent";
+import { defaultModelPerProvider, findInitialModel } from "../host/pi-internal.ts";
 import { modelRef } from "../host/state.ts";
 import type { ModelDefaults, ModelInfo, ProviderInfo } from "../protocol/methods.ts";
 import type { ModelRef } from "../protocol/session.ts";
-import { defaultModelPerProvider, findInitialModel } from "./pi-internal.ts";
 
 /** Every chat model pi knows, with whether its provider is signed in. */
 export function listModels(runtime: ModelRuntime): ModelInfo[] {

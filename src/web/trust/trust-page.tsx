@@ -25,7 +25,7 @@ function TrustPage({ query, close, cwd }: MenuPageProps & { cwd: string }) {
 	const parent = parentOf(cwd);
 	const save = (trusted: boolean, forParent: boolean) => {
 		close();
-		server.call("global.setTrust", { cwd, trusted, remember: true, parent: forParent }).then(
+		server.call("global.setTrust", { cwd, trusted, parent: forParent }).then(
 			() => notify("info", messages.saved),
 			(error) => notify("error", errorText(error)),
 		);

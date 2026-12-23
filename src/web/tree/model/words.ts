@@ -2,10 +2,12 @@
 // (`getEntryDisplayText`, `getSearchableText`, `getEntryCopyText`) in the page's words. A tool's result is its call,
 // which the row draws as the transcript does. Pure.
 
+import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 import type { SessionEntry } from "../../../protocol/session.ts";
-import { branchSummaryText, imagesOf, skillOf, textOf } from "../../conversation/model/content.ts";
+import { branchSummaryText, imagesOf, saidOf, skillOf, textOf } from "../../conversation/model/content.ts";
 import type { Call } from "../../conversation/model/rows.ts";
+import { messages as modelMessages } from "../../models/messages.ts";
 import { messages } from "../messages.ts";
 import type { SessionTree } from "./nodes.ts";
 
@@ -23,6 +25,8 @@ export interface EntryWords {
 	readonly failed: boolean;
 	/** A tool's result: its call, drawn in the transcript's words. */
 	readonly call: Call | undefined;
+	/** A change of model: the model, which the row names as the composer's picker does. */
+	readonly model: { readonly provider: string; readonly id: string } | undefined;
 }
 
 /** As much of a text as a row can show. */
@@ -36,19 +40,26 @@ function oneLine(text: string): string {
 		.slice(0, SHOWN);
 }
 
-/** The agent's own words on one line: without the marks of a heading or of bold, which a line can't show. */
+/** The agent's own words on one line: without the marks of a heading, of bold or of code, which a line can't show. */
 function proseLine(text: string): string {
 	return oneLine(
 		text
 			.slice(0, SHOWN * 2)
 			.replace(/^#{1,6}\s+/gm, "")
-			.replaceAll("**", ""),
+			.replaceAll("**", "")
+			.replaceAll("`", ""),
 	);
 }
 
 function words(kind: EntryKind, text: string, lead?: string): EntryWords {
-	return { kind, lead, text, failed: false, call: undefined };
+	return { kind, lead, text, failed: false, call: undefined, model: undefined };
 }
+
+/** What a message of a known type is, said before its text. One of another type has no such words: never its id. */
+const MESSAGE_KINDS: Readonly<Record<string, string>> = {
+	"codemode-task": messages.backgroundTask,
+	"task-report": messages.backgroundTask,
+};
 
 /** The file lists pi ends a summary with, between tags of its own. */
 const FILE_LISTS = /<(read-files|modified-files)>[\s\S]*?<\/\1>/g;
@@ -76,7 +87,7 @@ function wordsOf(entry: SessionEntry, tree: SessionTree): EntryWords {
 			const message = entry.message;
 			switch (message.role) {
 				case "user": {
-					const said = textOf(message.content);
+					const said = saidOf(message.content);
 					const skill = skillOf(said);
 					const text = oneLine(skill?.text ?? said);
 					const pictures = imagesOf(message.content).length;
@@ -115,25 +126,31 @@ function wordsOf(entry: SessionEntry, tree: SessionTree): EntryWords {
 				case "bashExecution":
 					return words("command", oneLine(message.command));
 				case "custom":
-					return words("extension", oneLine(textOf(message.content)), message.customType);
+					return words("extension", oneLine(textOf(message.content)), MESSAGE_KINDS[message.customType]);
 				case "system":
 					return words("state", messages.systemPrompt);
 				default:
-					return words("state", message.role);
+					return words("state", messages.otherEntry);
 			}
 		}
 		case "custom_message":
-			return words("extension", oneLine(textOf(entry.content)), entry.customType);
+			return words("extension", oneLine(textOf(entry.content)), MESSAGE_KINDS[entry.customType]);
 		case "compaction":
 			return words("compaction", messages.compacted(entry.tokensBefore));
 		case "branch_summary":
 			return words("summary", proseLine(summaryText(entry.summary)), messages.branchSummary);
 		case "model_change":
-			return words("state", messages.switchedTo(entry.modelId));
+			return {
+				...words("state", messages.switchedTo(entry.modelId)),
+				model: { provider: entry.provider, id: entry.modelId },
+			};
 		case "thinking_level_change":
-			return words("state", messages.thinkingLevel(entry.thinkingLevel));
+			return words(
+				"state",
+				messages.thinkingLevel(modelMessages.level(entry.thinkingLevel as ThinkingLevel) ?? entry.thinkingLevel),
+			);
 		case "custom":
-			return words("state", messages.extensionState(entry.customType));
+			return words("state", messages.savedState);
 		case "context_edit":
 			return words("state", entry.replacement === null ? messages.contextOmitted : messages.contextReplaced);
 		case "label":
@@ -141,7 +158,7 @@ function wordsOf(entry: SessionEntry, tree: SessionTree): EntryWords {
 		case "session_info":
 			return words("state", entry.name ? messages.sessionNamed(entry.name) : messages.sessionUnnamed);
 		default:
-			return words("state", entry.type);
+			return words("state", messages.otherEntry);
 	}
 }
 

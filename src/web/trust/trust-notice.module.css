@@ -3,29 +3,13 @@
 
 /* Doubled: Elanor's button sets its own colour at one class's weight. */
 .word.word {
-	color: var(--semantic-color-text-tertiary);
-	font: var(--semantic-typography-ui-secondary);
-}
-
-.popup {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: var(--semantic-dimension-space-gap-small);
-	max-inline-size: 20rem;
-}
-
-.title,
-.text {
-	margin: 0;
-}
-
-.title {
-	font: var(--semantic-typography-ui-primary);
-	font-weight: var(--semantic-font-weight-ui-emphasis);
-}
-
-.text {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
+}
+
+/* As wide as its words need up to a small content column, as a confirm popover; the title and sentence are Elanor's. */
+.popup {
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+	max-inline-size: min(var(--semantic-dimension-size-max-width-content-small), var(--available-width));
 }

@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from "react";
 import type { ConversationId } from "../../protocol/session.ts";
 import { hrefOf, usePlace } from "../app/router.ts";
+import { keyCaps } from "../commands/commands.ts";
 import { MenuGroup, MenuMessage, MenuResult } from "../commands/menu-parts.tsx";
 import type { MenuPage, MenuPageProps } from "../commands/menu-store.ts";
 import {
@@ -36,7 +37,7 @@ export function modelPage(target: Target, save: boolean): MenuPage {
 	return {
 		title: save ? messages.defaultModelChip : messages.modelChip,
 		placeholder: messages.searchModels,
-		hints: save ? undefined : [{ key: "Tab", does: messages.alsoDefault }],
+		hints: save ? undefined : [{ key: keyCaps("tab"), does: messages.alsoDefault, row: true }],
 		component: (props) => <ModelPage {...props} save={save} target={target} />,
 	};
 }
