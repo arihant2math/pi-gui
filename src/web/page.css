@@ -1,0 +1,20 @@
+/*
+ * The page's global styles. Declares the layer order before the imports: Elanor's Markdown follows its component
+ * styles, and unlayered component styles (the CSS modules) win over them all. From Pi Roam's src/web/page.css.
+ */
+@layer reset, elanor, katex;
+
+@import "@earendil-works/elanor-fonts/niphra-sans.css";
+@import "@earendil-works/elanor-fonts/niphra-serif.css";
+@import "@earendil-works/elanor-fonts/niphra-mono.css";
+@import "@earendil-works/design-tokens/pi.css";
+@import "./reset.css" layer(reset);
+@import "@earendil-works/elanor-react/elanor.min.css";
+@import "@earendil-works/elanor-markdown/markdown.css";
+@import "katex/dist/katex.min.css" layer(katex);
+
+/* The pi brand sets its UI in the serif; the app's UI is in the brand's sans-serif, as Pi Roam's is. Prose keeps
+ * --semantic-font-family-prose. Unlayered and after the brand's tokens, so it wins over them. */
+:root {
+	--semantic-font-family-ui: var(--primitive-font-family-sans-serif);
+}

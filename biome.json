@@ -10,5 +10,5 @@
 		}
 	},
 	"formatter": { "enabled": true, "indentStyle": "tab", "indentWidth": 3, "lineWidth": 120 },
-	"files": { "includes": ["**", "!**/vendor/**", "!dist/**", "!mac/**"] }
+	"files": { "includes": ["**", "!**/vendor", "!dist", "!mac"] }
 }

@@ -174,6 +174,8 @@ export interface SessionMethods {
 	"session.sideHandoff": { params: { session: string; instructions?: string }; result: null };
 	"session.sideReset": { params: { session: string }; result: null };
 	"session.closeCanvas": { params: { session: string; id: string }; result: null };
+	/** The data of an image an entry refers to (`WireImage.blob`). The server serves it at `/blob/<session>/<blob>`. */
+	"session.blob": { params: { session: string; blob: string }; result: { mimeType: string; data: string } };
 }
 
 /** Methods the server answers itself. */
