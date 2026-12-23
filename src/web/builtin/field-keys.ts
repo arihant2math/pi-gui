@@ -6,7 +6,7 @@
 import type { KeyboardEvent } from "react";
 import { type Command, type CommandHandler, defineCommand } from "../commands/commands.ts";
 import { runCommand } from "../commands/key-dispatch.ts";
-import { appleDevice } from "../commands/key-events.ts";
+import { appleDevice, isImeKey } from "../commands/key-events.ts";
 import { conversationDraft, isKeyOf, toText } from "../conversation/index.ts";
 import { messages } from "./messages.ts";
 import { setLevel } from "./model.ts";
@@ -23,7 +23,7 @@ const Exit: Command = defineCommand({ id: "app.exit", title: messages.exit });
  * it is one. A key it takes is prevented, so the page's dispatcher and the browser leave it alone.
  */
 export function onFieldKey(event: KeyboardEvent, session: string): void {
-	if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+	if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
 	if (!(event.target instanceof Element) || event.target.closest("[data-composer-field]") === null) return;
 	const draft = conversationDraft(session, "main");
 	const take = (command: Command, run: CommandHandler) => {

@@ -57,7 +57,9 @@ export function connect(url: string): Connection {
 	};
 
 	const open = () => {
-		const opening = new WebSocket(url);
+		// The launch address left the token in this origin's storage (the server's http.ts): the cookie alone opens no socket.
+		const token = localStorage.getItem("pi-gui.token");
+		const opening = new WebSocket(url, token ? [token] : []);
 		socket = opening;
 		opening.onopen = () => {
 			tries = 0;

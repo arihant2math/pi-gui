@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { readSnapshot } from "../../src/host/snapshot.ts";
 import type { SessionEvent } from "../../src/protocol/session.ts";
-import { calls, replay, says, startHost } from "./harness.ts";
+import { calls, messagesOf, replay, says, startHost } from "./harness.ts";
 
 /** The agent events among `events`, by type, without the deltas of streaming. */
 function agentTypes(events: SessionEvent[]): string[] {
@@ -91,7 +91,7 @@ test("a prompt streams in order and the events build what the snapshot holds", a
 		assert.equal(after.state.stats.userMessages, 1);
 		assert.equal(after.state.stats.assistantMessages, 1);
 		assert.equal(after.state.activity.running, false);
-		assert.equal((await host.request("session.lastAnswer", {})).text, "Hello there.");
+		assert.equal((await messagesOf(host, "assistant")).at(-1)?.text, "Hello there.");
 
 		assert.ok(after.file && existsSync(after.file));
 		const read = await readSnapshot(after.file);

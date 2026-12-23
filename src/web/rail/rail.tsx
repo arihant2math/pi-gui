@@ -174,6 +174,9 @@ function Rows({
 	const finalFocus = () => {
 		const from = keyedFrom.current;
 		keyedFrom.current = undefined;
+		// What an item started may hold the focus by now (the name's field): it stays there.
+		const at = document.activeElement;
+		if (at !== null && at !== document.body && at.closest("[role='menu']") === null) return false;
 		return from ?? true;
 	};
 	const itemsOf = (key: unknown) => {

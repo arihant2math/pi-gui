@@ -89,8 +89,8 @@ test("a server that wants a sign-in says so, and a sign-in that can't begin fail
 			[true, "http", url, undefined],
 		);
 		await assert.rejects(host.request("session.mcpAct", { server: "locked", act: "signIn" }), /Sign-in failed/);
-		// Over, it leaves nothing going on.
-		assert.equal((await server(host, "locked", () => true)).signIn, undefined);
+		// Over, it leaves nothing going on: the page is told so a moment later.
+		await server(host, "locked", ({ signIn }) => signIn === undefined);
 	} finally {
 		await host.stop();
 		locked.close();

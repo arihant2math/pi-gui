@@ -7,6 +7,7 @@ import { useState } from "react";
 import { detailPreference } from "../../conversation/index.ts";
 import { useNarrowViewport } from "../../kit/viewport.ts";
 import { useInfo } from "../../stores/info.ts";
+import { useModels } from "../../stores/models.ts";
 import { useSettingsFolder } from "../folder.ts";
 import {
 	ChoiceRow,
@@ -24,7 +25,7 @@ import { defineSettingsSection } from "../sections.ts";
 import { openChangelog } from "./changelog.tsx";
 import { messages } from "./messages.ts";
 import { type Layers, matches, parseTyped, type Row, rowGroups, type Scope } from "./model.ts";
-import { ModelThinking, useModels } from "./model-thinking.tsx";
+import { ModelThinking } from "./model-thinking.tsx";
 import { SETTINGS, type Value } from "./settings.ts";
 import { levelRows, levelsFound } from "./thinking-levels.ts";
 import { type SettingsState, useSettingsLayers, type WriteSetting } from "./use-settings.ts";

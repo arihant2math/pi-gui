@@ -226,7 +226,7 @@ function statsOf(entries: readonly SessionEntry[], sessionId: string, file: stri
 		totalMessages: 0,
 		tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 		cost: 0,
-		contextUsage: { tokens: null, contextWindow: MODEL.contextWindow, percent: null },
+		contextUsage: { tokens: 0, contextWindow: MODEL.contextWindow, percent: 0 },
 	};
 	for (const entry of entries) {
 		if (entry.type !== "message") continue;
@@ -270,10 +270,7 @@ function restingState(stats: SessionStats): SessionState {
 		scopedModels: [],
 		activity: activity({}),
 		queue: { steering: [], followUp: [] },
-		steeringMode: "one-at-a-time",
-		followUpMode: "one-at-a-time",
 		autoCompaction: true,
-		autoRetry: true,
 		stats,
 		gitBranch: "main",
 		tools: ["read", "bash", "edit", "write", "codemode"].map((name) => ({

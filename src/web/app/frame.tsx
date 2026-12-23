@@ -7,9 +7,10 @@
 // screen; with the rail showing, its selected row does.
 
 import { MenuIcon } from "@earendil-works/elanor-icons-react/menu";
-import { Drawer, IconButton, Sidebar } from "@earendil-works/elanor-react";
+import { IconButton, Sidebar } from "@earendil-works/elanor-react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { defineCommand, useCommand } from "../commands/commands.ts";
+import { Drawer } from "../kit/overlays.ts";
 import { stored, useStored } from "../kit/stored.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { ConnectionStatus, ServerRestarted } from "./connection.tsx";

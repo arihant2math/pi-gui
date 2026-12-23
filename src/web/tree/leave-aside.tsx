@@ -5,6 +5,7 @@
 import { CallSplitIcon } from "@earendil-works/elanor-icons-react/call-split";
 import { Button, Marker, TextArea } from "@earendil-works/elanor-react";
 import { type KeyboardEvent, useState } from "react";
+import { isImeKey } from "../commands/key-events.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
 import type { Leaving } from "./acts.ts";
 import styles from "./leave-aside.module.css";
@@ -71,7 +72,7 @@ function LeaveQuestion({
 	const [writing, setWriting] = useState(false);
 	const [instructions, setInstructions] = useState("");
 	const onKeyDown = (event: KeyboardEvent) => {
-		if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+		if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
 		event.preventDefault();
 		if (writing) setWriting(false);
 		else onCancel();
@@ -93,7 +94,7 @@ function LeaveQuestion({
 						autoFocus
 						className={styles.instructions}
 						onKeyDown={(event) => {
-							if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+							if (event.key !== "Enter" || event.shiftKey || isImeKey(event.nativeEvent)) return;
 							event.preventDefault();
 							onAnswer({ summarize: true, instructions });
 						}}

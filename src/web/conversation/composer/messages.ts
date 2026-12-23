@@ -98,7 +98,6 @@ export const messages = {
 
 	model: "Model",
 	modelSkeleton: "Model name",
-	chooseAModel: "Choose a model",
 	searchModels: "Search models",
 	noModelsFound: "No models found.",
 	noModels: "No models yet. Sign in to a provider in Settings.",

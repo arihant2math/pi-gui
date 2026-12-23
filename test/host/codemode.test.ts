@@ -9,7 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import type { Kernel, SessionEvent } from "../../src/protocol/session.ts";
-import { calls, says, startHost, type TestHost } from "./harness.ts";
+import { calls, messagesOf, says, startHost, type TestHost } from "./harness.ts";
 
 type Output = Extract<SessionEvent, { type: "kernel_output" }>;
 
@@ -142,13 +142,13 @@ test("a script past its timeout goes on as a task, and its report starts a turn"
 		assert.match(moved, /start\n[\s\S]*continues as background task "cell1"/);
 		assert.equal((await kernelState(host, (kernel) => kernel.tasks.length > 0)).tasks[0].name, "cell1");
 		await host.agent("agent_settled");
-		assert.equal((await host.request("session.lastAnswer", {})).text, "It runs.");
+		assert.equal((await messagesOf(host, "assistant")).at(-1)?.text, "It runs.");
 
 		// Nobody prompts: the report of the finished task is what starts the next run.
 		await host.request("session.kernelInput", { data: "finish()\r" });
 		await host.agent("agent_start");
 		await host.agent("agent_settled");
-		assert.equal((await host.request("session.lastAnswer", {})).text, "It finished.");
+		assert.equal((await messagesOf(host, "assistant")).at(-1)?.text, "It finished.");
 		const { entries, state } = await host.request("session.snapshot", {});
 		const report = entries.find((entry) => entry.type === "custom_message" && entry.customType === "codemode-task");
 		assert.ok(report?.type === "custom_message");

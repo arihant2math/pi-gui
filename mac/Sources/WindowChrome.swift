@@ -51,7 +51,7 @@ final class WindowChrome {
 		var buttons = CGRect.zero
 	}
 
-	/// The bridge's values: the insets, the titlebar area and the window buttons' rectangle. The area's right inset
+	/// The bridge's values: the insets and the titlebar area, which starts after the window buttons. The area's right inset
 	/// stays put while the window resizes, so the page follows a resize without new values.
 	var values: [String: Any] {
 		func rect(_ rect: CGRect) -> [String: Any] {
@@ -61,7 +61,6 @@ final class WindowChrome {
 			"insets": ["top": bar.height, "right": 0, "bottom": 0, "left": 0],
 			"titlebarArea": rect(area),
 			"titlebarAreaInsetRight": bar.right,
-			"regions": bar.buttons.isEmpty ? [] : [rect(bar.buttons).merging(["id": "window-controls"]) { $1 }],
 		]
 	}
 

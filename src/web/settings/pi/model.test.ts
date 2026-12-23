@@ -20,7 +20,7 @@ test("Global shows the person's value, else pi's default, with the control of th
 	const layers: Layers = { global: { compaction: { enabled: false }, treeFilterMode: "all" }, project: {} };
 	assert.deepEqual(rowOf(setting("compaction.enabled"), layers, "global").control, { kind: "switch", checked: false });
 	assert.deepEqual(rowOf(setting("compaction.enabled"), NOTHING, "global").control, { kind: "switch", checked: true });
-	// Two or three values are all in sight; more open a menu.
+	// Two values are both in sight; more open a menu.
 	assert.equal(rowOf(setting("steeringMode"), NOTHING, "global").control.kind, "choice");
 	const filter = rowOf(setting("treeFilterMode"), layers, "global");
 	assert.equal(filter.control.kind, "pick");

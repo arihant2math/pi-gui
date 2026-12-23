@@ -21,7 +21,14 @@ export function parsePlace(pathname: string, search: string): Place {
 	const query = new URLSearchParams(search);
 	const settings = query.get("settings") ?? undefined;
 	const session = /^\/s\/([^/]+)\/?$/.exec(pathname);
-	if (session !== null) return { route: { screen: "session", session: decodeURIComponent(session[1]!) }, settings };
+	if (session !== null) {
+		try {
+			return { route: { screen: "session", session: decodeURIComponent(session[1]!) }, settings };
+		} catch {
+			// A "%" that begins no escape: no session has that address.
+			return { route: { screen: "missing" }, settings };
+		}
+	}
 	if (pathname !== "/") return { route: { screen: "missing" }, settings };
 	return { route: { screen: "start", folder: query.get("folder") ?? undefined }, settings };
 }
@@ -66,10 +73,12 @@ export function historyRouter(): Router {
 		go: (href, how = "push") => {
 			const url = new URL(href, location.href);
 			const to = parsePlace(url.pathname, url.search);
-			// Opening settings over a screen is a step Back closes; moving between its sections is no step.
+			// Opening settings over a screen is a step Back closes; moving between its sections is no step, and neither
+			// is going where the page already is.
 			const opens = to.settings !== undefined && place.settings === undefined;
 			const within = to.settings !== undefined && place.settings !== undefined;
-			if (how === "replace" || within) history.replaceState(history.state, "", href);
+			const here = hrefOf(to.route, to.settings) === hrefOf(place.route, place.settings);
+			if (how === "replace" || within || here) history.replaceState(history.state, "", href);
 			else history.pushState({ overlay: opens }, "", href);
 			moved();
 		},

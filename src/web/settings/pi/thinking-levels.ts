@@ -89,7 +89,7 @@ export function savedCount(layers: Layers, scope: Scope): number {
 
 /** What a search finds of the levels: the row that folds them, else the rows of the models it names. */
 export function levelsFound(rows: readonly LevelRow[], query: string): { fold: boolean; named: LevelRow[] } {
-	const fold = matches(`${messages.modelThinking}\n${messages.modelThinkingHint}\n${messages.groups.thinking}`, query);
+	const fold = matches(`${messages.modelThinking}\n${messages.groups.thinking}`, query);
 	return { fold, named: fold ? [] : rows.filter((row) => matches(`${row.label}\n${row.key}`, query)) };
 }
 

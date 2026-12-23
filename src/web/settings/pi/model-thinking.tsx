@@ -2,8 +2,8 @@
 // model's levels. A search that names a model shows its row without the fold. A level saved for the model the open
 // session runs on applies to that session at once, as in pi's `/settings`.
 
-import { useCallback, useEffect, useState } from "react";
-import type { ModelInfo } from "../../../protocol/methods.ts";
+import { useState } from "react";
+import { type Models, reloadModels } from "../../stores/models.ts";
 import { useOpenSessions } from "../../stores/open-sessions.ts";
 import { useServer } from "../../transport/server.ts";
 import { FoldRow, LoadFailed, PickRow, RowNote } from "../rows.tsx";
@@ -11,40 +11,6 @@ import { messages } from "./messages.ts";
 import type { Layers, Scope } from "./model.ts";
 import { foldedRows, type LevelRow, MODEL_LEVELS, savedCount, savedLevels, withLevel } from "./thinking-levels.ts";
 import type { WriteSetting } from "./use-settings.ts";
-
-/** The models providers offer, as far as they are read. */
-export type Models =
-	| { kind: "loading" }
-	| { kind: "failed"; retry: () => void }
-	| { kind: "ready"; models: ModelInfo[] };
-
-/** The models, read when the section opens and again when a sign-in or the model list changes. */
-export function useModels(): Models {
-	const server = useServer();
-	const [models, setModels] = useState<ModelInfo[] | "loading" | "failed">("loading");
-	const read = useCallback(
-		() =>
-			server.call("global.models", null).then(setModels, () => {
-				setModels("failed");
-			}),
-		[server],
-	);
-	useEffect(() => {
-		void read();
-		return server.on("global.changed", ({ what }) => {
-			if (what === "auth" || what === "models") void read();
-		});
-	}, [server, read]);
-	if (models === "loading") return { kind: "loading" };
-	if (models !== "failed") return { kind: "ready", models };
-	return {
-		kind: "failed",
-		retry: () => {
-			setModels("loading");
-			void read();
-		},
-	};
-}
 
 /** The fold and its models' rows while open; without `fold`, only `rows`: the models a search names. */
 export function ModelThinking({
@@ -91,8 +57,7 @@ export function ModelThinking({
 	return (
 		<>
 			<FoldRow
-				count={savedCount(layers, scope)}
-				description={messages.modelThinkingHint}
+				count={messages.modelsSet(savedCount(layers, scope))}
 				label={messages.modelThinking}
 				onToggle={() => setOpen(!open)}
 				open={open}
@@ -100,7 +65,7 @@ export function ModelThinking({
 			{!open ? null : models.kind === "loading" ? (
 				<RowNote>{messages.loading}</RowNote>
 			) : models.kind === "failed" ? (
-				<LoadFailed onRetry={models.retry} text={messages.couldntLoadModels} />
+				<LoadFailed onRetry={() => reloadModels(server)} text={messages.couldntLoadModels} />
 			) : rows.length === 0 ? (
 				<RowNote>{messages.noModels}</RowNote>
 			) : (

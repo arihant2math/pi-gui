@@ -4,9 +4,9 @@
 // as the settings modal's pages. Escape, Close and a press outside close it.
 
 import { CloseIcon } from "@earendil-works/elanor-icons-react/close";
-import { Drawer, IconButton, Modal } from "@earendil-works/elanor-react";
+import { IconButton } from "@earendil-works/elanor-react";
 import type { ReactNode } from "react";
-import { ScopeContext, useScope } from "../commands/scope.ts";
+import { Drawer, Modal } from "../kit/overlays.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { messages } from "./messages.ts";
 import modal from "./settings-modal.module.css";
@@ -24,8 +24,6 @@ export interface SheetProps {
 /** A long text to read over what opened it (see the file's head). */
 export function Sheet({ title, open, onClose, children }: SheetProps) {
 	const narrow = useNarrowViewport();
-	// A modal command scope: a key pressed inside never runs a command of what lies under it.
-	const { scope, ref } = useScope({ modal: true });
 	const onOpenChange = (next: boolean) => {
 		if (!next) onClose();
 	};
@@ -35,16 +33,14 @@ export function Sheet({ title, open, onClose, children }: SheetProps) {
 				<Drawer.Portal>
 					<Drawer.Backdrop />
 					<Drawer.Viewport>
-						<Drawer.Popup className={`${modal.sheet} ${styles.drawer}`} data-sheet="" ref={ref}>
-							<ScopeContext value={scope}>
-								<div className={modal.sheetBar}>
-									<Drawer.Title className={modal.sheetTitle}>{title}</Drawer.Title>
-									<Drawer.Close render={<IconButton aria-label={messages.close} className={modal.touch} />}>
-										<CloseIcon />
-									</Drawer.Close>
-								</div>
-								<div className={styles.text}>{children}</div>
-							</ScopeContext>
+						<Drawer.Popup className={`${modal.sheet} ${styles.drawer}`} data-sheet="">
+							<div className={modal.sheetBar}>
+								<Drawer.Title className={modal.sheetTitle}>{title}</Drawer.Title>
+								<Drawer.Close render={<IconButton aria-label={messages.close} className={modal.touch} />}>
+									<CloseIcon />
+								</Drawer.Close>
+							</div>
+							<div className={styles.text}>{children}</div>
 						</Drawer.Popup>
 					</Drawer.Viewport>
 				</Drawer.Portal>
@@ -55,16 +51,14 @@ export function Sheet({ title, open, onClose, children }: SheetProps) {
 			<Modal.Portal>
 				<Modal.Backdrop />
 				<Modal.Viewport>
-					<Modal.Popup className={styles.modal} data-sheet="" ref={ref}>
-						<ScopeContext value={scope}>
-							<div className={styles.head}>
-								<Modal.Title className={styles.title}>{title}</Modal.Title>
-								<Modal.Close render={<IconButton aria-label={messages.close} density="default" />}>
-									<CloseIcon />
-								</Modal.Close>
-							</div>
-							<div className={styles.text}>{children}</div>
-						</ScopeContext>
+					<Modal.Popup className={styles.modal} data-sheet="">
+						<div className={modal.paneHead}>
+							<Modal.Title className={styles.title}>{title}</Modal.Title>
+							<Modal.Close render={<IconButton aria-label={messages.close} density="default" />}>
+								<CloseIcon />
+							</Modal.Close>
+						</div>
+						<div className={styles.text}>{children}</div>
 					</Modal.Popup>
 				</Modal.Viewport>
 			</Modal.Portal>

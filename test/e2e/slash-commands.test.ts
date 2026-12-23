@@ -37,7 +37,7 @@ before(async () => {
 	const webDir = join(temp, "web");
 	const agentDir = join(temp, "agent");
 	mkdirSync(agentDir);
-	execFileSync(process.execPath, ["scripts/build-web.ts"], {
+	execFileSync(process.execPath, ["scripts/build-web.ts", "--fixtures"], {
 		cwd: root,
 		env: { ...process.env, PI_GUI_WEB_DIR: webDir },
 	});

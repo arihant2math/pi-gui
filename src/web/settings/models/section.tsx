@@ -1,19 +1,17 @@
 // The Models section of the settings modal: pi's `/scoped-models` and its model defaults. Which models model cycling
-// goes through and in what order (`enabledModels`), the model a session starts on, and the level a model starts
-// thinking at. Every change is saved at once, and the session the modal stands over follows it, as pi's own editor
+// goes through and in what order (`enabledModels`), and the model a session starts on; a model's row also says the
+// level it starts thinking at, which General's Thinking group sets. Every change is saved at once, and the session the modal stands over follows it, as pi's own editor
 // applies an edit to the session it is made in.
 
 import "../../models/commands.tsx";
 import { NetworkIntelligenceIcon } from "@earendil-works/elanor-icons-react/network-intelligence";
-import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { useMemo } from "react";
 import { hrefOf, usePlace } from "../../app/router.ts";
 import { commandKeys, declaredCommands } from "../../commands/commands.ts";
-import type { ListedModel } from "../../conversation/composer/footer/model-list.ts";
-import { reloadModels, useModels } from "../../conversation/composer/footer/models.ts";
 import { reloadModelDefaults, useModelDefaults } from "../../models/defaults.ts";
 import { keyOf, patternsOf, type Scope, scopeOf, sessionScope } from "../../models/scope.ts";
 import { shortPath, useInfo } from "../../stores/info.ts";
+import { reloadModels, useModels } from "../../stores/models.ts";
 import { useOpenSessions } from "../../stores/open-sessions.ts";
 import { useServer } from "../../transport/server.ts";
 import { useSettingsFolder } from "../folder.ts";
@@ -75,21 +73,6 @@ function Models() {
 	if (listed === undefined || defaults.kind === "loading") return <RowNote>{messages.loading}</RowNote>;
 
 	const { model, thinkingLevels, error, modelsFile } = defaults.defaults;
-	const setLevel = (listedModel: ListedModel, level: ThinkingLevel | null) =>
-		change.write(async () => {
-			const key = keyOf(listedModel.info);
-			const { [key]: _, ...others } = thinkingLevels;
-			const next = level === null ? others : { ...others, [key]: level };
-			// The map's keys hold dots and slashes, so it is written whole; empty, it is taken away.
-			const value = Object.keys(next).length === 0 ? null : next;
-			await server.call("global.setSetting", { key: "modelThinkingLevels", value, scope: "global" });
-			// A session on this model starts thinking at the level now, as in pi's settings.
-			const over = live();
-			const current = over?.state.model;
-			if (over === undefined || level === null || current === undefined || keyOf(current) !== key) return;
-			if (over.state.thinkingLevels.includes(level))
-				await server.call("session.setThinkingLevel", { session: over.session, level, persist: false });
-		});
 	const next = declaredCommands().find((command) => command.id === NEXT_MODEL);
 	return (
 		<ModelsView
@@ -101,7 +84,6 @@ function Models() {
 			onDefault={({ info }) =>
 				void change.write(() => server.call("global.setDefaultModel", { provider: info.provider, id: info.id }))
 			}
-			onLevel={(listedModel, level) => void setLevel(listedModel, level)}
 			onScope={(scope) => void scopeWrite.write(scope)}
 			overSession={live() !== undefined}
 			providersHref={hrefOf(route, "providers")}

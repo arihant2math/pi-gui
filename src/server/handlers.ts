@@ -203,6 +203,10 @@ export function handlers({
 		},
 		"global.resources": ({ cwd }) => listResources(agentDir, text(cwd, "folder"), trusted(cwd)),
 		"global.changelog": () => readChangelog(agentDir),
+		"global.changelogUnseen": () => {
+			const { unseen, recorded } = readChangelog(agentDir);
+			return { unseen, recorded };
+		},
 
 		"fs.folders": ({ path }) => listFolders(text(path, "folder")),
 		"fs.find": ({ cwd, query }) => findFiles(agentDir, text(cwd, "folder"), text(query, "query")),

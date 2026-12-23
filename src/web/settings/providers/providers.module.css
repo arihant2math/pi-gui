@@ -1,8 +1,0 @@
-/* The Providers section (providers-view.tsx): the buttons at a provider row's end. Elanor's tokens only. */
-
-.acts {
-	display: inline-flex;
-	flex-wrap: wrap;
-	justify-content: flex-end;
-	gap: var(--semantic-dimension-space-gap-x-small);
-}

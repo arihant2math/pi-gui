@@ -1,7 +1,8 @@
 // What pi's settings files hold, for the General section: the person's file and, in a trusted project, the project's,
-// read when the section opens and again whenever a setting changes anywhere; and a row's write of one key to one file.
+// from the page's settings (stores/settings.ts); and a row's write of one key to one file.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { rereadSettings, useSettings } from "../../stores/settings.ts";
 import { type Server, useServer } from "../../transport/server.ts";
 import { messages } from "./messages.ts";
 import type { Layers, Scope } from "./model.ts";
@@ -33,37 +34,18 @@ export async function saveSetting(
 /** The settings files, followed; `project` is the trusted folder whose own file is read and written, if any. */
 export function useSettingsLayers(project: string | undefined): SettingsState {
 	const server = useServer();
-	const [read, setRead] = useState<{ project: string | undefined; layers: Layers } | "failed">();
-	const load = useCallback(async () => {
-		try {
-			const { global, project: projects } = await server.call("global.settings", { cwd: project });
-			setRead({ project, layers: { global, project: projects } });
-		} catch {
-			setRead((now) => (now === undefined || now === "failed" || now.project !== project ? "failed" : now));
-		}
-	}, [server, project]);
-	useEffect(() => {
-		void load();
-		return server.on("global.changed", ({ what }) => {
-			if (what === "settings") void load();
-		});
-	}, [server, load]);
+	const { settings, failed } = useSettings(project);
 	const write = useCallback<WriteSetting>(
 		async (key, value, scope) => {
 			await saveSetting(server, key, value, scope, project);
-			await load();
+			await rereadSettings(server, project);
 		},
-		[server, project, load],
+		[server, project],
 	);
-	if (read === "failed")
-		return {
-			kind: "failed",
-			retry: () => {
-				setRead(undefined);
-				void load();
-			},
-		};
-	// What was read for another folder is not this one's.
-	if (read === undefined || read.project !== project) return { kind: "loading" };
-	return { kind: "ready", layers: read.layers, write };
+	const layers = useMemo<Layers | undefined>(
+		() => settings && { global: settings.global, project: settings.project },
+		[settings],
+	);
+	if (layers !== undefined) return { kind: "ready", layers, write };
+	return failed ? { kind: "failed", retry: () => void rereadSettings(server, project) } : { kind: "loading" };
 }

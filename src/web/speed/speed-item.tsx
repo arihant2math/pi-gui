@@ -1,7 +1,7 @@
 // Tokens per second, the last of the figures below the composer and built as they are (conversation/composer/footer/
 // figures-item.tsx, whose look it takes): the rate of the last second while an answer streams, the last answer's
-// after, a dash before the first. Its popover holds the last answer's figures. The host sends the live rate a few
-// times a second, and only this figure renders then.
+// after, nothing before the first. A narrow composer leaves it out (speed.module.css). Its popover holds the last
+// answer's figures. The host sends the live rate a few times a second, and only this figure renders then.
 
 import { memo, type ReactNode } from "react";
 import type { Speed } from "../../protocol/session.ts";
@@ -12,23 +12,23 @@ import { messages } from "./messages.ts";
 import styles from "./speed.module.css";
 
 function SpeedItem({ state, conversation }: FooterItemProps) {
-	// The side chat's answers aren't measured: no figure there, rather than a dash that never fills.
+	// The side chat's answers aren't measured: no figure there.
 	return conversation === "side" ? null : <SpeedFigure speed={state.session.speed} />;
 }
 
-/** The figure and its popover. */
+/** The figure and its popover; nothing while no answer was measured. */
 const SpeedFigure = memo(function SpeedFigure({ speed: { live, last } }: { speed: Speed }) {
-	const name =
-		live !== undefined
-			? messages.nameNow(live)
-			: last !== undefined
-				? messages.nameLast(last.tokensPerSecond)
-				: messages.nameNone;
+	const rate = live ?? last?.tokensPerSecond;
+	if (rate === undefined) return null;
 	return (
 		<div className={`${figures.figures} ${styles.speed}`} data-composer-speed="">
 			<Popover.Root>
-				<Popover.Trigger aria-label={name} className={figures.figure} data-figure="speed">
-					<span data-figure-value="">{messages.figure(live ?? last?.tokensPerSecond)}</span>
+				<Popover.Trigger
+					aria-label={live === undefined ? messages.nameLast(rate) : messages.nameNow(rate)}
+					className={figures.figure}
+					data-figure="speed"
+				>
+					<span data-figure-value="">{messages.figure(rate)}</span>
 				</Popover.Trigger>
 				<Popover.Portal>
 					<Popover.Positioner align="end" side="top" sideOffset={4}>

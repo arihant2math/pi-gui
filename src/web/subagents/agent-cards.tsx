@@ -1,6 +1,6 @@
 // The cards of the two subagent tools. `agent` starts a subagent and reads as any step: "Ran explore: Find the config
 // loader", its type and what it is for. `send_message` continues one, named as its own call named it where the page
-// has seen it, else by its id. Under a step's title: what the subagent does now, why it failed, or what it was told.
+// has seen it. Under a step's title: what the subagent does now, why it failed, or what it was told.
 // Their steps are in `agent-detail.tsx`.
 
 import { type Call, defineToolCard, type Label } from "../conversation/index.ts";
@@ -12,9 +12,12 @@ import { messages } from "./messages.ts";
 
 function agentLabel(call: Call, verb: string, unnamed: string): Label {
 	const description = textArg(call, "description");
-	// Without what it is for, its arguments are still being written.
-	if (description === undefined) return { kind: "agent", verb: unnamed };
-	return { kind: "agent", verb, object: messages.typed(textArg(call, "subagent_type") ?? DEFAULT_TYPE, description) };
+	const type = textArg(call, "subagent_type");
+	// Without what it is for, its arguments are still being written; and while they are, its type may yet come.
+	if (description === undefined || (type === undefined && call.status === "writing")) {
+		return { kind: "agent", verb: unnamed };
+	}
+	return { kind: "agent", verb, object: messages.typed(type ?? DEFAULT_TYPE, description) };
 }
 
 function messageLabel(call: Call, session: string, verb: string, unnamed: string): Label {
@@ -25,7 +28,9 @@ function messageLabel(call: Call, session: string, verb: string, unnamed: string
 	if (run?.description !== undefined)
 		return { kind: "agent", verb, object: messages.typed(run.agentType, run.description) };
 	const agent = knownAgent(session, to);
-	return { kind: "agent", verb, object: agent === undefined ? to : messages.typed(agent.type, agent.description) };
+	// One the page never saw listed is "a subagent": its id says nothing to a reader.
+	if (agent === undefined) return { kind: "agent", verb: unnamed };
+	return { kind: "agent", verb, object: messages.typed(agent.type, agent.description) };
 }
 
 /** A text's first line that says something. */

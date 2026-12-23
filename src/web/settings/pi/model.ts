@@ -79,8 +79,8 @@ export function valueLabel(setting: Setting, value: Value | undefined): string {
 
 const idOf = (value: Value | null): string => JSON.stringify(value);
 
-/** A short fixed choice shows every value; a longer one opens a menu. */
-const IN_SIGHT = 3;
+/** A choice of two shows both values; a longer one opens a menu, as a row has no room for three beside its label. */
+const IN_SIGHT = 2;
 
 /** Whether `setting` has a row in `scope`: a setting pi reads from the person's file only has none in a project. */
 export function listedIn(setting: Setting, scope: Scope): boolean {

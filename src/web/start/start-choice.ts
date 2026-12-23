@@ -5,9 +5,9 @@
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { useMemo, useState } from "react";
 import type { ModelDefaults, ModelInfo } from "../../protocol/methods.ts";
-import { useModels } from "../conversation/composer/footer/models.ts";
 import type { StartChoice } from "../conversation/index.ts";
 import { useModelDefaults } from "../models/defaults.ts";
+import { useModels } from "../stores/models.ts";
 
 /** A model by its provider and id. */
 type Named = Pick<ModelInfo, "provider" | "id">;

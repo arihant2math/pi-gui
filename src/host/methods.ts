@@ -12,7 +12,7 @@ import type { Host } from "./host.ts";
 import { appendSettled } from "./settled.ts";
 import { share } from "./share.ts";
 import { findBlob } from "./snapshot.ts";
-import { readModel, readScope, readSettings, readTools, shortcutsOf } from "./state.ts";
+import { readModel, readScope, readTools, shortcutsOf } from "./state.ts";
 
 type FeatureMethod =
 	| "session.setServiceTier"
@@ -22,7 +22,6 @@ type FeatureMethod =
 	| "session.kernelResize"
 	| "session.kernelReset"
 	| "session.cancelTask"
-	| "session.stopSubagent"
 	| "session.sideHandoff"
 	| "session.sideReset"
 	| "session.closeCanvas"
@@ -203,22 +202,6 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			return null;
 		},
 
-		"session.setQueueModes": ({ steering, followUp }) => {
-			if (steering) host.session.setSteeringMode(steering);
-			if (followUp) host.session.setFollowUpMode(followUp);
-			host.patchState(readSettings(host.session));
-			host.announce("settings");
-			return null;
-		},
-
-		"session.setAuto": ({ compaction, retry }) => {
-			if (compaction !== undefined) host.session.setAutoCompactionEnabled(compaction);
-			if (retry !== undefined) host.session.setAutoRetryEnabled(retry);
-			host.patchState(readSettings(host.session));
-			host.announce("settings");
-			return null;
-		},
-
 		"session.setActiveTools": ({ names }) => {
 			host.session.setActiveToolsByName(names);
 			host.patchState({ tools: readTools(host.session) });
@@ -248,8 +231,6 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			return null;
 		},
 
-		"session.forkPoints": () => host.session.getUserMessagesForForking(),
-
 		"session.fork": async ({ entryId, position }) => {
 			const { cancelled, selectedText } = await host.runtime.fork(entryId, { position });
 			return { cancelled, session: cancelled ? undefined : host.session.sessionId, editorText: selectedText };
@@ -265,8 +246,6 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 		},
 
 		"session.share": async () => ({ url: await share(host.session) }),
-
-		"session.lastAnswer": () => ({ text: host.session.getLastAssistantText() }),
 
 		"session.systemPrompt": () => ({ text: host.session.systemPrompt }),
 

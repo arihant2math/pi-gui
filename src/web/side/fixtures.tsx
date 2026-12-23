@@ -5,7 +5,8 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { useEffect, useState } from "react";
 import type { SessionEntry, SessionSnapshot, SideChatState } from "../../protocol/session.ts";
-import { applyEvent, ConversationView, conversationFixtures, createConversation } from "../conversation/index.ts";
+import { conversationFixtures } from "../conversation/fixtures/index.ts";
+import { applyEvent, ConversationView, createConversation } from "../conversation/index.ts";
 import type { Answers, FakeServer } from "../fixtures/fake-server.ts";
 import { defineFixture } from "../fixtures/fixtures.ts";
 import { FixtureWorld } from "../fixtures/world.tsx";
@@ -13,7 +14,7 @@ import { keepLayout } from "../panes/kept-layouts.ts";
 import { FRESH_LAYOUT, paneId, withPaneOpen } from "../panes/session-layout.ts";
 import { SessionPanes } from "../panes/session-panes.tsx";
 import { keptLayouts } from "../panes/use-session-layout.ts";
-import { useConversation } from "../stores/open-sessions.ts";
+import { useConversation, useOpenSession } from "../stores/open-sessions.ts";
 import styles from "./fixtures.module.css";
 
 /** The main conversation the side chat stands beside: a run going on. */
@@ -93,6 +94,8 @@ function sideSnapshot(session: string, { entries = [], side, streaming }: Shown)
 
 /** The session's main conversation, as its screen draws it. */
 function Main({ session }: { session: string }) {
+	// The session's screen opens it; here the conversation does, which a phone shows without the side chat.
+	useOpenSession(session);
 	const state = useConversation(session, "main");
 	return state === undefined ? null : <ConversationView conversation="main" session={session} state={state} />;
 }

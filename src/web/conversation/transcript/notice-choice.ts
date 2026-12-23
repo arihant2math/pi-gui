@@ -4,7 +4,7 @@
 
 import { type RefObject, useEffect, useMemo, useState } from "react";
 import { usePiSetting, usePiSettings } from "../../settings/pi/pi-setting.ts";
-import { useModels } from "../composer/footer/models.ts";
+import { useModels } from "../../stores/models.ts";
 import type { NoticeChoice } from "../model/notices.ts";
 import type { Row } from "../model/rows.ts";
 import type { ConversationState } from "../model/state.ts";

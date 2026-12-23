@@ -16,8 +16,8 @@ import {
 	modelKey,
 	rankedModels,
 } from "../conversation/composer/footer/model-list.ts";
-import { useModels } from "../conversation/composer/footer/models.ts";
 import { errorText, notify } from "../notices/notices.ts";
+import { useModels } from "../stores/models.ts";
 import { useOpenSessions } from "../stores/open-sessions.ts";
 import { useServer } from "../transport/server.ts";
 import { useModelDefaults } from "./defaults.ts";

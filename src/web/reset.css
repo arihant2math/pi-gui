@@ -1,4 +1,6 @@
 /*
+ * From Pi Roam's src/web/reset.css, unchanged.
+ *
  * The page's reset: box sizing, the canvas and the text in the brand's tokens, the root filling the window, and what
  * can be selected. Base UI's scrollbar hiding, whose inline `<style>` page.tsx turns off for the CSP, is Elanor's own
  * CSS.

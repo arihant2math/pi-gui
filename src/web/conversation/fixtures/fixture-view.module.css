@@ -20,6 +20,7 @@
 	display: flex;
 	flex: none;
 	flex-direction: column;
+	/* A pane's width beside the conversation, less than half of a narrow window. */
 	inline-size: min(28rem, 45%);
 	overflow-y: auto;
 	border-inline-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);

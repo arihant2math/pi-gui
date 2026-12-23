@@ -15,10 +15,10 @@ before(async () => {
 });
 after(() => server.close());
 
-/** How the server answers a WebSocket upgrade: "open", or the status it refused with. */
-function upgrade(headers: Record<string, string>): Promise<string> {
+/** How the server answers a WebSocket upgrade that offers `token`: "open", or the status it refused with. */
+function upgrade(headers: Record<string, string>, token = server.token): Promise<string> {
 	return new Promise((resolve) => {
-		const socket = new WebSocket(`${server.origin.replace("http", "ws")}/ws`, { headers });
+		const socket = new WebSocket(`${server.origin.replace("http", "ws")}/ws`, token ? [token] : [], { headers });
 		socket.once("open", () => {
 			socket.close();
 			resolve("open");
@@ -32,10 +32,13 @@ test("HTTP answers 401 without the cookie, and the launch address trades the tok
 	assert.equal((await fetch(`${server.origin}/`)).status, 401);
 	assert.equal((await fetch(`${server.origin}/?token=wrong`)).status, 401);
 
-	const signIn = await fetch(server.url, { redirect: "manual" });
-	assert.equal(signIn.status, 302);
-	assert.equal(signIn.headers.get("location"), "/");
+	// The launch address answers a page that keeps the token for the socket and goes on; the cookie doesn't hold it.
+	const signIn = await fetch(server.url);
+	assert.equal(await signIn.text(), '<!doctype html><script src="/launch.js"></script>');
 	assert.match(signIn.headers.get("set-cookie") ?? "", /HttpOnly; SameSite=Strict/);
+	assert.ok(!server.cookie.includes(server.token));
+	const launch = await fetch(`${server.origin}/launch.js`, { headers: { Cookie: server.cookie } });
+	assert.match(await launch.text(), /localStorage\.setItem\("pi-gui\.token"/);
 
 	const page = await fetch(`${server.origin}/`, { headers: { Cookie: server.cookie } });
 	assert.equal(page.status, 200);
@@ -43,11 +46,22 @@ test("HTTP answers 401 without the cookie, and the launch address trades the tok
 	// A reload of one of the page's own routes answers the page; anything else that is not a file does not.
 	const route = await fetch(`${server.origin}/s/some-session`, { headers: { Cookie: server.cookie } });
 	assert.match(await route.text(), /<title>pi-gui/);
-	assert.equal((await fetch(`${server.origin}/../../etc/passwd`, { headers: { Cookie: server.cookie } })).status, 404);
+	// Sent as written: `fetch` would fold the dots away before the server saw them.
+	const { port } = new URL(server.origin);
+	for (const path of ["/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/..%2f..%2fetc%2fpasswd"]) {
+		const status = await new Promise((resolve) => {
+			const headers = { Cookie: server.cookie };
+			request({ port, host: "127.0.0.1", path, headers }, (response) => resolve(response.statusCode)).end();
+		});
+		assert.equal(status, 404, path);
+	}
 });
 
-test("the WebSocket is refused without the cookie and from another site's page", async () => {
+test("the WebSocket is refused without the cookie, with the cookie alone, and from another site's page", async () => {
 	assert.equal(await upgrade({}), "401");
+	// Every server on this machine is sent the cookie, whatever its port: it opens no socket by itself.
+	assert.equal(await upgrade({ Cookie: server.cookie }, ""), "401");
+	assert.equal(await upgrade({ Cookie: server.cookie }, server.cookie.split("=")[1]), "401");
 	assert.equal(await upgrade({ Cookie: server.cookie, Origin: "http://elsewhere.example" }), "401");
 	assert.equal(await upgrade({ Cookie: server.cookie, Origin: server.origin }), "open");
 });

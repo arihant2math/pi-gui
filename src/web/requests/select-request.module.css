@@ -5,6 +5,7 @@
 	display: flex;
 	flex-direction: column;
 	flex: none;
+	/* About eight options, or two fifths of a short window, then the list scrolls; Elanor has no height for a list. */
 	max-block-size: min(20rem, 40dvh);
 	margin: 0;
 	padding-block: var(--semantic-dimension-space-padding-x-small);

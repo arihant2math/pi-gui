@@ -15,7 +15,6 @@ export const messages = {
 		`${tokensPerSecond === undefined ? "–" : rate(tokensPerSecond)} tok/s`,
 	nameNow: (tokensPerSecond: number) => `Speed: ${rate(tokensPerSecond)} tokens per second`,
 	nameLast: (tokensPerSecond: number) => `Speed of the last answer: ${rate(tokensPerSecond)} tokens per second`,
-	nameNone: "Speed: no answer yet",
 	title: "Speed, last answer",
 	firstToken: "Time to first token",
 	output: "Output",

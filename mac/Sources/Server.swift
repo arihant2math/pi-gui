@@ -42,7 +42,7 @@ final class Server {
 		isStarting = true
 		defer { isStarting = false }
 		if let url = (try? String(contentsOf: Self.record, encoding: .utf8)).flatMap(URL.init(string:)),
-			await Self.signIn(at: url) != nil
+			await Self.takes(url)
 		{
 			state = .running(url)
 			return
@@ -66,7 +66,10 @@ final class Server {
 		// A port of the app's own: the page's address, by which the web view keeps what the page stores on this
 		// device, stays the same whether or not pi-gui also runs in a terminal. Standard input is a pipe the app
 		// holds and never writes to: the server stops when it closes.
-		process.arguments = ["node", "\(checkout)/bin/pi-gui.ts", "--no-open", "--port", "4746", "--until-stdin-closes"]
+		// `--another`: the app has looked for a running server itself, just above.
+		process.arguments = [
+			"node", "\(checkout)/bin/pi-gui.ts", "--no-open", "--port", "4746", "--until-stdin-closes", "--another",
+		]
 		process.environment = environment
 		process.currentDirectoryURL = .homeDirectory
 		process.standardInput = Pipe()
@@ -115,17 +118,17 @@ final class Server {
 		state = state == .starting ? .failed : .stopped
 	}
 
-	/// Signs in to the server at `url`, its launch link, as a browser opening the link does: the cookie it answers
-	/// with, or none when nothing there takes the link's token within five seconds (no server, one that is ending
-	/// and listens no more, or another program on its port).
-	static func signIn(at url: URL) async -> HTTPCookie? {
+	/// Whether a server takes `url`, its launch link, as a browser opening the link finds: it answers the link's
+	/// token with its cookie, named after its port. Not so when nothing there does within five seconds: no server,
+	/// one that is ending and listens no more, or another program on its port.
+	static func takes(_ url: URL) async -> Bool {
 		let configuration = URLSessionConfiguration.ephemeral
 		configuration.timeoutIntervalForResource = 5
 		let session = URLSession(configuration: configuration)
 		// A session is kept until it is told to end.
 		defer { session.finishTasksAndInvalidate() }
-		let token = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "token" }
-		guard let token = token?.value, (try? await session.data(from: url)) != nil else { return nil }
-		return session.configuration.httpCookieStorage?.cookies(for: url)?.first { $0.value == token }
+		guard let port = url.port, (try? await session.data(from: url)) != nil else { return false }
+		let cookies = session.configuration.httpCookieStorage?.cookies(for: url) ?? []
+		return cookies.contains { $0.name == "pi-gui-\(port)" }
 	}
 }

@@ -47,7 +47,7 @@ process.on("message", async (message: ToHost) => {
 	switch (method) {
 		case "session.snapshot":
 			return answer(snapshot);
-		case "session.lastAnswer":
+		case "session.systemPrompt":
 			return answer({ text: "said by the fake host" });
 		case "session.prompt": {
 			const { text } = params as { text: string };

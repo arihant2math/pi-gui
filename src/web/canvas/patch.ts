@@ -38,7 +38,7 @@ export function patchFiles(patch: string): readonly PatchFile[] {
 			if (file !== undefined) file.path = pathOf(line) ?? file.path;
 		} else if (hunk !== null) {
 			if (file === undefined) start("");
-			if (file !== undefined && file.rows.length > 0) file.rows.push({ sign: "", number: undefined, text: " ..." });
+			if (file !== undefined && file.rows.length > 0) file.rows.push({ sign: "", number: undefined, text: " …" });
 			old = Number(hunk[1]);
 			next = Number(hunk[2]);
 			inHunk = true;

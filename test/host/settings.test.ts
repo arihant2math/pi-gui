@@ -18,17 +18,16 @@ test("queue modes and skill commands follow settings.json when it changes", asyn
 	});
 	try {
 		const before = await host.request("session.snapshot", {});
-		assert.equal(before.state.steeringMode, "one-at-a-time");
+		assert.equal(before.state.autoCompaction, true);
 		assert.ok(before.state.commands.some(({ name }) => name === "skill:deploy"));
 
 		writeFileSync(
 			join(host.agentDir, "settings.json"),
-			JSON.stringify({ steeringMode: "all", followUpMode: "all", enableSkillCommands: false }),
+			JSON.stringify({ compaction: { enabled: false }, enableSkillCommands: false }),
 		);
 		host.changed("settings");
-		await host.until((event) => event.type === "state" && event.patch.steeringMode === "all");
+		await host.until((event) => event.type === "state" && event.patch.autoCompaction === false);
 		const after = await host.request("session.snapshot", {});
-		assert.deepEqual([after.state.steeringMode, after.state.followUpMode], ["all", "all"]);
 		assert.ok(!after.state.commands.some(({ name }) => name === "skill:deploy"));
 	} finally {
 		await host.stop();

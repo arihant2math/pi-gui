@@ -30,7 +30,7 @@ export const BashRow = memo(function BashRow({ row }: { readonly row: RowOf<"bas
 		<div className={styles.command}>
 			<CodeBlock
 				label={messages.terminal}
-				code={row.output.trimEnd()}
+				code={row.output.replace(/^\n+/, "").trimEnd()}
 				keep="end"
 				prompt={command}
 				copy={command === undefined ? undefined : `$ ${command}\n${row.output}`}

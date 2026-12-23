@@ -196,12 +196,11 @@ export class SideChat {
 		const session = this.child?.session;
 		const empty = emptyState();
 		// The settings are the session's; whether its folder is trusted is the main conversation's to say, once.
-		const { scopedModels, autoCompaction, autoRetry } = this.host.state;
+		const { scopedModels, autoCompaction } = this.host.state;
 		return {
 			...empty,
 			scopedModels,
 			autoCompaction,
-			autoRetry,
 			projectTrusted: true,
 			model: model && modelRef(model),
 			thinkingLevel: model ? clampThinkingLevel(model, thinkingLevel) : thinkingLevel,

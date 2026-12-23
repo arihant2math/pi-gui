@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Starts pi-gui: builds the page when it is missing, starts the server, prints its address and opens it.
+// Starts pi-gui: builds the page when it is missing, starts the server, prints its address and opens it. Where the
+// Mac app already runs a server for the same pi home, it shows that one's address instead.
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,12 +17,42 @@ const { values } = parseArgs({
 		"no-open": { type: "boolean", default: false },
 		watch: { type: "boolean", default: false },
 		"until-stdin-closes": { type: "boolean", default: false },
+		another: { type: "boolean", default: false },
 	},
 });
 const port = Number(values.port);
 if (!Number.isInteger(port) || port < 0 || port > 65535) {
 	console.error(`--port takes a port number, not "${values.port}".`);
 	process.exit(2);
+}
+
+const open = (url: string) => {
+	if (process.platform === "darwin" && !values["no-open"]) spawn("open", [url], { stdio: "ignore" }).unref();
+};
+
+/**
+ * The address of the server the Mac app runs, when it answers: the app keeps it in a file (mac/Sources/Server.swift),
+ * and a server that still runs takes the token in it.
+ */
+async function appServer(): Promise<string | undefined> {
+	const record = join(homedir(), "Library", "Application Support", "dev.anaren.pi-gui", "server");
+	try {
+		const url = readFileSync(record, "utf8").trim();
+		const answer = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(2000) });
+		return answer.ok && answer.headers.has("set-cookie") ? url : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+// Two servers open the same session twice, and both write to its file. A pi home of its own (`PI_CODING_AGENT_DIR`)
+// shares no session with the app's server.
+const running = values.another || process.env.PI_CODING_AGENT_DIR ? undefined : await appServer();
+if (running) {
+	console.log(`pi-gui is already running, in the Mac app. Its address:\n${running}`);
+	console.log("To start a second server over the same sessions anyway, add --another.");
+	open(running);
+	process.exit(0);
 }
 
 if (values.watch) await watchWeb();
@@ -37,7 +68,7 @@ const server = await startServer({
 	launchFolder,
 });
 console.log(server.url);
-if (process.platform === "darwin" && !values["no-open"]) spawn("open", [server.url], { stdio: "ignore" }).unref();
+open(server.url);
 
 const stop = () => void server.close().finally(() => process.exit(0));
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, stop);

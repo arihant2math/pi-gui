@@ -19,7 +19,7 @@ export class Reveals {
 	/** The texts there as the transcript opened (`openedTexts`). */
 	readonly #there: ReadonlySet<string>;
 	readonly #reveals = new Map<string, Reveal>();
-	/** The last row `arrived` saw. */
+	/** The last of the rows last drawn. */
 	#last: string | undefined;
 
 	/** The reveals of a conversation whose texts `there` were there as it opened. */
@@ -46,17 +46,22 @@ export class Reveals {
 	}
 
 	/**
-	 * The rows as the transcript has them now: an answer added at their end since the last call is written in, also one
-	 * that came whole (a short answer in one update). When the last row seen is gone, nothing is taken as new.
+	 * The rows the transcript is about to draw: an answer added at their end since the rows last drawn is written in,
+	 * also one that came whole (a short answer in one update). When the last row drawn is gone, nothing is taken as
+	 * new. Called while rendering: it only makes reveals, which asking twice leaves as they are.
 	 */
 	arrived(rows: readonly Row[]): void {
 		const last = this.#last;
-		this.#last = rows.at(-1)?.key;
-		if (last === undefined || last === this.#last) return;
+		if (last === undefined || last === rows.at(-1)?.key) return;
 		let from = rows.length - 1;
 		while (from >= 0 && rows[from]!.key !== last) from--;
 		if (from < 0) return;
 		for (const row of rows.slice(from + 1)) if (row.kind === "answer") this.of(row.key);
+	}
+
+	/** The rows the transcript drew: what `arrived` measures the next ones against. */
+	drawn(rows: readonly Row[]): void {
+		this.#last = rows.at(-1)?.key;
 	}
 }
 

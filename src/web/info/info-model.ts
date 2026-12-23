@@ -1,8 +1,8 @@
 // What the Session info pane says that pi's stats don't hold ready: the cost by model, as pi's `/session` breaks it
-// down, and how often the session was compacted. Pure functions of the session's entries.
+// down. A pure function of the session's entries.
 
-import type { Usage } from "@earendil-works/pi-ai";
 import type { SessionEntry } from "../../protocol/session.ts";
+import { usageOf } from "../conversation/model/usage.ts";
 
 /** What one model, or the tools and summaries, cost a session. */
 export interface ModelCost {
@@ -10,27 +10,6 @@ export interface ModelCost {
 	model: string | undefined;
 	cost: number;
 	tokens: number;
-}
-
-/** The model an entry's usage is billed to and that usage; none for an entry that used no model. */
-function usageOf(entry: SessionEntry): { model: string | undefined; usage: Usage } | undefined {
-	switch (entry.type) {
-		case "message": {
-			const { message } = entry;
-			if (message.role === "assistant") {
-				// A router answers under the name of the model it chose.
-				return { model: `${message.provider}/${message.responseModel ?? message.model}`, usage: message.usage };
-			}
-			return message.role === "toolResult" && message.usage ? { model: undefined, usage: message.usage } : undefined;
-		}
-		case "usage":
-			return { model: `${entry.provider}/${entry.model}`, usage: entry.usage };
-		case "branch_summary":
-		case "compaction":
-			return entry.usage ? { model: undefined, usage: entry.usage } : undefined;
-		default:
-			return undefined;
-	}
 }
 
 /** The session's cost and tokens by model, the dearest first; every branch counts, as in pi's totals. */
@@ -54,9 +33,4 @@ export function costByModel(entries: readonly SessionEntry[]): ModelCost[] {
  */
 export function showsBreakdown(costs: readonly ModelCost[], chosen: string | undefined): boolean {
 	return costs.length > 1 || (costs.length === 1 && costs[0]?.model !== chosen);
-}
-
-/** How many times the session was compacted. */
-export function compactions(entries: readonly SessionEntry[]): number {
-	return entries.filter((entry) => entry.type === "compaction").length;
 }

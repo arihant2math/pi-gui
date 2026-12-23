@@ -27,6 +27,7 @@ import {
 } from "./commands.ts";
 import { FirstKeyCaps } from "./key-caps.tsx";
 import { runCommand } from "./key-dispatch.ts";
+import { isImeKey } from "./key-events.ts";
 import styles from "./menu.module.css";
 import { continueRow, MenuGroup, MenuMessage, MenuResult } from "./menu-parts.tsx";
 import { closeMenu, leaveMenuPage, type MenuState, openMenu, useMenuState } from "./menu-store.ts";
@@ -54,7 +55,7 @@ function Opened({ state }: { state: MenuState }) {
 	const field = useRef<HTMLInputElement>(null);
 	const { page } = state;
 	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-		if (event.nativeEvent.isComposing) return;
+		if (isImeKey(event.nativeEvent)) return;
 		const input = event.currentTarget;
 		// Plain Backspace: with a modifier it is a key of the page's own (pi's Ctrl+Backspace deletes a session).
 		const plain = !(event.ctrlKey || event.metaKey || event.altKey);

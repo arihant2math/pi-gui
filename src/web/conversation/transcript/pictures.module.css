@@ -1,0 +1,15 @@
+/* The picture viewer's count (pictures.tsx). Elanor's tokens only. */
+
+/* The count stands at the viewer's start corner, where an app window has its own buttons: it starts past them, as the
+ * title row does (app/frame.module.css). Added to Elanor's inset (a large padding); physical sides, as the titlebar
+ * area is the window's, whatever the writing direction. */
+.count {
+	margin-left: max(0px, var(--titlebar-area-x, 0px) - var(--semantic-dimension-space-padding-large));
+	margin-right: max(
+		0px,
+		100vw -
+		var(--titlebar-area-x, 0px) -
+		var(--titlebar-area-width, 100vw) -
+		var(--semantic-dimension-space-padding-large)
+	);
+}

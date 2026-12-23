@@ -2,8 +2,8 @@
 // in the empty composer opens, and whether leaving a branch asks for a summary. Read from `global.settings`, with
 // pi's own defaults.
 
-import { useEffect, useState } from "react";
-import { useServer } from "../transport/server.ts";
+import { useMemo } from "react";
+import { useSettings } from "../stores/settings.ts";
 import { TREE_FILTERS, type TreeFilter } from "./model/rows.ts";
 
 /** pi's settings of the session tree. */
@@ -36,23 +36,9 @@ export function readTreeSettings(merged: Record<string, unknown>): TreeSettings 
  * can't be read are pi's defaults: the tree works without them.
  */
 export function useTreeSettings(cwd: string): TreeSettings | undefined {
-	const server = useServer();
-	const [settings, setSettings] = useState<TreeSettings>();
-	useEffect(() => {
-		let gone = false;
-		const read = () =>
-			server.call("global.settings", { cwd }).then(
-				({ merged }) => (gone ? undefined : setSettings(readTreeSettings(merged))),
-				() => (gone ? undefined : setSettings((before) => before ?? TREE_DEFAULTS)),
-			);
-		read();
-		const stop = server.on("global.changed", ({ what }) => {
-			if (what === "settings") read();
-		});
-		return () => {
-			gone = true;
-			stop();
-		};
-	}, [server, cwd]);
-	return settings;
+	const { settings, failed } = useSettings(cwd);
+	return useMemo(
+		() => (settings === undefined ? (failed ? TREE_DEFAULTS : undefined) : readTreeSettings(settings.merged)),
+		[settings, failed],
+	);
 }

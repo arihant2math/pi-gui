@@ -2,18 +2,16 @@
 // menu command while it is offered. `PageBuiltins` once at the page's root; `SessionBuiltins` once per session
 // showing, inside its pane grid, which is where a session's layout can be reached from.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import type { ModelInfo } from "../../protocol/methods.ts";
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useRouter } from "../app/router.ts";
 import { type Command, type CommandHandler, useCommand } from "../commands/commands.ts";
 import { usePanes } from "../panes/panes.ts";
 import { useInfo } from "../stores/info.ts";
+import { modelsRead, useModels } from "../stores/models.ts";
 import { useOpenSessions } from "../stores/open-sessions.ts";
 import { useServer } from "../transport/server.ts";
 import { type Builtin, builtinKey, pageBuiltins, sessionBuiltins } from "./builtin.ts";
 import { type PageWorld, type SessionWorld, showWorld } from "./world.ts";
-
-const NO_MODELS: readonly ModelInfo[] = [];
 
 /** The page's world: the same object while the server and the router stay. */
 function usePageWorld(): PageWorld {
@@ -39,30 +37,17 @@ export function SessionBuiltins({ session }: { session: string }) {
 	const panes = usePanes();
 	const open = useOpenSessions();
 	const { server } = page;
-	const models = useRef(NO_MODELS);
-	useEffect(() => {
-		// Without the models `/model` completes nothing and takes no name: its failure says so then.
-		const read = () =>
-			server.call("global.models", null).then(
-				(listed) => {
-					models.current = listed;
-				},
-				() => {},
-			);
-		read();
-		return server.on("global.changed", ({ what }) => {
-			if (what === "models" || what === "auth") read();
-		});
-	}, [server]);
+	// Without the models `/model` completes nothing and takes no name: its failure says so then.
+	useModels();
 	const world = useMemo<SessionWorld>(
 		() => ({
 			...page,
 			session,
 			panes,
 			state: (conversation = "main") => open.read(session)?.conversations.get(conversation),
-			models: () => models.current,
+			models: () => modelsRead(server),
 		}),
-		[page, session, panes, open],
+		[page, server, session, panes, open],
 	);
 	useLayoutEffect(() => showWorld(world), [world]);
 	// What `offered` reads changes with the session's state, never with a token of an answer.

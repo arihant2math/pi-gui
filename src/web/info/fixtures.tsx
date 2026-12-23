@@ -3,7 +3,8 @@
 // the session is still on its way.
 
 import type { SessionSnapshot } from "../../protocol/session.ts";
-import { conversationFixtures, createConversation } from "../conversation/index.ts";
+import { conversationFixtures } from "../conversation/fixtures/index.ts";
+import { createConversation } from "../conversation/index.ts";
 import { defineFixture } from "../fixtures/fixtures.ts";
 import { session } from "../fixtures/sessions.ts";
 import { FixtureWorld } from "../fixtures/world.tsx";

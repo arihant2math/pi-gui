@@ -13,6 +13,7 @@ import type { ModelRef, Subagent } from "../../protocol/session.ts";
 import { WorkingMark } from "../conversation/index.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
 import { TimeAgo } from "../kit/time-ago.ts";
+import { useModelName } from "../models/model-name.ts";
 import { errorText } from "../notices/notices.ts";
 import { useServer } from "../transport/server.ts";
 import styles from "./agent-list.module.css";
@@ -45,7 +46,7 @@ export function AgentList(props: {
 		(path: string) => {
 			setFailure(undefined);
 			server
-				.call("session.stopSubagent", { session, agent: path })
+				.call("session.abort", { session, conversation: `agent:${path}` })
 				.catch((error: unknown) => setFailure(messages.couldntStop(errorText(error))));
 		},
 		[server, session],
@@ -122,12 +123,16 @@ const AgentRow = memo(function AgentRow(props: {
 	const { agent, model, onOpen, stop } = props;
 	const { id, description, status } = agent;
 	const running = status === "running";
+	// Its model by the name the picker gives it, once the models are read; until then as the session records it.
+	const [provider = "", ...rest] = (agent.model ?? "").split("/");
+	const named = useModelName(provider, rest.join("/"));
+	const modelWords = named === rest.join("/") ? model : named;
 	return (
 		<li className={styles.row} data-subagents-row={id} data-subagents-state={status}>
 			<button className={styles.open} onClick={() => onOpen(id)} type="button">
 				<span className={styles.name}>
 					<span className={styles.cut}>{description}</span>
-					<span className={styles.kind}>{model === undefined ? agent.type : `${agent.type} · ${model}`}</span>
+					<span className={styles.kind}>{model === undefined ? agent.type : `${agent.type} · ${modelWords}`}</span>
 				</span>
 				<span className={styles.when}>
 					{running ? <WorkingMark working /> : null}

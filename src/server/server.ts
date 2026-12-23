@@ -16,7 +16,7 @@ import { answer } from "./dispatch.ts";
 import { handlers } from "./handlers.ts";
 import type { Host } from "./host.ts";
 import { Hosts } from "./hosts.ts";
-import { hasCookie, isOwnHost, type Site, serve } from "./http.ts";
+import { hasCookie, isOwnHost, offersToken, type Site, serve } from "./http.ts";
 import { Logins } from "./logins.ts";
 import { defaultAfterSignIn } from "./models.ts";
 import { type Page, pageOf, push } from "./page.ts";
@@ -143,10 +143,12 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 	http.on("upgrade", (request, socket, head) => {
 		const { origin } = request.headers;
 		// A browser names the page that opens a socket; only this server's own page may. Other programs name none.
+		// The cookie alone opens nothing: every other server on this machine is sent it too (http.ts).
 		const allowed =
 			request.url === "/ws" &&
 			isOwnHost(request, site) &&
 			hasCookie(request, site) &&
+			offersToken(request, site) &&
 			(!origin || origins.includes(origin));
 		if (!allowed) {
 			// A client that leaves before it read the refusal is no failure of the server's.

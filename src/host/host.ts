@@ -43,6 +43,7 @@ import type {
 import { watchBranch } from "./git.ts";
 import { Held, type HeldMessage } from "./held.ts";
 import { ownMethods } from "./methods.ts";
+import { OtherWriter } from "./other-writer.ts";
 import { applyHttpSettings } from "./pi-internal.ts";
 import { type QueueKind, removeQueued } from "./queue.ts";
 import { Requests } from "./requests.ts";
@@ -66,6 +67,9 @@ const AT_REST: Activity = {
 
 /** The id of the request being answered, for what happens on its behalf. */
 const answering = new AsyncLocalStorage<number>();
+
+const WRITTEN_ELSEWHERE =
+	"This session is also open somewhere else: in pi in a terminal, or in another pi-gui. Each writes to the same file without seeing what the other adds, so the conversation can split in two. Close it in one of them.";
 
 /** Messages that were queued: pi's two queues as texts. */
 type Queue = SessionState["queue"];
@@ -96,6 +100,7 @@ export class Host implements HostContext {
 	private announced = 0;
 	/** Whether the session's file exists yet: pi writes it with the first message. */
 	private written = false;
+	private otherWriter = new OtherWriter(undefined, 0);
 	private flushing = false;
 	private snapshotDue = false;
 	/** Whether the last run ended in an error. */
@@ -175,6 +180,7 @@ export class Host implements HostContext {
 		this.sessionId = session.sessionId;
 		this.announced = session.sessionManager.getEntryCount();
 		this.written = session.sessionFile !== undefined && existsSync(session.sessionFile);
+		this.otherWriter = new OtherWriter(session.sessionFile, this.announced);
 		this.failed = false;
 		this.held.clear();
 		this.toolCalls.clear();
@@ -425,6 +431,7 @@ export class Host implements HostContext {
 		const manager = session.sessionManager;
 		// Entries that came without an event, and tools of MCP servers that connected since, are caught up on first.
 		this.flush();
+		this.lookForOtherWriter();
 		this.patchState({ tools: readTools(session) });
 		const streaming = session.state.streamingMessage;
 		return {
@@ -632,6 +639,7 @@ export class Host implements HostContext {
 			}
 			this.announced = count;
 			this.written ||= session.sessionFile !== undefined && existsSync(session.sessionFile);
+			this.lookForOtherWriter();
 			this.patchState({ stats: session.getSessionStats(), ...readModel(session) });
 			this.report();
 		}
@@ -639,6 +647,13 @@ export class Host implements HostContext {
 			this.snapshotDue = false;
 			this.emit({ type: "snapshot", snapshot: this.snapshot() });
 		}
+	}
+
+	/** Say, once, that the session's file is written to from elsewhere too. Looked for when the session writes and when a page opens it. */
+	private lookForOtherWriter(): void {
+		const { sessionFile, sessionManager } = this.session;
+		if (this.otherWriter.wrote(sessionFile, sessionManager.getEntryCount()))
+			this.diagnose([{ level: "warning", message: WRITTEN_ELSEWHERE, detail: undefined }]);
 	}
 
 	private status(): NonNullable<SessionSummary["status"]> {

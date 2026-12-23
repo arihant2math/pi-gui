@@ -113,8 +113,7 @@ test("a folder's resources are what pi would load there, each with where it come
 		of("append-system-prompt").map(({ name, source }) => [name, source]),
 		[["APPEND_SYSTEM.md", { from: "person" }]],
 	);
-	// The person's `~/.agents/skills` load whatever the pi folder is, so only this test's skill is looked at.
-	const deploy = of("skill").filter(({ name }) => name === "deploy");
+	const deploy = of("skill");
 	const mine = join(server.workDir, ".pi", "skills", "deploy", "SKILL.md");
 	assert.deepEqual(
 		deploy.map(({ path, description, source }) => [path, description, source]),

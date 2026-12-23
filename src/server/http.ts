@@ -1,8 +1,12 @@
-// What the server answers over HTTP: the built page, and the images sessions refer to. All of it sits behind the
-// token, which the launch URL carries once and a cookie carries afterwards, and is answered only to a request that
-// names the server by its own address, to a page of its own.
+// What the server answers over HTTP: the built page, and the images sessions refer to. All of it is answered only to a
+// request that names the server by its own address, to a page of its own, and sits behind the token of the launch URL.
+//
+// The token goes two ways from the launch URL. A cookie made from it, from which it cannot be read back, lets the
+// browser load the page. Browsers send a cookie to every server on this machine, whatever its port, so a cookie opens
+// no socket: for that the page offers the token itself, which the launch page left in the storage of this origin
+// alone (`LAUNCH`), where no other server's page reads it.
 
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -16,7 +20,7 @@ export interface Site {
 	/** The addresses the server is opened at: `http://127.0.0.1:<port>` and `http://localhost:<port>`. */
 	origins: string[];
 	token: string;
-	/** The cookie that carries the token; named after the port, since cookies are not kept apart by port. */
+	/** The cookie's name, after the port: cookies are not kept apart by port. Its value is `cookieOf(token)`. */
 	cookie: string;
 	/** The data of an image a session's entry refers to. */
 	blob(session: string, blob: string): Promise<{ mimeType: string; data: string }>;
@@ -69,10 +73,28 @@ function same(a: string, b: string): boolean {
 	return left.length === right.length && timingSafeEqual(left, right);
 }
 
+/** What the launch page runs: it keeps the token for the page's socket and goes on to the page, at `to` when given. */
+const LAUNCH = `const asked = new URLSearchParams(location.search);
+localStorage.setItem("pi-gui.token", asked.get("token"));
+const to = asked.get("to") ?? "/";
+location.replace(to.startsWith("/") && !to.startsWith("//") ? to : "/");
+`;
+
+/** The cookie's value for a token. */
+function cookieOf(token: string): string {
+	return createHash("sha256").update(token).digest("base64url");
+}
+
 /** Whether a request carries the token's cookie. */
 export function hasCookie(request: IncomingMessage, site: Site): boolean {
 	const cookies = request.headers.cookie?.split(";").map((cookie) => cookie.trim()) ?? [];
-	return cookies.some((cookie) => same(cookie, `${site.cookie}=${site.token}`));
+	return cookies.some((cookie) => same(cookie, `${site.cookie}=${cookieOf(site.token)}`));
+}
+
+/** Whether a socket's opening offers the token itself, as the protocol it would speak. */
+export function offersToken(request: IncomingMessage, site: Site): boolean {
+	const offered = request.headers["sec-websocket-protocol"]?.split(",") ?? [];
+	return offered.some((protocol) => same(protocol.trim(), site.token));
 }
 
 /**
@@ -115,11 +137,21 @@ export async function serve(site: Site, request: IncomingMessage, response: Serv
 	if (!url) return refuse(response, 400, "That address can't be read.");
 	const given = url.searchParams.get("token");
 	if (url.pathname === "/" && given !== null && same(given, site.token)) {
-		const cookie = `${site.cookie}=${site.token}; HttpOnly; SameSite=Strict; Path=/`;
-		response.writeHead(302, { Location: "/", "Set-Cookie": cookie, "Cache-Control": "no-store" }).end();
+		response
+			.writeHead(200, {
+				"Content-Type": "text/html; charset=utf-8",
+				"Set-Cookie": `${site.cookie}=${cookieOf(site.token)}; HttpOnly; SameSite=Strict; Path=/`,
+				"Cache-Control": "no-store",
+				"Content-Security-Policy": "default-src 'none'; script-src 'self'",
+			})
+			.end('<!doctype html><script src="/launch.js"></script>');
 		return;
 	}
 	if (!hasCookie(request, site)) return refuse(response, 401, "Open pi-gui with the link it printed when it started.");
+	if (url.pathname === "/launch.js") {
+		response.writeHead(200, { "Content-Type": types[".js"], "Cache-Control": "no-store" }).end(LAUNCH);
+		return;
+	}
 
 	let path: string;
 	try {

@@ -165,7 +165,6 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 
 	const note = spec.worktree ? await settleWorktree(spec.worktree) : "";
 	run.endedAt = Date.now();
-	run.usage = usage;
 	agents.finish(id, error);
 	if (error !== undefined) {
 		run.status = "failed";
@@ -178,7 +177,6 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 	let text = lastText || "(the agent finished without a final message)";
 	if (note) text += `\n\n${note}`;
 	run.status = "completed";
-	run.resultPreview = text.slice(0, 2000);
 	return {
 		content: [
 			{

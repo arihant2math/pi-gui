@@ -18,6 +18,7 @@ import {
 } from "react";
 import type { SessionEntry } from "../../protocol/session.ts";
 import { useCommand } from "../commands/commands.ts";
+import { isImeKey } from "../commands/key-events.ts";
 import { isKeyOf } from "../conversation/index.ts";
 import { errorText } from "../notices/notices.ts";
 import { definePane, type PaneProps } from "../panes/panes.ts";
@@ -244,7 +245,7 @@ const Tree = memo(function Tree(props: {
 	}, [cursor, went, shown, filter]);
 
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-		if (event.nativeEvent.isComposing || event.defaultPrevented) return;
+		if (isImeKey(event.nativeEvent) || event.defaultPrevented) return;
 		// A field inside a row (a label being edited) and what a row asks take their own keys, a row's button its press.
 		const target = event.target as Element;
 		if (target.closest("input, textarea, [data-tree-aside]") !== null) return;
@@ -297,7 +298,7 @@ const Tree = memo(function Tree(props: {
 		}
 	};
 	const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
-		if (event.nativeEvent.isComposing) return;
+		if (isImeKey(event.nativeEvent)) return;
 		const count = rows.rows.length;
 		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 			event.preventDefault();

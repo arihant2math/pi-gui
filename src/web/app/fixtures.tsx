@@ -2,7 +2,7 @@
 // that failed, problems as it started), an address with nothing at it, and the connection's states.
 
 import type { SessionSnapshot } from "../../protocol/session.ts";
-import { conversationFixtures } from "../conversation/index.ts";
+import { conversationFixtures } from "../conversation/fixtures/index.ts";
 import { type Answers, type FakeServer, fails } from "../fixtures/fake-server.ts";
 import { defineFixture } from "../fixtures/fixtures.ts";
 import { fewProjects, session } from "../fixtures/sessions.ts";

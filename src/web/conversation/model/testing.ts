@@ -31,10 +31,7 @@ export function restingState(): SessionState {
 		scopedModels: [],
 		activity: { running: false, compacting: undefined, summarizingBranch: false, retry: undefined, bash: false },
 		queue: { steering: [], followUp: [] },
-		steeringMode: "one-at-a-time",
-		followUpMode: "one-at-a-time",
 		autoCompaction: true,
-		autoRetry: true,
 		stats: {
 			sessionFile: undefined,
 			sessionId: "s",

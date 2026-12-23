@@ -36,7 +36,7 @@ test("a patch reads into its files' numbered lines", () => {
 				"+10 \t\ttotal += value;",
 				"+11 \t}",
 				" 12 \treturn total;",
-				" ...",
+				" …",
 				"-40 // old",
 				"+41 // new",
 				" 42 }",

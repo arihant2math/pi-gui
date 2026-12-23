@@ -40,7 +40,7 @@ const ToggleNamed = defineCommand({ id: "app.session.toggleNamedFilter", title: 
 const TogglePaths = defineCommand({ id: "app.session.togglePath", title: messages.togglePaths });
 const Rename = defineCommand({ id: "app.session.rename", title: messages.renameSession });
 const Delete = defineCommand({ id: "app.session.delete", title: messages.deleteHighlighted });
-const DeleteWhenEmpty = defineCommand({ id: "app.session.deleteNoninvasive", title: messages.deleteHighlighted });
+const DeleteWhenEmpty = defineCommand({ id: "app.session.deleteNoninvasive", title: messages.deleteWhenEmpty });
 
 type Scope = ListOptions["scope"];
 

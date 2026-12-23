@@ -121,7 +121,7 @@ function Stop({ session, path }: { readonly session: string; readonly path: stri
 		setPending(true);
 		setFailure(undefined);
 		server
-			.call("session.stopSubagent", { session, agent: path })
+			.call("session.abort", { session, conversation: `agent:${path}` })
 			.catch((error: unknown) => setFailure(messages.couldntStop(errorText(error))))
 			.finally(() => setPending(false));
 	};

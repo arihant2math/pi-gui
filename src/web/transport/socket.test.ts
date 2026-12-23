@@ -20,7 +20,8 @@ test("a call before the first connection waits for it; one while the connection 
 			this.sent.push(data);
 		}
 	}
-	Object.assign(globalThis, { WebSocket: FakeSocket, fetch: async () => ({ status: 200 }) });
+	const localStorage = { getItem: () => "the-token" };
+	Object.assign(globalThis, { WebSocket: FakeSocket, localStorage, fetch: async () => ({ status: 200 }) });
 	const server = connect("ws://pi/ws");
 	const [socket] = sockets as [FakeSocket];
 	const early = server.call("global.info", null);

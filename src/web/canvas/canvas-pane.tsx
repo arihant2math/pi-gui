@@ -62,7 +62,7 @@ function Remove({ canvas, session }: { canvas: Canvas; session: string }) {
 				text={messages.removeText}
 				title={messages.removeTitle(canvas.title)}
 				trigger={
-					<Button className={styles.remove} data-canvas-remove="" density="compact" hierarchy="tertiary">
+					<Button data-canvas-remove="" density="compact" hierarchy="tertiary">
 						{messages.remove}
 					</Button>
 				}

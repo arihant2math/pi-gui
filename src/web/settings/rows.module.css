@@ -69,6 +69,16 @@
 	grid-template-columns: fit-content(70%) minmax(0, 1fr);
 }
 
+/* A label with a line under it wraps, and a value can't: beside one the value is as wide as it is, up to half the
+ * row. */
+.row:has(> .labelLines):has(> .end:not([data-control])) {
+	grid-template-columns: minmax(0, 1fr) fit-content(50%);
+}
+
+.row:not([data-iconless]):has(> .labelLines):has(> .end:not([data-control])) {
+	grid-template-columns: var(--semantic-dimension-size-icon) minmax(0, 1fr) fit-content(50%);
+}
+
 /* A text row's text takes the row, the › after it. */
 .row[data-text] {
 	grid-template-columns: minmax(0, 1fr) max-content;
@@ -188,6 +198,14 @@ a.row {
 /* A control at the end keeps its focus ring: nothing of it is cut. */
 .end[data-control] {
 	overflow: visible;
+}
+
+/* A row's buttons as its control (a provider's, a server's sign-in): from the end, wrapping where they don't fit. */
+.acts {
+	display: inline-flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-x-small);
 }
 
 /* A choice's values stay whole words; where they don't fit on one line they wrap as values. */

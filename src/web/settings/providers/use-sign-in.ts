@@ -61,32 +61,42 @@ export function useSignIn(openPage: (url: string) => boolean): SignInControl {
 	// The section left while a sign-in went on: nobody is there to answer it.
 	useEffect(() => giveUp, [giveUp]);
 
-	const fail = (error: unknown) =>
-		setState((now) =>
-			now?.flow === undefined
-				? now
-				: { ...now, flow: { ...now.flow, phase: "failed", prompts: [], error: errorText(error) } },
-		);
+	const fail = useCallback(
+		(error: unknown) =>
+			setState((now) =>
+				now?.flow === undefined
+					? now
+					: { ...now, flow: { ...now.flow, phase: "failed", prompts: [], error: errorText(error) } },
+			),
+		[],
+	);
 
-	const start = (provider: ProviderInfo, method: Method) => {
-		giveUp();
-		const { started } = following.current;
-		setState({ provider, method, flow: STARTED, pageOpened: false });
-		server.call("global.login", { provider: provider.id, method }).then(({ flow }) => {
-			if (following.current.started === started) following.current.flow = flow;
-			// The sheet closed, or began another, before this one had its id.
-			else server.call("global.loginCancel", { flow }).catch(() => {});
-		}, fail);
-	};
-
-	return {
-		state,
-		start,
-		open: (provider, choose = false) => {
+	const start = useCallback(
+		(provider: ProviderInfo, method: Method) => {
+			giveUp();
+			const { started } = following.current;
+			setState({ provider, method, flow: STARTED, pageOpened: false });
+			server.call("global.login", { provider: provider.id, method }).then(({ flow }) => {
+				if (following.current.started === started) following.current.flow = flow;
+				// The sheet closed, or began another, before this one had its id.
+				else server.call("global.loginCancel", { flow }).catch(() => {});
+			}, fail);
+		},
+		[server, giveUp, fail],
+	);
+	const open = useCallback(
+		(provider: ProviderInfo, choose = false) => {
 			const [only, ...others] = provider.methods;
 			if (only !== undefined && others.length === 0 && !choose) start(provider, only);
 			else setState({ provider, method: undefined, flow: undefined, pageOpened: false });
 		},
+		[start],
+	);
+
+	return {
+		state,
+		start,
+		open,
 		answer: (id, value) => {
 			const { flow } = following.current;
 			if (flow === undefined) return;

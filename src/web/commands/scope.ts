@@ -25,7 +25,8 @@ export interface Scope {
 export const ScopeContext = createContext<Scope | undefined>(undefined);
 
 const byElement = new WeakMap<Element, Scope>();
-const openModals: Scope[] = [];
+/** The modal scopes in the page, newest last, each with its element: one kept mounted while closed is `hidden`. */
+const modals: { scope: Scope; element: Element }[] = [];
 let preferred: Scope | undefined;
 
 /** A scope under the one this component renders in, and the ref that marks its element. */
@@ -40,10 +41,11 @@ export function useScope(options?: { modal?: boolean; preferred?: boolean }): {
 		(element: Element | null) => {
 			if (element === null) return () => {};
 			byElement.set(element, scope);
-			if (modal) openModals.push(scope);
+			const mine = { scope, element };
+			if (modal) modals.push(mine);
 			return () => {
 				byElement.delete(element);
-				if (modal) openModals.splice(openModals.indexOf(scope), 1);
+				if (modal) modals.splice(modals.indexOf(mine), 1);
 			};
 		},
 		[scope, modal],
@@ -88,7 +90,7 @@ export function CommandScope({
 export function scopeChain(focused: Element | null): (Scope | undefined)[] {
 	let start: Scope | undefined;
 	for (let at = focused; at !== null && start === undefined; at = at.parentElement) start = byElement.get(at);
-	const top = openModals.at(-1);
+	const top = modals.findLast(({ element }) => !(element instanceof HTMLElement && element.hidden))?.scope;
 	if (top !== undefined && !within(start, top)) start = top;
 	start ??= preferred;
 	const chain: (Scope | undefined)[] = [];

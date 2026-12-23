@@ -101,8 +101,8 @@ test("an extension's question reaches the person and takes the answer", async ()
 });
 
 test("an extension's shortcut runs, coloured by pi's theme setting as it is and as it becomes", async () => {
-	const settings = (agentDir: string, theme: string, steeringMode = "one-at-a-time") =>
-		writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ ...PACKAGES, theme, steeringMode }));
+	const settings = (agentDir: string, theme: string, enabled = true) =>
+		writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ ...PACKAGES, theme, compaction: { enabled } }));
 	const host = await startHost({
 		prepare: ({ agentDir }) => {
 			installExtension(agentDir);
@@ -120,9 +120,9 @@ test("an extension's shortcut runs, coloured by pi's theme setting as it is and 
 		assert.ok(light, "a named theme has colours of its own");
 
 		// The other setting only tells when the host has read the file again.
-		settings(host.agentDir, "dark", "all");
+		settings(host.agentDir, "dark", false);
 		host.changed("settings");
-		await host.until((event) => event.type === "state" && event.patch.steeringMode === "all");
+		await host.until((event) => event.type === "state" && event.patch.autoCompaction === false);
 		await host.request("session.shortcut", { key: "ctrl+shift+y" });
 		const dark = (await nextStatus(host))?.html.match(colour)?.[1];
 		assert.ok(dark && dark !== light);

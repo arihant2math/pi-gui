@@ -125,7 +125,7 @@
 }
 
 /* A program's blinking cursor blinks while its terminal has the keys, and stands still for a person who asked for
-   less motion. */
+   less motion. 1.2s: a terminal's own blink rate, no token of Elanor's. */
 @media (prefers-reduced-motion: no-preference) {
 	.screen:focus-within .cursor[data-blinks] {
 		animation: blink 1.2s steps(1, end) infinite;

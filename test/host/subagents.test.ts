@@ -76,8 +76,8 @@ test("an agent runs in a host of its own: its report comes back, its events and 
 		]);
 		assert.match(id, /^a[0-9a-z]{6}$/);
 		assert.deepEqual(
-			[details.agentType, details.status, details.toolCalls, details.lastAction, details.resultPreview],
-			["explore", "completed", 1, "bash echo from-the-agent", "The folder is empty."],
+			[details.agentType, details.status, details.toolCalls, details.lastAction],
+			["explore", "completed", 1, "bash echo from-the-agent"],
 		);
 
 		// Its conversation: every event of its host, in order, under its own name.
@@ -438,7 +438,7 @@ test("a running agent is stopped, and says so", async () => {
 		assert.equal(live.seq, eventsOf(host, conversation).length, "numbered as the events passed on so far");
 		assert.equal((await host.request("session.snapshot", {})).state.subagents[0].status, "running");
 
-		await host.request("session.stopSubagent", { agent: id });
+		await host.request("session.abort", { conversation });
 		const ended = await host.agent("tool_execution_end");
 		await host.agent("agent_settled");
 		const { content, details } = ended.result as Result;
@@ -459,7 +459,7 @@ test("a running agent is stopped, and says so", async () => {
 		// The page is told how the conversation stands now that its host is gone.
 		const last = eventsOf(host, conversation).at(-1);
 		assert.ok(last?.type === "snapshot" && !last.snapshot.live && !last.snapshot.state.activity.running);
-		await assert.rejects(host.request("session.stopSubagent", { agent: id }), /That subagent isn't running\./);
+		await assert.rejects(host.request("session.abort", { conversation }), /That subagent isn't running\./);
 	} finally {
 		await host.stop();
 	}

@@ -11,11 +11,11 @@
 
 import { ArrowBackIcon } from "@earendil-works/elanor-icons-react/arrow-back";
 import { CloseIcon } from "@earendil-works/elanor-icons-react/close";
-import { Drawer, Heading, IconButton, Modal, SideNavigation } from "@earendil-works/elanor-react";
+import { Heading, IconButton, SideNavigation } from "@earendil-works/elanor-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { hrefOf, type Route, type Router, usePlace, useRouter } from "../app/router.ts";
 import { ViewBoundary } from "../app/view-boundary.tsx";
-import { ScopeContext, useScope } from "../commands/scope.ts";
+import { Drawer, Modal } from "../kit/overlays.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { messages } from "./messages.ts";
 import { RowHeading, RowList, ValueRow } from "./rows.tsx";
@@ -61,8 +61,6 @@ function DesktopSettings({ groups, shown, route, router }: FormProps) {
 	const heading = useId();
 	// The chosen section's link: the focus goes there as the modal opens (also after a reload on a section).
 	const active = useRef<HTMLAnchorElement>(null);
-	// A modal command scope on its popup: a key pressed inside never runs a command of the screen under it.
-	const { scope, ref } = useScope({ modal: true });
 	const links = (sections: SettingsSection[]) => (
 		<SideNavigation.List>
 			{sections.map((section) => (
@@ -89,47 +87,41 @@ function DesktopSettings({ groups, shown, route, router }: FormProps) {
 			<Modal.Portal>
 				<Modal.Backdrop variant="blur" />
 				<Modal.Viewport>
-					<Modal.Popup className={styles.modal} data-settings="modal" initialFocus={active} ref={ref}>
-						<ScopeContext value={scope}>
-							<div className={styles.nav}>
-								<Modal.Title className={styles.title}>{messages.settings}</Modal.Title>
-								<SideNavigation.Root aria-label={messages.sections}>
-									{groups.map((group) =>
-										group.heading === undefined ? (
-											// The unnamed group's room below it, as a named group's.
-											<SideNavigation.Group key="">{links(group.sections)}</SideNavigation.Group>
-										) : (
-											<SideNavigation.Group key={group.heading}>
-												<SideNavigation.GroupLabel>{group.heading}</SideNavigation.GroupLabel>
-												{links(group.sections)}
-											</SideNavigation.Group>
-										),
-									)}
-								</SideNavigation.Root>
-							</div>
-							{/* A section of its own scroll, at its top when another is chosen. */}
-							<div className={styles.pane} key={shown?.id}>
-								<div className={styles.paneHead}>
-									{shown === undefined ? null : (
-										<Heading className={styles.sectionTitle} id={heading} level={3}>
-											{shown.title}
-										</Heading>
-									)}
-									<Modal.Close render={<IconButton aria-label={messages.close} density="default" />}>
-										<CloseIcon />
-									</Modal.Close>
-								</div>
-								{shown === undefined ? null : (
-									<section
-										aria-labelledby={heading}
-										className={styles.paneBody}
-										data-settings-section={shown.id}
-									>
-										<Body section={shown} />
-									</section>
+					<Modal.Popup className={styles.modal} data-settings="modal" initialFocus={active}>
+						<div className={styles.nav}>
+							<Modal.Title className={styles.title}>{messages.settings}</Modal.Title>
+							<SideNavigation.Root aria-label={messages.sections}>
+								{groups.map((group) =>
+									group.heading === undefined ? (
+										// The unnamed group's room below it, as a named group's.
+										<SideNavigation.Group key="">{links(group.sections)}</SideNavigation.Group>
+									) : (
+										<SideNavigation.Group key={group.heading}>
+											<SideNavigation.GroupLabel>{group.heading}</SideNavigation.GroupLabel>
+											{links(group.sections)}
+										</SideNavigation.Group>
+									),
 								)}
+							</SideNavigation.Root>
+						</div>
+						{/* A section of its own scroll, at its top when another is chosen. */}
+						<div className={styles.pane} key={shown?.id}>
+							<div className={styles.paneHead}>
+								{shown === undefined ? null : (
+									<Heading className={styles.sectionTitle} id={heading} level={3}>
+										{shown.title}
+									</Heading>
+								)}
+								<Modal.Close render={<IconButton aria-label={messages.close} density="default" />}>
+									<CloseIcon />
+								</Modal.Close>
 							</div>
-						</ScopeContext>
+							{shown === undefined ? null : (
+								<section aria-labelledby={heading} className={styles.paneBody} data-settings-section={shown.id}>
+									<Body section={shown} />
+								</section>
+							)}
+						</div>
 					</Modal.Popup>
 				</Modal.Viewport>
 			</Modal.Portal>
@@ -146,7 +138,6 @@ function PhoneSettings({ groups, shown, route, router }: FormProps) {
 	// Which way the page shown came: deeper (from the end), back (from under), or not moving (the sheet opened).
 	const [motion, setMotion] = useState<{ depth: number; way: "on" | "back" | "still" }>({ depth, way: "still" });
 	if (motion.depth !== depth) setMotion({ depth, way: depth > motion.depth ? "on" : "back" });
-	const { scope, ref } = useScope({ modal: true });
 	return (
 		<Drawer.Root
 			onOpenChange={(open) => {
@@ -157,50 +148,48 @@ function PhoneSettings({ groups, shown, route, router }: FormProps) {
 			<Drawer.Portal>
 				<Drawer.Backdrop />
 				<Drawer.Viewport>
-					<Drawer.Popup className={styles.sheet} data-settings="sheet" ref={ref}>
-						<ScopeContext value={scope}>
-							<div className={styles.sheetBar}>
-								{shown === undefined ? null : (
-									<IconButton
-										aria-label={messages.back}
-										className={styles.touch}
-										onClick={() => router.go(hrefOf(route, ""))}
-									>
-										<ArrowBackIcon />
-									</IconButton>
-								)}
-								<Drawer.Title className={styles.sheetTitle}>{shown?.title ?? messages.settings}</Drawer.Title>
-								<Drawer.Close render={<IconButton aria-label={messages.close} className={styles.touch} />}>
-									<CloseIcon />
-								</Drawer.Close>
-							</div>
-							<div
-								className={styles.page}
-								data-motion={motion.way}
-								data-settings-section={shown?.id ?? ""}
-								key={shown?.id ?? ""}
-							>
-								{shown === undefined ? (
-									groups.map((group) => (
-										<section key={group.heading ?? ""}>
-											{group.heading === undefined ? null : <RowHeading>{group.heading}</RowHeading>}
-											<RowList>
-												{group.sections.map((section) => (
-													<ValueRow
-														href={hrefOf(route, section.id)}
-														Icon={section.icon}
-														key={section.id}
-														label={section.title}
-													/>
-												))}
-											</RowList>
-										</section>
-									))
-								) : (
-									<Body section={shown} />
-								)}
-							</div>
-						</ScopeContext>
+					<Drawer.Popup className={styles.sheet} data-settings="sheet">
+						<div className={styles.sheetBar}>
+							{shown === undefined ? null : (
+								<IconButton
+									aria-label={messages.back}
+									className={styles.touch}
+									onClick={() => router.go(hrefOf(route, ""))}
+								>
+									<ArrowBackIcon />
+								</IconButton>
+							)}
+							<Drawer.Title className={styles.sheetTitle}>{shown?.title ?? messages.settings}</Drawer.Title>
+							<Drawer.Close render={<IconButton aria-label={messages.close} className={styles.touch} />}>
+								<CloseIcon />
+							</Drawer.Close>
+						</div>
+						<div
+							className={styles.page}
+							data-motion={motion.way}
+							data-settings-section={shown?.id ?? ""}
+							key={shown?.id ?? ""}
+						>
+							{shown === undefined ? (
+								groups.map((group) => (
+									<section key={group.heading ?? ""}>
+										{group.heading === undefined ? null : <RowHeading>{group.heading}</RowHeading>}
+										<RowList>
+											{group.sections.map((section) => (
+												<ValueRow
+													href={hrefOf(route, section.id)}
+													Icon={section.icon}
+													key={section.id}
+													label={section.title}
+												/>
+											))}
+										</RowList>
+									</section>
+								))
+							) : (
+								<Body section={shown} />
+							)}
+						</div>
 					</Drawer.Popup>
 				</Drawer.Viewport>
 			</Drawer.Portal>

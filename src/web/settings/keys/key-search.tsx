@@ -8,7 +8,7 @@
 import { KeyboardIcon } from "@earendil-works/elanor-icons-react/keyboard";
 import { IconButton } from "@earendil-works/elanor-react";
 import { type KeyboardEvent, useRef } from "react";
-import { isModifierKey, keyLabel, pressedOf, pressedStep } from "../../commands/key-events.ts";
+import { isImeKey, isModifierKey, keyLabel, pressedOf, pressedStep } from "../../commands/key-events.ts";
 import { SearchField } from "../rows.tsx";
 import type { KeySearch } from "./key-rows.ts";
 import styles from "./keys.module.css";
@@ -33,7 +33,7 @@ export function KeySearchField({
 	const byKey = search.kind === "press";
 	const record = (event: KeyboardEvent) => {
 		const native = event.nativeEvent;
-		if (native.isComposing || isModifierKey(native.key) || native.key === "Tab") return;
+		if (isImeKey(native) || isModifierKey(native.key) || native.key === "Tab") return;
 		event.preventDefault();
 		event.stopPropagation();
 		const held = native.metaKey || native.ctrlKey || native.altKey || native.shiftKey;

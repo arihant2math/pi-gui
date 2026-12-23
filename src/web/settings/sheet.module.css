@@ -3,7 +3,7 @@
  * wants and never more than the window less the modals' margins (page.css); its title and the close button on one
  * line, the text scrolling under them, its foot fading out as a settings section's does. On a phone a sheet at the
  * window's height on the page's own colour, the title in its bar's middle and Close a touch target at the bar's end.
- * Elanor's tokens only.
+ * The head's line and the phone's sheet are the settings' own (settings-modal.module.css). Elanor's tokens only.
  */
 .modal.modal {
 	display: flex;
@@ -17,19 +17,11 @@
 		),
 		100%
 	);
+	/* At most as tall as the settings modal (settings-modal.module.css). */
 	max-block-size: min(44rem, calc(100dvh - 2 * var(--modal-margin-block)));
 	padding: 0;
 	overflow: hidden;
 	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
-}
-
-.head {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-medium);
-	padding-block-start: var(--semantic-dimension-space-padding-large);
-	padding-inline: var(--semantic-dimension-space-padding-xxx-large) var(--semantic-dimension-space-padding-large);
 }
 
 .title.title {
@@ -57,7 +49,7 @@
 	user-select: text;
 }
 
-/* On a phone the sheet, its bar, its title and Close are the settings' own (settings-modal.module.css). */
+/* On a phone the text starts at the bar's inset. */
 .drawer .text {
 	padding-inline: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
 }

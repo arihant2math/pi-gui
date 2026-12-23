@@ -14,6 +14,7 @@
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-xx-small);
 	box-sizing: border-box;
+	/* 24rem: the field with a few words in it beside the count and the three buttons; Elanor has no width for a bar. */
 	inline-size: min(24rem, 100% - 2 * var(--semantic-dimension-space-padding-small));
 	padding: var(--semantic-dimension-space-padding-xx-small);
 	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);

@@ -49,6 +49,7 @@ const failed: Record<keyof ServerMethods, string> = {
 	"global.setMcpServer": "Couldn't change the MCP server.",
 	"global.resources": "Couldn't list the resources.",
 	"global.changelog": "Couldn't read the changelog.",
+	"global.changelogUnseen": "Couldn't read the changelog.",
 	"fs.folders": "Couldn't list that folder.",
 	"fs.find": "Couldn't search the files.",
 	"fs.recentFolders": "Couldn't list the recent folders.",

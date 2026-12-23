@@ -3,6 +3,7 @@
 
 import { Input } from "@earendil-works/elanor-react";
 import { useState } from "react";
+import { isImeKey } from "../commands/key-events.ts";
 import { messages } from "./messages.ts";
 import styles from "./tree.module.css";
 
@@ -27,7 +28,7 @@ export function LabelField({
 			onClick={(event) => event.stopPropagation()}
 			onFocus={(event) => event.currentTarget.select()}
 			onKeyDown={(event) => {
-				if (event.nativeEvent.isComposing) return;
+				if (isImeKey(event.nativeEvent)) return;
 				if (event.key === "Enter") {
 					event.preventDefault();
 					const next = value.trim();

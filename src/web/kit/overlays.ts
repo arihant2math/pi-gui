@@ -1,16 +1,20 @@
 // The popups the page draws (after Pi Roam's overlay wrappers, apps/roam/src/api/v1/web/overlay-wrappers.ts and
 // popup.ts): `Menu`, `ContextMenu` and `Popover` are Elanor's namespaces with two of the page's rules added. A root
 // closes when the page moves Back or Forward, so no popup follows onto the screen the page lands on; a popup is a
-// modal command scope, so a key pressed inside it never runs a command of the view under it. Use these everywhere,
-// never Elanor's directly.
+// modal command scope, so a key pressed inside it never runs a command of the view under it. `Modal` and `Drawer`
+// have the second rule alone: what opens one decides when it closes. Use these everywhere, never Elanor's directly.
 
 import {
 	type ContextMenuRootProps,
+	type DrawerPopupProps,
 	ContextMenu as ElanorContextMenu,
+	Drawer as ElanorDrawer,
 	Menu as ElanorMenu,
+	Modal as ElanorModal,
 	Popover as ElanorPopover,
 	type MenuPopupProps,
 	type MenuRootProps,
+	type ModalPopupProps,
 	type PopoverPopupProps,
 	type PopoverRootProps,
 } from "@earendil-works/elanor-react";
@@ -34,6 +38,18 @@ export const Popover: Omit<typeof ElanorPopover, "Root" | "Popup"> & {
 	Root: ComponentType<PopoverRootProps>;
 	Popup: ComponentType<PopoverPopupProps>;
 } = { ...ElanorPopover, Root: rootOf(ElanorPopover.Root), Popup: popupOf(ElanorPopover.Popup) };
+
+/** Elanor's `Modal`, its popup a modal command scope. */
+export const Modal: Omit<typeof ElanorModal, "Popup"> & { Popup: ComponentType<ModalPopupProps> } = {
+	...ElanorModal,
+	Popup: popupOf(ElanorModal.Popup),
+};
+
+/** Elanor's `Drawer`, its popup a modal command scope. */
+export const Drawer: Omit<typeof ElanorDrawer, "Popup"> & { Popup: ComponentType<DrawerPopupProps> } = {
+	...ElanorDrawer,
+	Popup: popupOf(ElanorDrawer.Popup),
+};
 
 type Actions = { close: () => void; unmount: () => void };
 

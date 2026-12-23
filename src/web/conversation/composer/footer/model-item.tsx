@@ -12,6 +12,7 @@ import type { ModelRef } from "../../../../protocol/session.ts";
 import { ErrorLine } from "../../../kit/error-line.tsx";
 import { useModelDefaults } from "../../../models/defaults.ts";
 import { errorText } from "../../../notices/notices.ts";
+import { type Models, useModels } from "../../../stores/models.ts";
 import { useServer } from "../../../transport/server.ts";
 import { useFooterHost } from "../footer-host.ts";
 import { defineFooterItem, type FooterItemProps } from "../footer-items.ts";
@@ -26,7 +27,6 @@ import {
 	modelKey,
 	rankedModels,
 } from "./model-list.ts";
-import { type Models, useModels } from "./models.ts";
 import { useReturnFocus } from "./return-focus.ts";
 
 const NO_ITEMS: readonly never[] = [];
@@ -128,6 +128,8 @@ export const PickModel = memo(function PickModel({
 				};
 	const selected = useMemo(() => all.find((each) => each.key === chosenKey) ?? null, [all, chosenKey]);
 	const routedName = routed === undefined || modelKey(routed) === chosenKey ? undefined : routed.name;
+	// A session read from its file knows its model by its id alone: the list has the name.
+	const chosenName = selected?.info.name ?? chosen?.name;
 	return (
 		<SearchableDropdown.Root
 			// Enter takes the first result while typing, until another is highlighted.
@@ -160,7 +162,7 @@ export const PickModel = memo(function PickModel({
 			value={selected}
 		>
 			<SearchableDropdown.Trigger
-				aria-label={chosen === undefined ? messages.chooseAModel : messages.modelName(chosen.name, routedName)}
+				aria-label={chosenName === undefined ? messages.chooseModel : messages.modelName(chosenName, routedName)}
 				className={styles.model}
 				data-model-picker="pick"
 				density="compact"
@@ -168,13 +170,13 @@ export const PickModel = memo(function PickModel({
 				ref={focus.trigger}
 				variant="ghost"
 			>
-				<span className={styles.name}>{chosen?.name ?? messages.chooseAModel}</span>
+				<span className={styles.name}>{chosenName ?? messages.chooseModel}</span>
 				{routedName === undefined ? null : <span className={styles.routed}>{messages.routedTo(routedName)}</span>}
 			</SearchableDropdown.Trigger>
 			<SearchableDropdown.Portal>
 				<SearchableDropdown.Positioner>
 					<SearchableDropdown.Popup
-						aria-label={messages.chooseAModel}
+						aria-label={messages.chooseModel}
 						data-model-list=""
 						finalFocus={focus.finalFocus}
 						initialFocus={asTap ? focus.popup : undefined}

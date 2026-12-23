@@ -3,7 +3,7 @@
 // the declared ones that have a handler where the focus is; a key runs the same handler. A command whose id is one of
 // pi's action ids (`app.session.new`) takes that action's keys from pi's `keybindings.json`.
 
-import { type ComponentType, use, useEffect, useRef, useSyncExternalStore } from "react";
+import { type ComponentType, use, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { appleDevice, keyLabel } from "./key-events.ts";
 import { type KeySteps, parseKey } from "./key-names.ts";
 import { type Scope, ScopeContext } from "./scope.ts";
@@ -46,7 +46,8 @@ export function declaredCommands(): Command[] {
 export function useCommand(command: Command, handler: CommandHandler | undefined): void {
 	const scope = use(ScopeContext);
 	const latest = useRef(handler);
-	useEffect(() => {
+	// With the commit, not after the paint: a key pressed in between runs the handler that was drawn.
+	useLayoutEffect(() => {
 		latest.current = handler;
 	});
 	const handled = handler !== undefined;

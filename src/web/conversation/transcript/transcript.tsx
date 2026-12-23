@@ -34,12 +34,13 @@ export function Transcript(props: { readonly state: ConversationState; readonly 
 	const drawn = useRef<readonly Row[]>([]);
 	const notices = useNoticeChoice(state, drawn);
 	const rows = useMemo(() => conversationRows(state, detail, kept, notices), [state, detail, kept, notices]);
-	useLayoutEffect(() => {
-		drawn.current = rows;
-	});
 	const [reveals] = useState(() => new Reveals(openedTexts(rows)));
 	// Before the rows render: an answer that came since the last render is written in from its first letter.
 	reveals.arrived(rows);
+	useLayoutEffect(() => {
+		drawn.current = rows;
+		reveals.drawn(rows);
+	});
 	useLayoutEffect(() => publishShown(session, conversation, { rows, cwd }), [session, conversation, rows, cwd]);
 	useLayoutEffect(() => () => unpublishShown(session, conversation), [session, conversation]);
 	const scroller = useRef<HTMLDivElement | null>(null);

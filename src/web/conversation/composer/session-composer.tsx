@@ -19,10 +19,12 @@ import {
 } from "react";
 import type { ConversationId } from "../../../protocol/session.ts";
 import { useCommand } from "../../commands/commands.ts";
+import { isImeKey } from "../../commands/key-events.ts";
 import type { Stored } from "../../kit/stored.ts";
 import { errorText } from "../../notices/notices.ts";
 import { offerText, signInOffer } from "../../settings/providers/auth-errors.ts";
 import { useSignInLink } from "../../settings/providers/wanted.ts";
+import { useModels } from "../../stores/models.ts";
 import { useServer } from "../../transport/server.ts";
 import { type ComposerHandle, useConversationPlace } from "../conversation-place.ts";
 import type { ConversationState } from "../model/state.ts";
@@ -32,7 +34,6 @@ import styles from "./composer.module.css";
 import { Dequeue, isKeyOf, Stop } from "./composer-keys.ts";
 import { ComposerRoot } from "./composer-root.tsx";
 import { conversationDraft, withInFront } from "./draft.ts";
-import { useModels } from "./footer/models.ts";
 import { ComposerFooter } from "./footer.tsx";
 import { type FooterHost, FooterHostContext, type ModelPickerHandle } from "./footer-host.ts";
 import { recallHistory } from "./history.ts";
@@ -326,8 +327,7 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 				onKeyDown={(event) => {
 					// An open list at the caret takes Escape first (it is handled on bubbling); an input method's Escape is
 					// its own.
-					const { isComposing, keyCode } = event.nativeEvent;
-					if (!isKeyOf(Stop, event) || isComposing || keyCode === 229 || event.defaultPrevented) return;
+					if (!isKeyOf(Stop, event) || isImeKey(event.nativeEvent) || event.defaultPrevented) return;
 					// A popup of the footer (the model's list) is the panel's child to React alone: its Escape closes it.
 					if (!event.currentTarget.contains(event.target as Node)) return;
 					if (stopping !== undefined) {

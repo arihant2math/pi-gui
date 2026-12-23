@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionEntry } from "../../protocol/session.ts";
-import { compactions, costByModel, showsBreakdown } from "./info-model.ts";
+import { compactions } from "../conversation/model/usage.ts";
+import { costByModel, showsBreakdown } from "./info-model.ts";
 
 function usage(tokens: number, cost: number) {
 	return { input: tokens, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: tokens, cost: { total: cost } };

@@ -13,7 +13,6 @@ function TranscriptSettings() {
 		<RowList>
 			<PickRow
 				label={messages.detail}
-				description={messages.detailHint}
 				options={DETAIL_LEVELS.map((level) => ({ value: String(level), label: messages.detailLevel(level) }))}
 				value={String(detail)}
 				onPick={(value) => detailPreference.write(Number(value) as Detail)}

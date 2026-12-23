@@ -38,7 +38,7 @@ function Page(props: {
 		"sessions.list": () => [session(id, main.cwd, 0, { name: "How the config is loaded" })],
 		"sessions.open": () => main,
 		"sessions.close": () => null,
-		"session.stopSubagent": () => null,
+		"session.abort": () => ({ steering: [], followUp: [] }),
 		"session.snapshot": ({ conversation = "main" }) => {
 			const answer = agents[conversation];
 			// A conversation with no answer here is on its way for good.

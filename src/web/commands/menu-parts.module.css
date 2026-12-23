@@ -82,10 +82,15 @@
 	display: none;
 }
 
-/* A phone's touch target: at least 48 px. */
+/* A phone's touch target: at least 48 px. Its row has no room for a hint beside a title: none, rather than a letter
+ * of one. */
 @media (width < 48rem) {
 	.row {
 		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+
+	.hint {
+		display: none;
 	}
 }
 

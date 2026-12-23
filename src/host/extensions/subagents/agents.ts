@@ -122,7 +122,7 @@ export class Agents {
 		const run = this.runs.get(id);
 		if (!run) throw new Error("That subagent isn't running.");
 		if (below.length === 0) run.stop();
-		else await run.request("session.stopSubagent", { agent: below.join("/") });
+		else await run.request("session.abort", { conversation: `agent:${below.join("/")}` });
 	}
 
 	private publish(): void {

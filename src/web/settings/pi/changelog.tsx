@@ -5,25 +5,35 @@
 
 import { Markdown, type MarkdownComponents, type MarkdownHeadingProps } from "@earendil-works/elanor-markdown/react";
 import { Heading } from "@earendil-works/elanor-react";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { Methods } from "../../../protocol/methods.ts";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { defineCommand, useCommand } from "../../commands/commands.ts";
 import { notify } from "../../notices/notices.ts";
+import { askInfo } from "../../stores/info.ts";
 import { useServer } from "../../transport/server.ts";
 import { LoadFailed, RowNote } from "../rows.tsx";
 import { Sheet } from "../sheet.tsx";
 import styles from "./changelog.module.css";
 import { messages } from "./messages.ts";
+import { usePiSettings } from "./pi-setting.ts";
 
-type Changelog = Methods["global.changelog"]["result"];
-
-// A version's heading is the largest in the sheet, a step under the sheet's own title; its parts' the smallest.
+// A version's heading is a step under the sheet's own title; its parts' ("Added", "Fixed") are quiet, as a group's
+// heading over rows is.
 function ChangelogHeading({ depth, children }: MarkdownHeadingProps) {
 	return (
-		<Heading level={depth <= 2 ? 3 : 4} size={depth <= 2 ? 5 : 6}>
+		<Heading className={depth <= 2 ? styles.version : styles.part} level={depth <= 2 ? 3 : 4} size={6}>
 			{children}
 		</Heading>
 	);
+}
+
+/** A version's heading as pi's changelog writes it: "## [1.10.0] - 2026-12-11". */
+const VERSION = /^(#{1,2}) \[([^\]]+)\] - (\d{4}-\d{2}-\d{2})$/gm;
+
+/** The changelog with each version's heading in people's words: the version, then its day. */
+function readable(markdown: string): string {
+	return markdown.replace(VERSION, (_line, marks: string, version: string, day: string) => {
+		return `${marks} ${messages.version(version, Date.parse(`${day}T12:00:00`))}`;
+	});
 }
 
 const COMPONENTS: Partial<MarkdownComponents> = { heading: ChangelogHeading };
@@ -55,57 +65,60 @@ export function ChangelogSheet() {
 		},
 		() => showing,
 	);
-	const [log, setLog] = useState<Changelog | "failed">();
+	// The notes new since the last version shown, with the version this pi is, once the look at the start found some.
+	const [unseen, setUnseen] = useState<{ notes: string; version: string }>();
+	// The whole changelog: long, so read only when the sheet shows it.
+	const [whole, setWhole] = useState<string | "failed">();
 	useCommand(WhatsNew, openChangelog);
 
 	useEffect(() => {
 		let gone = false;
-		const calls = [
-			server.call("global.changelog", null),
-			server.call("global.info", null),
-			server.call("global.settings", {}),
-		] as const;
-		Promise.all(calls).then(
-			([read, { piVersion }, { merged }]) => {
-				if (gone) return;
-				setLog(read);
-				if (read.recorded && read.unseen === undefined) return;
+		Promise.all([server.call("global.changelogUnseen", null), askInfo(server)]).then(
+			([read, { piVersion }]) => {
+				if (gone || (read.recorded && read.unseen === undefined)) return;
 				// Saved as pi saves it; a write that fails shows the notes again next time, no worse.
 				server
 					.call("global.setSetting", { key: "lastChangelogVersion", value: piVersion, scope: "global" })
 					.catch(() => {});
-				if (read.unseen === undefined) return;
-				if (merged.collapseChangelog !== true) show("unseen");
-				else
-					notify("info", messages.updatedTo(piVersion), {
-						actions: [{ label: messages.whatsNew, run: openChangelog }],
-					});
+				if (read.unseen !== undefined) setUnseen({ notes: read.unseen, version: piVersion });
 			},
-			// Asked again when the sheet opens.
+			// Nothing new is told this time.
 			() => {},
 		);
 		return () => {
 			gone = true;
 		};
 	}, [server]);
+	// New notes show by themselves once: as the sheet, or as one line where the person has them collapsed.
+	const settings = usePiSettings();
+	const told = useRef(false);
+	useEffect(() => {
+		if (unseen === undefined || settings === undefined || told.current) return;
+		told.current = true;
+		if (settings.collapseChangelog !== true) show("unseen");
+		else {
+			notify("info", messages.updatedTo(unseen.version), {
+				actions: [{ label: messages.whatsNew, run: openChangelog }],
+			});
+		}
+	}, [unseen, settings]);
 
 	const load = useCallback(() => {
-		setLog(undefined);
-		server.call("global.changelog", null).then(setLog, () => setLog("failed"));
+		setWhole(undefined);
+		server.call("global.changelog", null).then(
+			({ markdown }) => setWhole(markdown),
+			() => setWhole("failed"),
+		);
 	}, [server]);
-	// Opened with nothing to show (the look at the start failed, or is still out): asked again.
-	const wanted = open !== undefined && (log === undefined || log === "failed");
+	const wanted = open === "whole" && whole === undefined;
 	useEffect(() => {
 		if (wanted) load();
 	}, [wanted, load]);
 
-	const text =
-		log === undefined || log === "failed"
-			? undefined
-			: ((open === "unseen" ? log.unseen : undefined) ?? log.markdown);
+	const text = open === "unseen" ? unseen?.notes : whole === "failed" ? undefined : whole;
 	return (
 		<Sheet onClose={() => show(undefined)} open={open !== undefined} title={messages.whatsNew}>
-			{log === "failed" ? (
+			{open === "whole" && whole === "failed" ? (
 				<LoadFailed onRetry={load} text={messages.couldntLoadChangelog} />
 			) : text === undefined ? (
 				<RowNote>{messages.loading}</RowNote>
@@ -113,7 +126,7 @@ export function ChangelogSheet() {
 				<RowNote>{messages.noChangelog}</RowNote>
 			) : (
 				<div className={styles.changelog} data-changelog="">
-					<Markdown components={COMPONENTS} text={text} />
+					<Markdown components={COMPONENTS} text={readable(text)} />
 				</div>
 			)}
 		</Sheet>

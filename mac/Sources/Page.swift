@@ -16,8 +16,8 @@
 //   page → host  open {url}                     a web address to open in the person's browser
 //
 // The last three are this app's own, as is `notifications` among the values: whether macOS lets the app show one
-// (Notifications.swift). A document that never says `hello` (a picture opened by its address) is shown as it is once
-// it loaded.
+// (Notifications.swift). A document that never says `hello` (a picture opened by its address) is shown as it is, a
+// moment after it loaded: the page's own `hello` and `ready` come after its load, so the load alone uncovers nothing.
 
 import SwiftUI
 import WebKit
@@ -51,6 +51,8 @@ final class Page {
 	@ObservationIgnored private var answered: Int?
 	/// The route to show once the page is ready.
 	@ObservationIgnored private var wanted: String?
+	/// Uncovers a loaded document that did not say `ready` in time.
+	@ObservationIgnored private var uncover: Task<Void, Never>?
 
 	init() {
 		if let start = Self.startRoute { route = start }
@@ -86,6 +88,7 @@ final class Page {
 
 	isolated deinit {
 		follower?.cancel()
+		uncover?.cancel()
 		Self.count -= 1
 		if Self.count == 0 { Self.startRoute = route }
 	}
@@ -101,18 +104,19 @@ final class Page {
 		chrome.attach(to: window)
 	}
 
-	/// Loads the page from the server at `url`, its launch link, at the route it showed last.
+	/// Loads the page from the server at `url`, its launch link, at the route it showed last. The link is opened as
+	/// a browser opens it: the server's answer signs the web view in and goes on to the route (`to`).
 	func open(_ url: URL) async {
 		isShown = false
 		failure = nil
-		guard let cookie = await Server.signIn(at: url) else {
+		guard await Server.takes(url), var launch = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
 			failure = "The server didn't answer."
 			return
 		}
-		await WKWebsiteDataStore.default().httpCookieStore.setCookie(cookie)
+		launch.queryItems = (launch.queryItems ?? []) + [URLQueryItem(name: "to", value: route)]
 		server = url
 		navigation.server = url
-		_ = web.load(URLRequest(url: URL(string: route, relativeTo: url)!.absoluteURL))
+		if let address = launch.url { _ = web.load(URLRequest(url: address)) }
 	}
 
 	/// The person's Reload: the page again, where it shows one.
@@ -148,8 +152,14 @@ final class Page {
 
 	private func navigated(_ event: WebPage.NavigationEvent) {
 		switch event {
-		case .committed: answered = nil
-		case .finished: if answered == nil { isShown = true }
+		case .committed:
+			answered = nil
+			uncover?.cancel()
+		case .finished:
+			uncover = Task { [weak self] in
+				try? await Task.sleep(for: .seconds(3))
+				if !Task.isCancelled { self?.isShown = true }
+			}
 		default: break
 		}
 	}
@@ -203,6 +213,7 @@ final class Page {
 		case "ready":
 			guard let answered, let sequence = body["sequence"] as? Int, sequence >= answered else { return }
 			failure = nil
+			uncover?.cancel()
 			isShown = true
 			navigate()
 		case "appearance":

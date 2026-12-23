@@ -10,6 +10,7 @@
 	flex-direction: column;
 	justify-content: center;
 	min-block-size: 0;
+	/* 12vh under the block lifts it a little above the middle, whatever the window's height. */
 	padding-block: var(--semantic-dimension-space-padding-xx-large) 12vh;
 	overflow: auto;
 }

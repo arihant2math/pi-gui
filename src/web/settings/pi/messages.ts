@@ -2,6 +2,7 @@
 // labels and descriptions, the scopes, the changelog.
 
 const NUMBER = new Intl.NumberFormat();
+const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 /** Every string of this area, by key. */
 export const messages = {
@@ -47,7 +48,8 @@ export const messages = {
 	},
 
 	modelThinking: "Default thinking level per model",
-	modelThinkingHint: "The level a session starts with on a model, in place of the default level.",
+	/** How many models have a level of their own, at the folded row's end; nothing while none has. */
+	modelsSet: (count: number) => (count === 0 ? undefined : count === 1 ? "1 model" : `${NUMBER.format(count)} models`),
 	defaultLevel: "Default",
 	/** A model and who offers it, as a row's label. */
 	modelOf: (name: string, provider: string) => `${name} (${provider})`,
@@ -58,6 +60,8 @@ export const messages = {
 	modelGone: "Not available now",
 
 	whatsNew: "What's new",
+	/** A version's heading in the changelog: "1.10.0 · Dec 11, 2026". */
+	version: (version: string, at: number) => `${version} · ${DAY.format(at)}`,
 	piVersion: "Pi version",
 	appVersion: "App version",
 	couldntLoadChangelog: "Couldn't load the changelog.",

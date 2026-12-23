@@ -8,9 +8,9 @@ import { useState } from "react";
 import type { ProviderInfo } from "../../../protocol/methods.ts";
 import { searchWords } from "../../conversation/composer/footer/search.ts";
 import { ConfirmPopover } from "../../kit/confirm-popover.tsx";
+import rows from "../rows.module.css";
 import { RowHeading, RowList, RowNote, SearchField, ValueRow } from "../rows.tsx";
 import { messages } from "./messages.ts";
-import styles from "./providers.module.css";
 
 /** What the view takes: the providers, and what its acts do. */
 export interface ProvidersViewProps {
@@ -81,7 +81,7 @@ function Acts({ provider, onSignIn, onSignOut }: { provider: ProviderInfo } & Om
 	const stored = provider.auth === "oauth" || provider.auth === "api_key";
 	const key = provider.auth === "api_key";
 	return (
-		<span className={styles.acts} data-provider={provider.id}>
+		<span className={rows.acts} data-provider={provider.id}>
 			{provider.methods.length === 0 || (stored && !provider.stale) ? null : (
 				<Button density="compact" hierarchy={stored ? "secondary" : "tertiary"} onClick={() => onSignIn(provider)}>
 					{stored ? messages.signInAgain : messages.signIn}

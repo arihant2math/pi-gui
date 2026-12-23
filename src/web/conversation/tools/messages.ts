@@ -89,7 +89,7 @@ export const messages = {
 	input: "Input",
 	output: "Output",
 	error: "Error",
-	images: (count: number) => (count === 1 ? "Image" : "Images"),
+	images: (count: number) => (count === 1 ? "Picture" : "Pictures"),
 	copy: "Copy",
 	showAllLines: (count: number) => (count === 1 ? "Show all" : `Show all ${NUMBER.format(count)} lines`),
 	showFirstLines: (count: number) => `Show the first ${count} lines`,

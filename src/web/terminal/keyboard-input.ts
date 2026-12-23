@@ -8,6 +8,7 @@
 // other way (Enter, arrows, a paste), so the keyboard's idea of the text matches the field's; in a field kept empty the
 // keyboard would delete and correct text the field never had, which sends nothing.
 
+import { isImeKey } from "../commands/key-events.ts";
 import type { KeyInput } from "./ghostty.ts";
 import { typedChange } from "./typed-change.ts";
 
@@ -123,7 +124,7 @@ export class KeyboardInput {
 	}
 
 	#keydown(event: KeyboardEvent): void {
-		if (event.isComposing || event.keyCode === 229 || event.key === "Dead" || event.key === "Unidentified") return;
+		if (isImeKey(event) || event.key === "Dead" || event.key === "Unidentified") return;
 		// The browser's own shortcuts: copy, paste, select all.
 		if (event.metaKey || (event.ctrlKey && event.shiftKey && (event.code === "KeyC" || event.code === "KeyV")))
 			return;

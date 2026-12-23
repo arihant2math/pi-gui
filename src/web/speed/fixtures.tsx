@@ -1,7 +1,9 @@
 // The speed figure's fixtures: before the first answer, while one streams, and after.
 
 import type { Speed } from "../../protocol/session.ts";
-import { type ConversationFixture, ConversationFixtureView, conversationFixtures } from "../conversation/index.ts";
+import type { ConversationFixture } from "../conversation/fixtures/fixture.ts";
+import { ConversationFixtureView } from "../conversation/fixtures/fixture-view.tsx";
+import { conversationFixtures } from "../conversation/fixtures/index.ts";
 import { defineFixture } from "../fixtures/fixtures.ts";
 
 function define(name: string, from: string, speed: Speed): void {

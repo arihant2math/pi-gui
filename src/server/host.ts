@@ -1,58 +1,20 @@
-// One session's host: the child process that owns the session, and the envelopes that cross to it.
+// One session's host as the server holds it: its process, the session it has open, and the pages that follow it.
 
-import { type ChildProcess, fork } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import type { FromHost, HostStart, ToHost } from "../protocol/host.ts";
+import { type HostMessage as FromProcess, type HostEnd, HostProcess } from "../host/host-process.ts";
+import type { HostStart, ToHost } from "../protocol/host.ts";
 import type { SessionMethods } from "../protocol/methods.ts";
 import type { Response } from "../protocol/wire.ts";
 import type { Page } from "./page.ts";
 
 /** What a host says that concerns more than the host itself. */
-export type HostMessage = Exclude<FromHost, { type: "ready" | "response" }>;
+export type HostMessage = Exclude<FromProcess, { type: "ready" | "done" }>;
 
 /** Who hears of a host's messages and of its end. `error` is set when it did not end on request. */
 export interface HostListener {
 	message(host: Host, message: HostMessage): void;
 	exit(host: Host, error: string | undefined): void;
-}
-
-const tailLines = 20;
-const killAfterMs = 5000;
-
-function record(value: unknown): Record<string, unknown> | undefined {
-	return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : undefined;
-}
-
-/** Whether a message from a child has the shape of its type; what lies deeper is the page's to read. */
-function isFromHost(value: unknown): value is FromHost {
-	const message = record(value);
-	switch (message?.type) {
-		case "ready":
-			return (
-				typeof message.session === "string" &&
-				typeof message.cwd === "string" &&
-				(message.file === undefined || typeof message.file === "string")
-			);
-		case "response": {
-			const response = record(message.response);
-			return typeof response?.id === "number" && typeof response.ok === "boolean";
-		}
-		case "push": {
-			const push = record(message.push);
-			return push?.event === "session.event" && record(push.data) !== undefined;
-		}
-		case "replaced":
-			return typeof message.to === "string" && ["number", "undefined"].includes(typeof message.request);
-		case "summary":
-			return typeof record(message.summary)?.id === "string";
-		case "changed":
-			return typeof message.what === "string";
-		case "idle":
-			return true;
-		default:
-			return false;
-	}
 }
 
 /** A running host and the pages that follow its session. */
@@ -67,72 +29,38 @@ export class Host {
 	started = false;
 	/** Whether the host was told to end. */
 	stopping = false;
-	private readonly child: ChildProcess;
-	private readonly exited: Promise<void>;
-	private readonly waiting = new Map<
-		number,
-		{ page: Page | undefined; answer: (response: Response<keyof SessionMethods>) => void }
-	>();
-	private readonly tail: string[] = [];
-	private nextId = 1;
-	private over = false;
+	private readonly process: HostProcess<Page>;
 
 	constructor(entry: string, start: HostStart, cwd: string, env: NodeJS.ProcessEnv, listener: HostListener) {
 		// Its own process group, so a Ctrl+C in the server's terminal reaches the server alone and hosts end in order.
-		this.child = fork(entry, [], {
-			cwd: existsSync(cwd) ? cwd : homedir(),
-			env,
-			serialization: "advanced",
-			stdio: ["ignore", "ignore", "pipe", "ipc"],
-			detached: true,
-		});
-		// The host's last words, for when it ends unexpectedly: what it said, without the frames of a stack.
-		this.child.stderr?.setEncoding("utf8").on("data", (text: string) => {
-			this.tail.push(...text.split("\n").filter((line) => line.trim() && !/^\s+at /.test(line)));
-			this.tail.splice(0, this.tail.length - tailLines);
-		});
-
-		const ready = Promise.withResolvers<string>();
-		this.ready = ready.promise;
-		// Whoever waits hears of a failed start; nobody waiting is not an error.
-		this.ready.catch(() => {});
-		const exited = Promise.withResolvers<void>();
-		this.exited = exited.promise;
-
-		this.child.on("message", (message) => {
-			if (!isFromHost(message)) return;
-			if (message.type === "response") {
-				this.waiting.get(message.response.id)?.answer(message.response);
-				this.waiting.delete(message.response.id);
-			} else if (message.type === "ready") {
+		const options = { cwd: existsSync(cwd) ? cwd : homedir(), env, detached: true };
+		this.process = new HostProcess(entry, start, options, (message) => {
+			if (message.type === "ready") {
 				this.session = message.session;
 				this.file = message.file;
 				this.started = true;
-				ready.resolve(message.session);
-			} else listener.message(this, message);
+			} else if (message.type !== "done") listener.message(this, message);
 		});
-
-		// A host that leaves by itself without complaint was done: an extension asked it to quit.
-		const ended = (failure: string | undefined) => {
-			if (this.over) return;
-			this.over = true;
-			const error = this.stopping || failure === undefined ? undefined : this.tail.join("\n") || failure;
-			ready.reject(new Error(error ?? "The session was closed."));
-			for (const [id, { answer }] of this.waiting) answer({ id, ok: false, error: "The session stopped." });
-			this.waiting.clear();
-			exited.resolve();
-			listener.exit(this, error);
-		};
-		this.child.once("error", (error) => ended(error.message));
-		this.child.once("exit", (code, signal) =>
-			ended(code === 0 ? undefined : `The session's process ended (${signal ?? `exit code ${code}`}).`),
+		this.ready = this.process.ready.then(
+			({ session }) => session,
+			async () => {
+				throw new Error(this.errorOf(await this.process.ended) ?? "The session was closed.");
+			},
 		);
-		this.send({ type: "start", start });
+		// Whoever waits hears of a failed start; nobody waiting is not an error.
+		this.ready.catch(() => {});
+		void this.process.ended.then((end) => listener.exit(this, this.errorOf(end)));
 	}
 
-	/** Tell the host something. A message that cannot be sent means the host is leaving; its exit says the rest. */
+	/** Why the host ended, when it did not end on request. One that leaves by itself without complaint was done. */
+	private errorOf({ code, signal, lastWords }: HostEnd): string | undefined {
+		if (this.stopping || code === 0) return undefined;
+		return lastWords || `The session's process ended (${signal ?? `exit code ${code}`}).`;
+	}
+
+	/** Tell the host something. */
 	send(message: ToHost): void {
-		if (this.child.connected) this.child.send(message, () => {});
+		this.process.send(message);
 	}
 
 	/** Ask the host, for `page` when one asks; the answer is the host's own, or an error when the host ends first. */
@@ -141,17 +69,12 @@ export class Host {
 		params: SessionMethods[M]["params"],
 		page?: Page,
 	): Promise<Response<M>> {
-		const id = this.nextId++;
-		if (this.over) return Promise.resolve({ id, ok: false, error: "The session stopped." });
-		return new Promise((resolve) => {
-			this.waiting.set(id, { page, answer: resolve as (response: Response<keyof SessionMethods>) => void });
-			this.send({ type: "request", request: { id, method, params } });
-		});
+		return this.process.request(method, params, page);
 	}
 
 	/** The page whose request, not yet answered, the host numbers `request`. */
 	asker(request: number): Page | undefined {
-		return this.waiting.get(request)?.page;
+		return this.process.asker(request);
 	}
 
 	/** Ask the host and take the result, throwing the host's words when it fails. */
@@ -167,9 +90,7 @@ export class Host {
 	/** End the host on purpose and wait until it is gone. */
 	async stop(): Promise<void> {
 		this.stopping = true;
-		this.child.kill("SIGTERM");
-		const timer = setTimeout(() => this.child.kill("SIGKILL"), killAfterMs);
-		await this.exited;
-		clearTimeout(timer);
+		this.process.kill();
+		await this.process.ended;
 	}
 }

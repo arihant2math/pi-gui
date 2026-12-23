@@ -1,6 +1,7 @@
 // The page's one key listener (after Pi Roam's dispatcher, apps/roam/src/api/v1/web/key-dispatch.ts and
 // pending-key.ts, much reduced): a key press runs the command it is bound to, where the focus is. Nothing else on the
-// page listens for keys on `window` or `document`. A plain key runs no command while the focus is in a text field. A
+// page listens for keys on `window` or `document`. A key that types runs no command while the focus is in a text
+// field: a plain key, and on an Apple device Option with a key that types a character (Option+/ is "÷"). A
 // two-step key waits for its second press, and says so in a hint at the window's foot; that second press is taken
 // before any widget sees it (the person began a key, so an arrow that ends it is not the tab list's).
 
@@ -8,7 +9,7 @@ import { createElement, type ReactNode, useEffect, useSyncExternalStore } from "
 import { messages as noticeMessages } from "../notices/messages.ts";
 import { errorText, notify } from "../notices/notices.ts";
 import { type Command, type CommandHandler, declaredCommands, handledIn, handlerOf, keyBindings } from "./commands.ts";
-import { appleDevice, isModifierKey, keyLabel, type Pressed, pressedOf, stepMatches } from "./key-events.ts";
+import { appleDevice, isImeKey, isModifierKey, keyLabel, type Pressed, pressedOf, stepMatches } from "./key-events.ts";
 import { isPlainStep, type KeyStep } from "./key-names.ts";
 import { messages } from "./messages.ts";
 import { scopeChain } from "./scope.ts";
@@ -40,7 +41,7 @@ export function runCommand(command: Command, handler: CommandHandler): void {
 /** The second press of a two-step key, on the way down to its target: runs the command it completes. */
 function onSecondStep(event: KeyboardEvent): void {
 	const waited = pending;
-	if (waited === undefined || event.isComposing || isModifierKey(event.key)) return;
+	if (waited === undefined || isImeKey(event) || isModifierKey(event.key)) return;
 	setPending(undefined);
 	const pressed = pressedOf(event);
 	const chain = scopeChain(document.activeElement);
@@ -57,18 +58,21 @@ function onSecondStep(event: KeyboardEvent): void {
 }
 
 function onKeyDown(event: KeyboardEvent): void {
-	if (event.defaultPrevented || event.isComposing || event.repeat || isModifierKey(event.key)) return;
+	if (event.defaultPrevented || isImeKey(event) || event.repeat || isModifierKey(event.key)) return;
 	const apple = appleDevice();
 	const pressed = pressedOf(event);
 	const chain = scopeChain(document.activeElement);
 	const typing = isTextField(document.activeElement);
+	// macOS types characters with Option, also through a dead key: the terminal has the same rule.
+	const optionTypes = apple && event.altKey && !event.ctrlKey && !event.metaKey && /^(.|Dead)$/u.test(event.key);
 	const bindings = keyBindings();
 	const seconds: Pending["seconds"] = [];
 	let first: KeyStep | undefined;
 	let nearest: { command: Command; run: CommandHandler; depth: number } | undefined;
 	for (const command of declaredCommands()) {
 		for (const steps of bindings.get(command.id) ?? []) {
-			if (!stepMatches(steps[0], pressed, apple) || (typing && isPlainStep(steps[0]))) continue;
+			if (!stepMatches(steps[0], pressed, apple)) continue;
+			if (typing && (optionTypes || isPlainStep(steps[0]))) continue;
 			const handled = handledIn(command, chain);
 			if (handled === undefined) continue;
 			if (steps.length === 1) {

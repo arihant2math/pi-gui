@@ -67,6 +67,7 @@ const answers: Answers = {
 	"global.settings": () => ({ merged: GLOBAL, global: GLOBAL, project: {} }),
 	"global.models": () => MODELS,
 	"global.changelog": () => ({ markdown: CHANGELOG, unseen: undefined, recorded: true }),
+	"global.changelogUnseen": () => ({ unseen: undefined, recorded: true }),
 };
 
 /** The section over a session in a trusted folder: each row can hold the project's own value. */

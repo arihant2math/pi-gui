@@ -39,6 +39,14 @@ export function appleDevice(): boolean {
 	return APPLE.test(navigator.platform);
 }
 
+/**
+ * Whether a key press is an input method's own: it composes, or it is the key that ended a composition, which WebKit
+ * delivers with `isComposing` false and the key code 229.
+ */
+export function isImeKey(event: { isComposing: boolean; keyCode: number }): boolean {
+	return event.isComposing || event.keyCode === 229;
+}
+
 /** Whether `key` (an `event.key`) is a modifier: pressed alone, it is no step. */
 export function isModifierKey(key: string): boolean {
 	return MODIFIER_KEYS.has(key);

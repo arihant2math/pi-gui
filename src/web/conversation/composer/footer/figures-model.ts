@@ -6,6 +6,7 @@ import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { SessionState } from "../../../../protocol/session.ts";
 import { branchOf } from "../../model/branch.ts";
 import type { ConversationState } from "../../model/state.ts";
+import { compactions, usageOf } from "../../model/usage.ts";
 
 /** pi-ai's `Usage`: tokens by kind and their cost in dollars. */
 export type Usage = AssistantMessage["usage"];
@@ -30,7 +31,7 @@ export interface Figures {
 	readonly context: ContextFigure | undefined;
 	/** The newest request's usage on the current branch; `undefined` before the first answer. */
 	readonly last: Usage | undefined;
-	/** What the session cost: the answers' cost by kind, and pi's total, which also counts what no answer shows. */
+	/** What the session cost by kind, whatever used a model (`usageOf`), and pi's total. */
 	readonly spent: Cost;
 	/** How many times the session's context was compacted, on every branch, as pi counts them. */
 	readonly compactions: number;
@@ -41,11 +42,9 @@ export function figuresOf(
 	state: Pick<ConversationState, "entries" | "leafId"> & { session: Pick<SessionState, "stats"> },
 ): Figures {
 	const spent = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: state.session.stats.cost };
-	let compactions = 0;
 	for (const entry of state.entries) {
-		if (entry.type === "compaction") compactions++;
-		if (entry.type !== "message" || entry.message.role !== "assistant") continue;
-		const { cost } = entry.message.usage;
+		const cost = usageOf(entry)?.usage.cost;
+		if (cost === undefined) continue;
 		spent.input += cost.input;
 		spent.output += cost.output;
 		spent.cacheRead += cost.cacheRead;
@@ -58,7 +57,8 @@ export function figuresOf(
 		last = entry.message.usage;
 		break;
 	}
-	return { context: contextOf(state.session.stats.contextUsage), last, spent, compactions };
+	const context = contextOf(state.session.stats.contextUsage);
+	return { context, last, spent, compactions: compactions(state.entries) };
 }
 
 function contextOf(usage: SessionState["stats"]["contextUsage"]): ContextFigure | undefined {

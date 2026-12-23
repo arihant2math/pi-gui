@@ -26,7 +26,6 @@ const values = {
 	insets: { top: 52, right: 0, bottom: 0, left: 0 },
 	titlebarArea: { x: 98, y: 0, width: 1002, height: 52 },
 	titlebarAreaInsetRight: 0,
-	regions: [{ id: "window-controls", x: 18, y: 18, width: 62, height: 16 }],
 };
 
 /** Everything the page said to the app so far. */

@@ -4,6 +4,7 @@
 
 import { Composer } from "@earendil-works/elanor-react";
 import { type KeyboardEvent, memo } from "react";
+import { isImeKey } from "../../commands/key-events.ts";
 import type { Message, PasteChip } from "./chips.tsx";
 import { isKeyOf, NewLine, Queue, Send } from "./composer-keys.ts";
 import { messages } from "./messages.ts";
@@ -35,9 +36,8 @@ export const MessagePrompt = memo(function MessagePrompt({
 	const touch = useTouch();
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		const native = event.nativeEvent;
-		// An input method's keys are its own (229: WebKit can deliver the one that ends a composition with `isComposing`
-		// false), and an open list at the caret takes Enter first.
-		if (native.isComposing || native.keyCode === 229 || event.defaultPrevented) return;
+		// An input method's keys are its own, and an open list at the caret takes Enter first.
+		if (isImeKey(native) || event.defaultPrevented) return;
 		if (listShows(event.currentTarget)) return;
 		const queue = isKeyOf(Queue, event);
 		// Not on a touch screen, where Enter adds a line and only the send button sends.

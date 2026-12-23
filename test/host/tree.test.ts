@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { SessionSnapshot } from "../../src/protocol/session.ts";
-import { says, startHost, type TestHost } from "./harness.ts";
+import { messagesOf, says, startHost, type TestHost } from "./harness.ts";
 
 async function ask(host: TestHost, text: string): Promise<void> {
 	await host.request("session.prompt", { text });
@@ -23,7 +23,7 @@ test("a fork and a clone replace the session with a new file that names its pare
 		await ask(host, "first");
 		await ask(host, "second");
 		const original = await host.request("session.snapshot", {});
-		const points = await host.request("session.forkPoints", {});
+		const points = await messagesOf(host, "user");
 		assert.deepEqual(
 			points.map((point) => point.text),
 			["first", "second"],
@@ -60,7 +60,7 @@ test("navigating moves the leaf, with or without a summary of the branch left be
 		await ask(host, "first");
 		await ask(host, "second");
 		const before = await host.request("session.snapshot", {});
-		const [first, second] = await host.request("session.forkPoints", {});
+		const [first, second] = await messagesOf(host, "user");
 
 		// Onto a message of the person's: the leaf goes to its parent and the text comes back to be edited.
 		const moved = await host.request("session.navigate", { entryId: second.entryId, summarize: false });
@@ -109,7 +109,7 @@ test("a branch summary the person stops answers as stopped, and nothing moves", 
 		await ask(host, "first");
 		await ask(host, "second");
 		const before = await host.request("session.snapshot", {});
-		const [first] = await host.request("session.forkPoints", {});
+		const [first] = await messagesOf(host, "user");
 
 		const moving = host.request("session.navigate", { entryId: first.entryId, summarize: true });
 		await host.until((event) => event.type === "state" && event.patch.activity?.summarizingBranch === true);
@@ -135,7 +135,7 @@ test("moving during a run stops the run and hands back what was queued", async (
 	});
 	try {
 		await ask(host, "first");
-		const [first] = await host.request("session.forkPoints", {});
+		const [first] = await messagesOf(host, "user");
 		await host.request("session.prompt", { text: "second" });
 		await host.agent("message_update");
 		await host.request("session.prompt", { text: "and then this", behavior: "followUp" });

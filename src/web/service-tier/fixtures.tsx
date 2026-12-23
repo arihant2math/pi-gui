@@ -1,7 +1,9 @@
 // The service tier picker's fixtures: a conversation's composer over each state of the tier.
 
 import type { ModelRef, ServiceTier } from "../../protocol/session.ts";
-import { type ConversationFixture, ConversationFixtureView, conversationFixtures } from "../conversation/index.ts";
+import type { ConversationFixture } from "../conversation/fixtures/fixture.ts";
+import { ConversationFixtureView } from "../conversation/fixtures/fixture-view.tsx";
+import { conversationFixtures } from "../conversation/fixtures/index.ts";
 import { defineFixture } from "../fixtures/fixtures.ts";
 
 const base = conversationFixtures.find((fixture) => fixture.id === "short-exchange") as ConversationFixture;

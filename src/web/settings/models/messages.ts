@@ -10,8 +10,8 @@ export const messages = {
 		key === undefined
 			? "The models switched on are the ones Next model goes through, and the model picker lists them first."
 			: `The models switched on are the ones Next model (${key}) goes through, and the model picker lists them first.`,
-	savedForAll: "A change is saved at once and holds for every session you start after it.",
-	savedHereToo: "A change is saved at once, for this session and every one you start after it.",
+	savedForAll: "A change holds for sessions you start after it.",
+	savedHereToo: "A change holds for this session and those you start after it.",
 	defaultModel: "Default model",
 	notChosen: "Not chosen",
 	modelOf: (name: string, provider: string) => `${name} · ${provider}`,
@@ -42,8 +42,6 @@ export const messages = {
 	more: (name: string) => `More for ${name}`,
 	isDefault: "Default",
 	setDefault: "Set as default",
-	startsAt: "Starts thinking at",
-	generalLevel: "The general level",
 	loading: "Loading…",
 	couldntLoad: "Couldn't load the models.",
 	noProviders: "You aren't signed in to a provider yet.",

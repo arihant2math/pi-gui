@@ -24,13 +24,6 @@
 	font: var(--semantic-typography-code-secondary);
 }
 
-.acts {
-	display: inline-flex;
-	flex-wrap: wrap;
-	justify-content: flex-end;
-	gap: var(--semantic-dimension-space-gap-x-small);
-}
-
 /* What a server said as it failed: its own line breaks kept. */
 .reason > p {
 	white-space: pre-line;

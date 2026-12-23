@@ -10,6 +10,7 @@
 
 .commands > div {
 	display: grid;
+	/* 16rem: room for a command's name and its argument hint. */
 	grid-template-columns: 16rem minmax(0, 1fr);
 	gap: var(--semantic-dimension-space-gap-large);
 }

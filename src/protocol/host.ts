@@ -17,7 +17,7 @@ export type HostStart =
 
 /**
  * How the host of a subagent starts. Its parent is another host, which forks it for one run: the host takes `prompt`,
- * says `idle` when the run is over, and is stopped. Nobody answers it, so it asks nobody.
+ * says `done` when the run is over, and is stopped. Nobody answers it, so it asks nobody.
  */
 export interface SubagentStart {
 	kind: "subagent";
@@ -71,4 +71,6 @@ export type FromHost =
 	/** The host changed settings, a sign-in or the model list; the server tells the others. */
 	| { type: "changed"; what: Events["global.changed"]["what"] }
 	/** The host has no work and nobody watching, and asks to be stopped. */
-	| { type: "idle" };
+	| { type: "idle" }
+	/** A subagent's host: its one run is over. */
+	| { type: "done" };

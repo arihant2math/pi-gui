@@ -135,15 +135,15 @@ export const messages = {
 	sentThisYear: (at: number) => `${DAY.format(at)}, ${CLOCK.format(at)}`,
 	sentBefore: (at: number) => `${DAY_IN_YEAR.format(at)}, ${CLOCK.format(at)}`,
 
-	imageOf: (index: number, count: number) => `Image ${index} of ${count}`,
+	imageOf: (index: number, count: number) => `Picture ${index} of ${count}`,
 	morePictures: (count: number) => `+${NUMBER.format(count)}`,
 	pictureFailed: "Couldn't load the picture.",
 	pictureCount: (index: number, count: number) => `${NUMBER.format(index)} of ${NUMBER.format(count)}`,
 	pictureActions: "Actions",
 	pictureDownload: "Download",
 	pictureClose: "Close",
-	picturePrevious: "Previous image",
-	pictureNext: "Next image",
+	picturePrevious: "Previous picture",
+	pictureNext: "Next picture",
 
 	dropToAttach: "Drop pictures to attach",
 
@@ -160,7 +160,6 @@ export const messages = {
 
 	transcript: "Transcript",
 	detail: "Detail level",
-	detailHint: "How much of each turn the transcript shows",
 	detailLevel: (level: 1 | 2 | 3 | 4): string =>
 		level === 1 ? "Answers only" : level === 2 ? "Standard" : level === 3 ? "With thinking" : "Every step",
 };

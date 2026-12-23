@@ -8,17 +8,9 @@
 	margin-inline-start: calc(-1 * var(--semantic-dimension-space-gap-small));
 }
 
-/*
- * A narrow composer (the figures' own measure) has no gap between the footer's items, and the figures before this
- * one end short of the column's edge by the margin taken back here. Beside a service tier picker there is no room
- * for the speed at all: the model's name would be cut to a letter.
- */
+/* A narrow composer (the figures' own measure) has no room for the speed: the model's name would be cut for it. */
 @container (inline-size <= 40rem) {
 	.speed {
-		margin-inline-start: calc(var(--figure-reach) - var(--semantic-dimension-space-control-padding-inline-small));
-	}
-
-	[data-composer-footer]:has([data-service-tier-picker]) .speed {
 		display: none;
 	}
 }

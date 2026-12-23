@@ -40,6 +40,7 @@ export const messages = {
 	togglePaths: "Show each session's file",
 	renameSession: "Rename the highlighted session",
 	deleteHighlighted: "Delete the highlighted session",
+	deleteWhenEmpty: "Delete the highlighted session while nothing is typed",
 	commands: "Commands",
 	sessions: "Sessions",
 	untitled: "New session",

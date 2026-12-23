@@ -31,7 +31,7 @@ const ANSWERS: Answers = {
 	"fs.find": ({ query }) =>
 		["README.md", "package.json", "scripts/", "scripts/build.mjs", "src/", "src/ui/theme.css"]
 			.filter((path) => path.includes(query))
-			.map((path) => ({ path, folder: path.endsWith("/") })),
+			.map((path) => ({ path: path.replace(/\/$/, ""), folder: path.endsWith("/") })),
 	"session.prompt": () => ({ disposition: "queued" }),
 	"session.abort": () => EMPTY_QUEUE,
 	"session.clearQueue": () => EMPTY_QUEUE,

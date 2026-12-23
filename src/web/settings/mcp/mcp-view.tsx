@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { McpExposure, McpServerInfo, McpServers } from "../../../protocol/session.ts";
 import { ConfirmPopover } from "../../kit/confirm-popover.tsx";
 import { ErrorLine } from "../../kit/error-line.tsx";
+import rows from "../rows.module.css";
 import { ActionRow, FoldRow, PickRow, RowHeading, RowList, RowNote, SwitchRow, TextRow, ValueRow } from "../rows.tsx";
 import { Folded } from "./folded.tsx";
 import styles from "./mcp.module.css";
@@ -154,7 +155,7 @@ function Server({
 					{signIn === undefined ? null : (
 						<ValueRow
 							control={
-								<span className={styles.acts}>
+								<span className={rows.acts}>
 									{signIn.url === undefined ? null : (
 										<ButtonLink
 											density="compact"

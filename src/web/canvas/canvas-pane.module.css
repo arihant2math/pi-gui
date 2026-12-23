@@ -21,25 +21,13 @@
 	overscroll-behavior: contain;
 }
 
+/* Remove canvas: Elanor's compact button at the pane's end, inside the pane's padding, as the Kernel pane's Reset. */
 .foot {
 	display: flex;
 	flex: none;
 	justify-content: flex-end;
-	padding: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-x-small);
-	color: var(--semantic-color-text-secondary);
-	font-size: var(--semantic-typography-ui-tertiary-font-size);
-}
-
-.foot .remove {
-	min-block-size: 0;
-	padding-block: 0;
-	font-size: inherit;
-}
-
-@media (pointer: coarse) {
-	.foot .remove {
-		min-block-size: var(--semantic-dimension-size-x-large);
-	}
+	min-inline-size: 0;
+	padding: var(--semantic-dimension-space-padding-x-small);
 }
 
 .frame {

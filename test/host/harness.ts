@@ -1,9 +1,8 @@
 // Starts the real host for a test, the way the server does, with nothing of the person's: a temporary home, agent
-// dir and folder, pi offline, and a scripted model in place of a provider.
+// dir, folder and folder for temporary files, pi offline, and a scripted model in place of a provider.
 
 import { type ChildProcess, fork } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Context, FauxContentBlock, ToolCall } from "@earendil-works/pi-ai";
@@ -75,11 +74,12 @@ export interface Setup {
 
 /** Start a host and wait until it is ready. */
 export async function startHost(setup: Setup = {}): Promise<TestHost> {
-	const root = mkdtempSync(join(tmpdir(), "pi-gui-host-"));
+	// Under /tmp, not the system's long temporary folder: the kernel's socket lies below it, and a socket's path is short.
+	const root = mkdtempSync("/tmp/pi-gui-host-");
 	const agentDir = join(root, "agent");
 	const cwd = join(root, "project");
-	mkdirSync(agentDir);
-	mkdirSync(cwd);
+	const temporary = join(root, "tmp");
+	for (const dir of [agentDir, cwd, temporary]) mkdirSync(dir);
 	setup.prepare?.({ agentDir, cwd });
 	const script = join(root, "script.json");
 	const record = join(root, "requests.jsonl");
@@ -99,6 +99,7 @@ export async function startHost(setup: Setup = {}): Promise<TestHost> {
 		env: {
 			PATH: process.env.PATH,
 			HOME: root,
+			TMPDIR: temporary,
 			PI_CODING_AGENT_DIR: agentDir,
 			PI_OFFLINE: "1",
 			PI_GUI_FAUX: script,
@@ -204,6 +205,21 @@ export async function startHost(setup: Setup = {}): Promise<TestHost> {
 			if (code !== 0) throw new Error(`The host ended with ${code}.`);
 		},
 	};
+}
+
+/** The messages of `role` in the session of `host`, in the order they were written: each one's entry and its text. */
+export async function messagesOf(
+	host: TestHost,
+	role: "user" | "assistant",
+): Promise<{ entryId: string; text: string }[]> {
+	const { entries } = await host.request("session.snapshot", {});
+	return entries.flatMap((entry) => {
+		if (entry.type !== "message" || entry.message.role !== role) return [];
+		const { content } = entry.message;
+		const parts =
+			typeof content === "string" ? [content] : content.map((part) => (part.type === "text" ? part.text : ""));
+		return [{ entryId: entry.id, text: parts.join("") }];
+	});
 }
 
 /** The entries and leaf a page would hold after starting from `snapshot` and applying `events`. */

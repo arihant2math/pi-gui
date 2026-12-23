@@ -25,5 +25,5 @@ test("a stopped session's host ends without an error and its file stays", async 
 	assert.equal(closed.session, "one");
 	assert.equal(closed.data.error, undefined);
 	assert.ok(existsSync(file));
-	await assert.rejects(page.call("session.lastAnswer", { session: "one" }), /isn't open/);
+	await assert.rejects(page.call("session.systemPrompt", { session: "one" }), /isn't open/);
 });

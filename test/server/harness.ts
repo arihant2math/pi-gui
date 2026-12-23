@@ -1,5 +1,6 @@
-// What the server tests share: the real server on a free port over a temporary agent directory, and a client that
-// speaks to it as a page does.
+// What the server tests share: the real server on a free port over a temporary home and agent directory, with no
+// program of the person's to run (a `trash` that would reach their real one), and a client that speaks to it as a
+// page does.
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -73,6 +74,8 @@ export interface Harness {
 	url: string;
 	/** The `Cookie` header a signed-in page sends. */
 	cookie: string;
+	/** The launch address's token, which a page offers as it opens its socket. */
+	token: string;
 	agentDir: string;
 	/** An empty folder to work in. */
 	workDir: string;
@@ -86,10 +89,10 @@ export async function start(prepare: (agentDir: string) => void = () => {}): Pro
 	const agentDir = join(root, "agent");
 	const webDir = join(root, "web");
 	const workDir = join(root, "work");
-	for (const dir of [agentDir, webDir, workDir]) mkdirSync(dir);
+	const programs = join(root, "bin");
+	for (const dir of [agentDir, webDir, workDir, programs]) mkdirSync(dir);
 	writeFileSync(join(webDir, "index.html"), "<!doctype html><title>pi-gui</title>");
-	process.env.PI_CODING_AGENT_DIR = agentDir;
-	process.env.PI_OFFLINE = "1";
+	Object.assign(process.env, { HOME: root, PATH: programs, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: "1" });
 	prepare(agentDir);
 
 	const hostEntry = fileURLToPath(new URL("./fake-host.ts", import.meta.url));
@@ -97,15 +100,19 @@ export async function start(prepare: (agentDir: string) => void = () => {}): Pro
 	const origin = new URL(server.url).origin;
 	const signIn = await fetch(server.url, { redirect: "manual" });
 	const cookie = (signIn.headers.get("set-cookie") ?? "").split(";")[0] as string;
+	const token = new URL(server.url).searchParams.get("token") as string;
 	return {
 		origin,
 		url: server.url,
 		cookie,
+		token,
 		agentDir,
 		workDir,
 		connect: () =>
 			new Promise((resolve, reject) => {
-				const socket = new WebSocket(`${origin.replace("http", "ws")}/ws`, { headers: { Cookie: cookie } });
+				const socket = new WebSocket(`${origin.replace("http", "ws")}/ws`, [token], {
+					headers: { Cookie: cookie },
+				});
 				socket.once("open", () => resolve(new Client(socket)));
 				socket.once("error", reject);
 			}),

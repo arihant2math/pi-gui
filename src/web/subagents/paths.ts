@@ -1,6 +1,6 @@
 // Where a subagent's conversation is: a path of ids from the session down. A subagent the session's agent started
 // has its id as its path; one started by another subagent has `<that one's path>/<its id>`. The Subagent pane's target
-// is a path, and so is what `session.stopSubagent` takes.
+// is a path, and its conversation, `agent:<path>`, is what stops it (`session.abort`).
 
 import type { ConversationId } from "../../protocol/session.ts";
 

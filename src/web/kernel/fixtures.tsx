@@ -14,7 +14,9 @@ import {
 	toolResult,
 	user,
 } from "../conversation/fixtures/build.ts";
-import { type ConversationFixture, ConversationFixtureView, conversationFixtures } from "../conversation/index.ts";
+import type { ConversationFixture } from "../conversation/fixtures/fixture.ts";
+import { ConversationFixtureView } from "../conversation/fixtures/fixture-view.tsx";
+import { conversationFixtures } from "../conversation/fixtures/index.ts";
 import { type Answers, fails } from "../fixtures/fake-server.ts";
 import { defineFixture } from "../fixtures/fixtures.ts";
 import { FixtureWorld } from "../fixtures/world.tsx";

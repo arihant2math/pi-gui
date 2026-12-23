@@ -8,7 +8,7 @@ import type { SessionEntry, SessionSnapshot } from "../../../protocol/session.ts
 import { App } from "../../app/app.tsx";
 import { openMenu } from "../../commands/menu-store.ts";
 import { snapshot } from "../../conversation/fixtures/build.ts";
-import { conversationFixtures } from "../../conversation/index.ts";
+import { conversationFixtures } from "../../conversation/fixtures/index.ts";
 import type { Answers } from "../../fixtures/fake-server.ts";
 import { defineFixture } from "../../fixtures/fixtures.ts";
 import { session as listed } from "../../fixtures/sessions.ts";

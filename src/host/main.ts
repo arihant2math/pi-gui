@@ -50,7 +50,7 @@ async function receive(message: ToHost): Promise<void> {
 				// A subagent's host lives for one prompt and says when that is over; its parent stops it then.
 				if (message.start.kind === "subagent") {
 					await host.runOnce(message.start.prompt);
-					send({ type: "idle" });
+					send({ type: "done" });
 				}
 			} catch (error) {
 				// A host without a session is of no use; the server reads why from its last words.

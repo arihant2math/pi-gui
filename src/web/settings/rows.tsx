@@ -35,20 +35,11 @@ import { ChevronRightIcon } from "@earendil-works/elanor-icons-react/chevron-rig
 import { CloseIcon } from "@earendil-works/elanor-icons-react/close";
 import { ExpandLessIcon } from "@earendil-works/elanor-icons-react/expand-less";
 import { ExpandMoreIcon } from "@earendil-works/elanor-icons-react/expand-more";
-import {
-	Button,
-	Checkbox,
-	Drawer,
-	IconButton,
-	Input,
-	Search,
-	SegmentedControl,
-	Switch,
-} from "@earendil-works/elanor-react";
+import { Button, Checkbox, IconButton, Input, Search, SegmentedControl, Switch } from "@earendil-works/elanor-react";
 import { type ComponentType, type ReactElement, type ReactNode, useId, useRef, useState } from "react";
-import { ScopeContext, useScope } from "../commands/scope.ts";
+import { isImeKey } from "../commands/key-events.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
-import { Menu } from "../kit/overlays.ts";
+import { Drawer, Menu } from "../kit/overlays.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { messages } from "./messages.ts";
 import styles from "./rows.module.css";
@@ -480,19 +471,16 @@ export interface RowSheetProps {
  * menu's.
  */
 export function RowSheet({ title, open, onOpenChange, trigger, children }: RowSheetProps) {
-	const { scope, ref } = useScope({ modal: true });
 	return (
 		<Drawer.Root onOpenChange={onOpenChange} open={open}>
 			{trigger === undefined ? null : <Drawer.Trigger render={trigger} />}
 			<Drawer.Portal>
 				<Drawer.Backdrop />
 				<Drawer.Viewport>
-					<Drawer.Popup className={styles.sheet} data-row-sheet="" ref={ref}>
-						<ScopeContext value={scope}>
-							<span aria-hidden className={styles.handle} />
-							<Drawer.Title className={styles.sheetTitle}>{title}</Drawer.Title>
-							<RowList>{children}</RowList>
-						</ScopeContext>
+					<Drawer.Popup className={styles.sheet} data-row-sheet="">
+						<span aria-hidden className={styles.handle} />
+						<Drawer.Title className={styles.sheetTitle}>{title}</Drawer.Title>
+						<RowList>{children}</RowList>
 					</Drawer.Popup>
 				</Drawer.Viewport>
 			</Drawer.Portal>
@@ -539,7 +527,7 @@ export function InputRow({ label, description, value, onChange, placeholder, sec
 				id={id}
 				onBlur={commit}
 				onKeyDown={(event) => {
-					if (event.nativeEvent.isComposing) return;
+					if (isImeKey(event.nativeEvent)) return;
 					if (event.key === "Enter") void commit();
 					if (event.key !== "Escape" || draft === undefined) return;
 					// The edit goes first; another Escape closes what the row is in.
@@ -633,8 +621,8 @@ export interface FoldRowProps {
 	label: ReactNode;
 	/** A muted line under the label saying what it means. */
 	description?: ReactNode;
-	/** How many rows it folds, shown while folded. */
-	count?: number;
+	/** How many rows it folds, shown while folded: the number, or the number with its noun. */
+	count?: number | string;
 	open: boolean;
 	onToggle: () => void;
 	Icon?: ComponentType;
@@ -685,7 +673,7 @@ export function SearchField({ placeholder, value, onChange }: SearchFieldProps) 
 					)
 				}
 				onKeyDown={(event) => {
-					if (event.key !== "Escape" || value === "" || event.nativeEvent.isComposing) return;
+					if (event.key !== "Escape" || value === "" || isImeKey(event.nativeEvent)) return;
 					// The text goes first; another Escape closes what the field is in.
 					event.preventDefault();
 					event.stopPropagation();

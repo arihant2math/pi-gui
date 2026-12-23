@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assistant, chain, restingState, user } from "../../model/testing.ts";
+import { assistant, chain, restingState, toolResult, user } from "../../model/testing.ts";
 import { cacheHitRate, figuresOf, type Usage } from "./figures-model.ts";
 
 function usage(input: number, cacheRead: number, cost: number): Usage {
@@ -50,13 +50,13 @@ test("the last request is the branch's newest answer that had a prompt", () => {
 	assert.equal(figuresOf(stateOf([], 0)).last, undefined);
 });
 
-test("the cost sums every answer by kind and takes pi's total", () => {
-	const entries = chain(assistant(1, [], { usage: usage(1, 0, 0.5) }), assistant(2, [], { usage: usage(1, 0, 0.25) }));
-	assert.deepEqual(figuresOf(stateOf(entries, 0, 2)).spent, {
-		input: 0.75,
-		output: 0.75,
-		cacheRead: 0,
-		cacheWrite: 0,
-		total: 2,
-	});
+test("the cost sums by kind whatever used a model, a tool and a compaction too, and takes pi's total", () => {
+	const entries = chain(
+		assistant(1, [], { usage: usage(1, 0, 0.5) }),
+		{ ...toolResult(2, "c1", "found"), usage: usage(1, 0, 0.125) },
+		{ type: "compaction", summary: "so far", firstKeptEntryId: "e1", tokensBefore: 9, usage: usage(1, 0, 0.125) },
+	);
+	const figures = figuresOf(stateOf(entries, 0, 2));
+	assert.deepEqual(figures.spent, { input: 0.75, output: 0.75, cacheRead: 0, cacheWrite: 0, total: 2 });
+	assert.equal(figures.compactions, 1);
 });

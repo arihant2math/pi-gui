@@ -6,6 +6,7 @@
 
 import { Input } from "@earendil-works/elanor-react";
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { isImeKey } from "../commands/key-events.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
 import { errorText } from "../notices/notices.ts";
 import { messages } from "./messages.ts";
@@ -61,9 +62,8 @@ export function RenameField({
 		onEnd();
 	};
 	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-		const { isComposing, keyCode } = event.nativeEvent;
 		// WebKit can end composition before delivering its confirming key (229).
-		if (event.defaultPrevented || isComposing || keyCode === 229) return;
+		if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
 		if (event.key === "Enter") {
 			event.preventDefault();
 			void save("enter");

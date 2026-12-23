@@ -15,6 +15,7 @@ test("an address names a screen, and the settings section over it", () => {
 		settings: "appearance",
 	});
 	assert.equal(parsePlace("/nowhere", "").route.screen, "missing");
+	assert.equal(parsePlace("/s/%E0%A4%A", "").route.screen, "missing");
 });
 
 test("a place's address reads back as the place", () => {

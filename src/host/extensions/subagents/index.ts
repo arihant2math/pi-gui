@@ -132,10 +132,4 @@ export const subagents: Feature = {
 	name: "subagents",
 	title: "Subagents",
 	extension: (host) => (pi) => extension(pi, agentsOf(host)),
-	methods: (host) => ({
-		"session.stopSubagent": async ({ agent }) => {
-			await agentsOf(host).stop(agent);
-			return null;
-		},
-	}),
 };

@@ -43,15 +43,8 @@ export function readScope(session: AgentSession): ModelRef[] {
 }
 
 /** The settings a session mirrors. */
-export function readSettings(
-	session: AgentSession,
-): Pick<SessionState, "steeringMode" | "followUpMode" | "autoCompaction" | "autoRetry"> {
-	return {
-		steeringMode: session.steeringMode,
-		followUpMode: session.followUpMode,
-		autoCompaction: session.autoCompactionEnabled,
-		autoRetry: session.autoRetryEnabled,
-	};
+export function readSettings(session: AgentSession): Pick<SessionState, "autoCompaction"> {
+	return { autoCompaction: session.autoCompactionEnabled };
 }
 
 /** Every tool the session knows, with whether the model is told about it. */

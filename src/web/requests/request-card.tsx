@@ -9,6 +9,7 @@
 import { Heading } from "@earendil-works/elanor-react";
 import { type ReactNode, useId } from "react";
 import type { UiRequest } from "../../protocol/session.ts";
+import { isImeKey } from "../commands/key-events.ts";
 import { TrustRequest } from "../trust/trust-request.tsx";
 import { type Answering, CANCELLED } from "./answering.ts";
 import { ConfirmRequest } from "./confirm-request.tsx";
@@ -33,7 +34,7 @@ export function RequestCard({ request, count, ...answering }: Answering & { requ
 			className={styles.card}
 			data-request-card={request.kind}
 			onKeyDown={(event) => {
-				if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+				if (event.key !== "Escape" || event.defaultPrevented || isImeKey(event.nativeEvent)) return;
 				event.preventDefault();
 				if (answering.sending === undefined) answering.onAnswer(CANCELLED);
 			}}

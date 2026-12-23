@@ -10,8 +10,6 @@ let server: Harness;
 let page: Client;
 const files: Record<string, string> = {};
 before(async () => {
-	// No `trash` command: deleting a session must not reach the real trash from a test.
-	process.env.PATH = "";
 	server = await start((agentDir) => {
 		for (const id of ["one", "two", "three"]) {
 			files[id] = writeSession(agentDir, { id, cwd: "/projects/kernel", turns: [["Hello", "Hello."]] });
@@ -37,9 +35,9 @@ test("sessions.open answers the file's snapshot at once and the host's when it i
 });
 
 test("a session request is relayed to the host, and what the host pushes reaches the pages that follow", async () => {
-	assert.deepEqual(await page.call("session.lastAnswer", { session: "one" }), { text: "said by the fake host" });
+	assert.deepEqual(await page.call("session.systemPrompt", { session: "one" }), { text: "said by the fake host" });
 	await assert.rejects(page.call("session.share", { session: "one" }), /The fake host has no such method/);
-	await assert.rejects(page.call("session.lastAnswer", { session: "two" }), /That session isn't open/);
+	await assert.rejects(page.call("session.systemPrompt", { session: "two" }), /That session isn't open/);
 
 	const bystander = await server.connect();
 	await page.call("session.prompt", { session: "one", text: "ping" });
@@ -63,7 +61,7 @@ test("a session request is relayed to the host, and what the host pushes reaches
 	page.forget();
 	bystander.close();
 	await page.pushed("sessions.changed", ({ data }) => data.upserts.some(({ id, status }) => id === "one" && !status));
-	await assert.rejects(page.call("session.lastAnswer", { session: "one" }), /That session isn't open/);
+	await assert.rejects(page.call("session.systemPrompt", { session: "one" }), /That session isn't open/);
 });
 
 test("a fork moves the page that asked for it; another page showing the session keeps it", async () => {
@@ -73,12 +71,16 @@ test("a fork moves the page that asked for it; another page showing the session 
 	await page.call("session.fork", { session: "two", entryId: "e1", position: "before" });
 	const replaced = await page.pushed("session.replaced");
 	assert.deepEqual([replaced.session, replaced.data.to], ["two", "two-fork"]);
-	assert.deepEqual(await page.call("session.lastAnswer", { session: "two-fork" }), { text: "said by the fake host" });
+	assert.deepEqual(await page.call("session.systemPrompt", { session: "two-fork" }), {
+		text: "said by the fake host",
+	});
 
 	// The session is opened anew for the page that stayed: a live snapshot comes, and it answers again.
 	const again = await bystander.pushed("session.event", ({ data }) => data.type === "snapshot");
 	assert.equal(again.session, "two");
-	assert.deepEqual(await bystander.call("session.lastAnswer", { session: "two" }), { text: "said by the fake host" });
+	assert.deepEqual(await bystander.call("session.systemPrompt", { session: "two" }), {
+		text: "said by the fake host",
+	});
 	assert.deepEqual(bystander.received("session.replaced"), []);
 	bystander.close();
 });
@@ -95,7 +97,7 @@ test("sessions.create starts a host in the folder and answers its live snapshot"
 	assert.equal(snapshot.live, true);
 	assert.equal(snapshot.sessionId, "made-by-the-fake-host");
 	assert.match(snapshot.cwd, /work$/);
-	assert.deepEqual(await page.call("session.lastAnswer", { session: snapshot.sessionId }), {
+	assert.deepEqual(await page.call("session.systemPrompt", { session: snapshot.sessionId }), {
 		text: "said by the fake host",
 	});
 });

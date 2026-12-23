@@ -6,6 +6,7 @@ import type { ImageContent } from "@earendil-works/pi-ai";
 import { createContext, memo, type ReactNode, use, useEffect, useMemo, useState } from "react";
 import type { WireImage } from "../../../protocol/session.ts";
 import { messages } from "./messages.ts";
+import styles from "./pictures.module.css";
 
 /** At most this many thumbnails; the rest are counted on the last and reached in the viewer. */
 const CELLS = 4;
@@ -28,7 +29,9 @@ export function PictureViewer({ children }: { readonly children: ReactNode }) {
 			<ImageViewer.Root handle={handle}>
 				<ImageViewer.Popup label={(index, count) => messages.imageOf(index + 1, count)} zoom={{}}>
 					<ImageViewer.Picture />
-					<ImageViewer.Count>{(index, count) => messages.pictureCount(index + 1, count)}</ImageViewer.Count>
+					<ImageViewer.Count className={styles.count}>
+						{(index, count) => messages.pictureCount(index + 1, count)}
+					</ImageViewer.Count>
 					<ImageViewer.Actions aria-label={messages.pictureActions}>
 						<ImageViewer.Download aria-label={messages.pictureDownload} />
 					</ImageViewer.Actions>

@@ -5,7 +5,7 @@
 // stream of events of the same shapes, so the page draws all of them with the same code.
 
 import type { AgentMessage, AgentToolResult, ThinkingLevel } from "@earendil-works/pi-agent-core";
-import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { JsonAgentSessionEvent, SessionEntry, SessionHeader, SessionStats } from "@earendil-works/pi-coding-agent";
 
 /** Which line of talk in a session: the main one, the side chat, or a subagent by its id. */
@@ -75,9 +75,6 @@ export interface Activity {
 	/** A `!` command of the person's is running. */
 	bash: boolean;
 }
-
-/** A queue mode of pi's: deliver queued messages one per turn, or all at once. */
-export type QueueMode = "all" | "one-at-a-time";
 
 /** A command the composer offers after `/` besides the built-in ones. */
 export interface CommandInfo {
@@ -186,9 +183,6 @@ export interface SubagentRun {
 	cost: number;
 	/** Its latest tool call in a line. */
 	lastAction?: string;
-	usage?: Usage;
-	/** The start of its report. */
-	resultPreview?: string;
 	/** Why it failed. */
 	error?: string;
 }
@@ -274,16 +268,6 @@ export interface McpServers {
 	errors: string[];
 }
 
-/**
- * Where a resource comes from: the person's own pi folder or `~/.agents`, the project's folder, a package named in
- * pi's settings (`name` as the settings write it: "npm:pi-btw"), or the app itself.
- */
-export type ResourceSource =
-	| { from: "person" }
-	| { from: "project" }
-	| { from: "package"; name: string }
-	| { from: "builtin"; app: "pi" | "pi-gui" };
-
 /** The state of a conversation that is not in its entries. Sent whole in a snapshot, then field by field. */
 export interface SessionState {
 	name: string | undefined;
@@ -296,10 +280,7 @@ export interface SessionState {
 	scopedModels: ModelRef[];
 	activity: Activity;
 	queue: { steering: string[]; followUp: string[] };
-	steeringMode: QueueMode;
-	followUpMode: QueueMode;
 	autoCompaction: boolean;
-	autoRetry: boolean;
 	stats: SessionStats;
 	gitBranch: string | undefined;
 	tools: ToolInfo[];

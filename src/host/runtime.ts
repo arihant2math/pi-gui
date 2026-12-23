@@ -50,6 +50,7 @@ function factory(options: RuntimeOptions, subagent?: SubagentStart, chosen?: Cho
 	return async ({ cwd, agentDir, sessionManager, sessionStartEvent }) => {
 		const picked = chosen;
 		chosen = undefined;
+		// The one seam the tests have into the product: with `PI_GUI_FAUX` set, a scripted model answers (faux.ts).
 		const scripted = scriptedModel(subagent !== undefined);
 		const settings = settingsFor(cwd, options);
 		const extensions = [...(scripted ? [scripted.extension] : []), ...options.extensions];

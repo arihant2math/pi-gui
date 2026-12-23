@@ -8,3 +8,12 @@
 	-webkit-user-select: text;
 	user-select: text;
 }
+
+/* A version's heading stands apart from the notes before it; the first follows the sheet's title at once. */
+.version:not(:first-child) {
+	margin-block-start: var(--semantic-dimension-space-padding-x-large);
+}
+
+.part {
+	color: var(--semantic-color-text-secondary);
+}

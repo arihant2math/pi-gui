@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import type { PtyInfo } from "../../../protocol/methods.ts";
-import { conversationFixtures } from "../../conversation/index.ts";
+import { conversationFixtures } from "../../conversation/fixtures/index.ts";
 import { type Answers, type FakeServer, fails } from "../../fixtures/fake-server.ts";
 import { defineFixture } from "../../fixtures/fixtures.ts";
 import { FixtureWorld } from "../../fixtures/world.tsx";

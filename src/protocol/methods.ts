@@ -10,7 +10,6 @@ import type {
 	McpExposure,
 	McpServers,
 	ModelRef,
-	QueueMode,
 	SessionEvent,
 	SessionSnapshot,
 	SideMode,
@@ -169,7 +168,10 @@ export interface SessionMethods {
 		};
 		result: { disposition: "started" | "queued" | "handled" };
 	};
-	/** Stop the run. Queued messages come back so the page can put them into the draft. */
+	/**
+	 * Stop the run. Queued messages come back so the page can put them into the draft. A subagent is stopped as its
+	 * conversation: `agent:<path>`, its id or for one a subagent started the ids down to it, by "/".
+	 */
 	"session.abort": {
 		params: { session: string; conversation?: ConversationId };
 		result: { steering: string[]; followUp: string[] };
@@ -231,8 +233,6 @@ export interface SessionMethods {
 	"session.setName": { params: { session: string; name: string }; result: null };
 	/** Settle the session or bring it back, as an entry in its file. Pages ask the server (`sessions.settle`). */
 	"session.setSettled": { params: { session: string; settled: boolean }; result: null };
-	"session.setQueueModes": { params: { session: string; steering?: QueueMode; followUp?: QueueMode }; result: null };
-	"session.setAuto": { params: { session: string; compaction?: boolean; retry?: boolean }; result: null };
 	"session.setActiveTools": { params: { session: string; names: string[] }; result: null };
 	/** Move the leaf inside the session's tree, optionally leaving a summary of the branch left behind. */
 	"session.navigate": {
@@ -240,8 +240,6 @@ export interface SessionMethods {
 		result: NavigateResult;
 	};
 	"session.setLabel": { params: { session: string; entryId: string; label: string | undefined }; result: null };
-	/** The person's messages a fork can start from, across all branches. */
-	"session.forkPoints": { params: { session: string }; result: { entryId: string; text: string }[] };
 	/** Make a new session from this one: before a message of the person's, or at any entry (a clone at the leaf). */
 	"session.fork": {
 		params: { session: string; entryId: string; position: "before" | "at" };
@@ -253,7 +251,6 @@ export interface SessionMethods {
 	 */
 	"session.export": { params: { session: string; format: "html" | "jsonl"; path?: string }; result: { path: string } };
 	"session.share": { params: { session: string }; result: { url: string } };
-	"session.lastAnswer": { params: { session: string }; result: { text: string | undefined } };
 	"session.systemPrompt": { params: { session: string }; result: { text: string } };
 	/** Reload settings, extensions, skills, prompts, themes and context files. */
 	"session.reload": { params: { session: string }; result: null };
@@ -280,8 +277,6 @@ export interface SessionMethods {
 	/** Kill the kernel's process, and with it every global and background task; the next script starts a new one. */
 	"session.kernelReset": { params: { session: string }; result: null };
 	"session.cancelTask": { params: { session: string; name: string }; result: null };
-	/** Stop a running subagent. `agent` is its path: its id, or for one a subagent started the ids down to it, by "/". */
-	"session.stopSubagent": { params: { session: string; agent: string }; result: null };
 	/**
 	 * Hand the side chat's thread, or a summary of it, to the main conversation as a message of the person's, with
 	 * what to do with it; the thread then starts over. Fails while the thread has no finished exchange.
@@ -394,6 +389,8 @@ export interface ServerMethods {
 	 * and `recorded` is false when no such version is saved yet, where pi saves its own and shows nothing.
 	 */
 	"global.changelog": { params: null; result: { markdown: string; unseen: string | undefined; recorded: boolean } };
+	/** `global.changelog` without the whole text, which is long: what a page asks as it starts. */
+	"global.changelogUnseen": { params: null; result: { unseen: string | undefined; recorded: boolean } };
 
 	/** The names of the folders in a folder, hidden ones last, for the folder picker. `~` is the person's home. */
 	"fs.folders": { params: { path: string }; result: { path: string; parent: string | undefined; folders: string[] } };

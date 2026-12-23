@@ -1,10 +1,10 @@
-// The models a person can choose, page-wide: read once per connection while a picker shows, and again when the
-// sign-ins or the catalog change. A list read before stays while it is read again, and if that fails.
+// The models a person can choose, page-wide: read once per connection, when something first shows them, and again
+// only when the sign-ins or the catalog change. A list read before stays while it is read again, and if that fails.
 
 import { useSyncExternalStore } from "react";
-import type { ModelInfo } from "../../../../protocol/methods.ts";
-import { errorText } from "../../../notices/notices.ts";
-import { type Server, useServer } from "../../../transport/server.ts";
+import type { ModelInfo } from "../../protocol/methods.ts";
+import { errorText } from "../notices/notices.ts";
+import { type Server, useServer } from "../transport/server.ts";
 
 /** The page's models: on their way, not to be had, or here with each provider's name by its id. */
 export type Models =
@@ -25,7 +25,7 @@ function storeOf(server: Server): ModelsStore {
 	const before = stores.get(server);
 	if (before !== undefined) return before;
 	let value = LOADING;
-	let unfollow: (() => void) | undefined;
+	let followed = false;
 	const listeners = new Set<() => void>();
 	const set = (next: Models) => {
 		value = next;
@@ -44,21 +44,26 @@ function storeOf(server: Server): ModelsStore {
 		read: () => value,
 		load,
 		subscribe: (changed) => {
-			if (listeners.size === 0) {
-				unfollow = server.on("global.changed", ({ what }) => {
+			// For the connection's life from here on: the list is long, and every session's footer shows it.
+			if (!followed) {
+				followed = true;
+				server.on("global.changed", ({ what }) => {
 					if (what === "models" || what === "auth") load();
 				});
 				load();
 			}
 			listeners.add(changed);
-			return () => {
-				listeners.delete(changed);
-				if (listeners.size === 0) unfollow?.();
-			};
+			return () => listeners.delete(changed);
 		},
 	};
 	stores.set(server, store);
 	return store;
+}
+
+/** The models `server` offers as far as the page has read them: none before. */
+export function modelsRead(server: Server): readonly ModelInfo[] {
+	const models = storeOf(server).read();
+	return models.kind === "ready" ? models.models : [];
 }
 
 /** Reads the page's models again: a failed reading's Retry. */

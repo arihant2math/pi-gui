@@ -5,7 +5,6 @@
 
 import { ArrowDownwardIcon } from "@earendil-works/elanor-icons-react/arrow-downward";
 import { ArrowUpwardIcon } from "@earendil-works/elanor-icons-react/arrow-upward";
-import { CheckIcon } from "@earendil-works/elanor-icons-react/check";
 import { CloseIcon } from "@earendil-works/elanor-icons-react/close";
 import { MoreHorizIcon } from "@earendil-works/elanor-icons-react/more-horiz";
 import { Button, ButtonLink, CopyButton, IconButton, Switch } from "@earendil-works/elanor-react";
@@ -48,7 +47,6 @@ export interface ModelsViewProps {
 	providersHref: string;
 	onScope(scope: Scope): void;
 	onDefault(model: ListedModel): void;
-	onLevel(model: ListedModel, level: ThinkingLevel | null): void;
 }
 
 /** What a row does, the same functions for as long as the view shows, so a row renders only for its own change. */
@@ -56,7 +54,6 @@ interface Acts {
 	toggle(key: string): void;
 	move(key: string, by: -1 | 1): void;
 	setDefault(model: ListedModel): void;
-	setLevel(model: ListedModel, level: ThinkingLevel | null): void;
 }
 
 /** The Models section over its data (see the file's head). */
@@ -87,7 +84,6 @@ export function ModelsView(props: ModelsViewProps) {
 			toggle: (key) => now().onScope(toggled(now().scope, now().all, key)),
 			move: (key, by) => now().onScope(moved(now().scope, key, by)),
 			setDefault: (model) => now().onDefault(model),
-			setLevel: (model, level) => now().onLevel(model, level),
 		};
 	}, []);
 
@@ -407,7 +403,7 @@ const ModelRow = memo(function ModelRow({
 							</IconButton>
 						</>
 					)}
-					<ModelMenu acts={acts} isDefault={isDefault} level={level} model={model} />
+					<ModelMenu acts={acts} isDefault={isDefault} model={model} />
 					<Switch.Root
 						aria-label={messages.inCycle(info.name)}
 						checked={on}
@@ -423,20 +419,8 @@ const ModelRow = memo(function ModelRow({
 	);
 });
 
-/** A model's ⋯: make it the default, and the level it starts thinking at where it thinks at more than one. */
-function ModelMenu({
-	model,
-	isDefault,
-	level,
-	acts,
-}: {
-	model: ListedModel;
-	isDefault: boolean;
-	level: ThinkingLevel | undefined;
-	acts: Acts;
-}) {
-	const { thinkingLevels } = model.info;
-	const check = <CheckIcon />;
+/** A model's ⋯: make it the default. The level it starts thinking at is General's, under Thinking. */
+function ModelMenu({ model, isDefault, acts }: { model: ListedModel; isDefault: boolean; acts: Acts }) {
 	return (
 		<Menu.Root>
 			<Menu.Trigger render={<IconButton aria-label={messages.more(model.info.name)} />}>
@@ -448,33 +432,6 @@ function ModelMenu({
 						<Menu.Item disabled={isDefault} onClick={() => acts.setDefault(model)}>
 							{messages.setDefault}
 						</Menu.Item>
-						{thinkingLevels.length < 2 ? null : (
-							<>
-								<Menu.Separator />
-								<Menu.Group>
-									<Menu.GroupLabel>{messages.startsAt}</Menu.GroupLabel>
-									<Menu.Item
-										aria-checked={level === undefined}
-										endAdornment={level === undefined ? check : undefined}
-										onClick={() => acts.setLevel(model, null)}
-										role="menuitemradio"
-									>
-										{messages.generalLevel}
-									</Menu.Item>
-									{thinkingLevels.map((each) => (
-										<Menu.Item
-											aria-checked={each === level}
-											endAdornment={each === level ? check : undefined}
-											key={each}
-											onClick={() => acts.setLevel(model, each)}
-											role="menuitemradio"
-										>
-											{modelMessages.level(each)}
-										</Menu.Item>
-									))}
-								</Menu.Group>
-							</>
-						)}
 					</Menu.Popup>
 				</Menu.Positioner>
 			</Menu.Portal>

@@ -1,7 +1,7 @@
 // A model by the name people know it by: the transcript's and the tree's markers name a model as the composer's
 // picker does, not by its id.
 
-import { useModels } from "../conversation/composer/footer/models.ts";
+import { useModels } from "../stores/models.ts";
 
 /** The name of the model `id` of `provider`; its id until the models are read, and for a model nobody offers now. */
 export function useModelName(provider: string, id: string): string {
