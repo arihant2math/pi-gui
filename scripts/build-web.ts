@@ -8,8 +8,8 @@ import { type BuildOptions, build, context } from "esbuild";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** Where the built page is served from. */
-export const webDir = join(root, "dist", "web");
+/** Where the built page is served from. `PI_GUI_WEB_DIR` moves it, so several builds can run side by side. */
+export const webDir = process.env.PI_GUI_WEB_DIR ?? join(root, "dist", "web");
 
 const options: BuildOptions = {
 	absWorkingDir: root,
