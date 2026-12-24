@@ -16,6 +16,8 @@
 	padding-inline: var(--semantic-dimension-space-padding-large);
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
+	/* It can name a session or a folder: one long word breaks, rather than widen the rows past the menu. */
+	overflow-wrap: anywhere;
 }
 
 /* A button in a result's place: the result's highlight, none of a button's own look. */
