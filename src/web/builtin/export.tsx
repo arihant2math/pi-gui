@@ -11,7 +11,7 @@ import { errorText, notify } from "../notices/notices.ts";
 import { shortPath } from "../stores/info.ts";
 import { defineSessionBuiltin } from "./builtin.ts";
 import { messages } from "./messages.ts";
-import { pathArgument } from "./paths.ts";
+import { pathArgument, pathField } from "./paths.ts";
 import type { SessionWorld } from "./world.ts";
 
 const Export = defineCommand({
@@ -42,7 +42,7 @@ const formatOf = (path: string): Format => (path.endsWith(".jsonl") ? "jsonl" : 
 /** The page that asks how to export: the two formats, or the path typed. */
 function exportPage(world: SessionWorld) {
 	return function ExportPage({ query, close }: MenuPageProps) {
-		const path = pathArgument(query, world.home());
+		const path = pathField(query, world.home());
 		const pick = (format: Format, to: string | undefined) => () => {
 			close();
 			exportTo(world, format, to).catch((error) =>

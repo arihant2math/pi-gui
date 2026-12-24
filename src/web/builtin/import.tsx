@@ -13,7 +13,7 @@ import { errorText, notify } from "../notices/notices.ts";
 import { shortPath } from "../stores/info.ts";
 import { defineSessionBuiltin } from "./builtin.ts";
 import { messages } from "./messages.ts";
-import { pathArgument } from "./paths.ts";
+import { pathArgument, pathField } from "./paths.ts";
 import type { SessionWorld } from "./world.ts";
 
 const Import = defineCommand({
@@ -41,7 +41,7 @@ function importPage(world: SessionWorld, cwd: string) {
 	return function ImportPage({ query, setQuery, close }: MenuPageProps) {
 		const { server, router } = world;
 		const home = world.home();
-		const { folder, name } = folderAndName(pathArgument(query, home) ?? "", cwd);
+		const { folder, name } = folderAndName(pathField(query, home) ?? "", cwd);
 		const inFolder = (path: string) => (folder === "/" ? `/${path}` : `${folder}/${path}`);
 		const typed = inFolder(name);
 		const [listing, setListing] = useState<Listing>({ kind: "loading" });
@@ -117,14 +117,17 @@ defineSessionBuiltin({
 	command: Import,
 	slash: { name: "import", description: messages.importSlash, argumentHint: "<path>" },
 	run: (world, args) => {
-		const cwd = world.state()?.cwd ?? world.home() ?? "/";
+		const home = world.home();
+		const cwd = world.state()?.cwd ?? home ?? "/";
 		const page = {
 			title: messages.importChip,
 			placeholder: messages.importPlaceholder,
 			hints: [{ key: keyCaps("tab"), does: messages.importHint, row: true }],
 			component: importPage(world, cwd),
 		};
-		// The path typed with the command stands in the field: Enter on its row is the yes pi asks for.
-		openMenu(page, args ?? "");
+		// The path typed with the command stands in the field: Enter on its row is the yes pi asks for. It stands there
+		// without its quotes, as the field is read whole; with an open quote it stays as typed.
+		const path = pathArgument(args ?? "", home);
+		openMenu(page, path === undefined ? args : shortPath(path, home));
 	},
 });
