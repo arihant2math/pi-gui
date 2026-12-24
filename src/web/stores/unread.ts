@@ -30,3 +30,14 @@ export function nextUnread(
 			next.push(session.id);
 	return next.length === now.length && next.every((id, at) => id === now[at]) ? now : next;
 }
+
+/**
+ * Keeps the session `shown` read until the answer is called: another window shares the marks but doesn't know what this
+ * one shows, so it marks the session when it hears of the run's end after this one.
+ */
+export function keepRead(shown: string): () => void {
+	return unread.subscribe(() => {
+		const now = unread.read();
+		if (now.includes(shown)) unread.write(now.filter((id) => id !== shown));
+	});
+}

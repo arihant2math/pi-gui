@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionSummary } from "../../protocol/methods.ts";
 import type { SessionIndex } from "./session-index.ts";
-import { nextUnread } from "./unread.ts";
+import { keepRead, nextUnread, unread } from "./unread.ts";
 
 function index(...sessions: [string, SessionSummary["status"]][]): SessionIndex {
 	return {
@@ -41,4 +41,29 @@ test("nothing changed keeps the same list", () => {
 	const list = index(["a", "idle"]);
 	const now = ["a"];
 	assert.equal(nextUnread(now, list, list, undefined), now);
+});
+
+test("a session another window marks while this one shows it is read again, the others stay marked", () => {
+	const kept = new Map<string, string>();
+	const page = new EventTarget();
+	const localStorage = {
+		getItem: (key: string) => kept.get(key) ?? null,
+		setItem: (key: string, value: string) => kept.set(key, value),
+		removeItem: (key: string) => kept.delete(key),
+	};
+	for (const [name, value] of Object.entries({ localStorage, window: page }))
+		Object.defineProperty(globalThis, name, { value });
+	const otherWindowMarks = (...ids: string[]) => {
+		kept.set("pi-gui.unread", JSON.stringify(ids));
+		page.dispatchEvent(Object.assign(new Event("storage"), { key: "pi-gui.unread" }));
+	};
+
+	const stop = keepRead("a");
+	otherWindowMarks("b", "a");
+	assert.deepEqual(unread.read(), ["b"]);
+	assert.equal(kept.get("pi-gui.unread"), '["b"]');
+
+	stop();
+	otherWindowMarks("b", "a");
+	assert.equal(kept.get("pi-gui.unread"), '["b","a"]');
 });

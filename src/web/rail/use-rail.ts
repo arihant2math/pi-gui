@@ -6,7 +6,7 @@ import { usePlace } from "../app/router.ts";
 import { stored, useStored } from "../kit/stored.ts";
 import { useOpenSessions } from "../stores/open-sessions.ts";
 import { useSessionIndex, useSessionIndexStore } from "../stores/session-index.ts";
-import { nextUnread, unread as unreadStore } from "../stores/unread.ts";
+import { keepRead, nextUnread, unread as unreadStore } from "../stores/unread.ts";
 import { FIRST_PAGE, NEXT_PAGE, type RailProject, type RailSession, railProjects, railRecent } from "./rail-model.ts";
 import { threadList, threadScope } from "./thread-list.ts";
 import { railThreads, SETTLED, SETTLED_PAGE, type Threads } from "./threads-model.ts";
@@ -109,5 +109,6 @@ export function UnreadHold() {
 		follow();
 		return store.subscribe(follow);
 	}, [store, shown]);
+	useEffect(() => (shown === undefined ? undefined : keepRead(shown)), [shown]);
 	return null;
 }
