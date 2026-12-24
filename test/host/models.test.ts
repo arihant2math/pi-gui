@@ -77,3 +77,40 @@ test("the models chosen for cycling take in a saved default, and keep the thinki
 		await host.stop();
 	}
 });
+
+test("a model added to models.json while the session is open can be used in it", async () => {
+	const host = await startHost();
+	try {
+		const add = (...ids: string[]) => {
+			const local = {
+				baseUrl: "http://127.0.0.1:9/v1",
+				api: "openai-completions",
+				apiKey: "x",
+				models: ids.map((id) => ({ id })),
+			};
+			writeFileSync(join(host.agentDir, "models.json"), JSON.stringify({ providers: { local } }));
+		};
+		const pick = (id: string, conversation: "main" | "side") =>
+			host.request("session.setModel", { conversation, provider: "local", id, persist: false });
+
+		add("alpha");
+		await pick("alpha", "main");
+		assert.equal((await model(host))[0], "alpha");
+
+		add("alpha", "beta");
+		await pick("beta", "side");
+		const side = await host.request("session.snapshot", { conversation: "side" });
+		assert.equal(side.state.model?.id, "beta");
+
+		add("alpha", "beta", "gamma", "delta");
+		const models = ["gamma", "faux-1", "delta"].map((id) => ({ provider: id === "faux-1" ? "faux" : "local", id }));
+		await host.request("session.setScopedModels", { models });
+		const { state } = await host.request("session.snapshot", {});
+		assert.deepEqual(
+			state.scopedModels.map(({ id }) => id),
+			["gamma", "faux-1", "delta"],
+		);
+	} finally {
+		await host.stop();
+	}
+});

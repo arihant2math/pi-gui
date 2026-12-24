@@ -3,11 +3,11 @@
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
-import type { Api, Model } from "@earendil-works/pi-ai";
 import type { KeyId } from "@earendil-works/pi-tui";
 import type { ConversationId } from "../protocol/session.ts";
 import { writeDebugLog } from "./debug-log.ts";
 import type { ConversationSource, SessionHandlers } from "./feature.ts";
+import { findModel } from "./find-model.ts";
 import type { Host } from "./host.ts";
 import { appendSettled } from "./settled.ts";
 import { share } from "./share.ts";
@@ -30,12 +30,6 @@ type FeatureMethod =
 
 /** The handlers of the methods that need no feature. */
 export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
-	const findModel = (provider: string, id: string): Model<Api> => {
-		const model = host.session.modelRuntime.getModel(provider, id);
-		if (!model) throw new Error(`There is no model ${provider}/${id}.`);
-		return model;
-	};
-
 	/** A conversation beside the main one, which has to supply `member`. */
 	const beside = <K extends keyof ConversationSource>(id: ConversationId, member: K) => {
 		const source = host.conversation(id);
@@ -152,7 +146,8 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 		"session.setModel": async ({ conversation = "main", provider, id, persist }) => {
 			if (conversation !== "main") await beside(conversation, "setModel").setModel(provider, id, persist);
 			else {
-				await host.session.setModel(findModel(provider, id), { persist });
+				const session = host.session;
+				await session.setModel(await findModel(session, provider, id), { persist });
 				// pi adds a model saved as the default to the models cycling goes through, when those are chosen.
 				host.patchState({ ...readModel(host.session), scopedModels: readScope(host.session) });
 			}
@@ -176,16 +171,15 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			return null;
 		},
 
-		"session.setScopedModels": ({ models }) => {
+		"session.setScopedModels": async ({ models }) => {
 			const session = host.session;
 			// A model that stays keeps the thinking level pinned for it (`enabledModels` may pin one).
-			const scoped = models.map(
-				({ provider, id, thinkingLevel }) =>
-					session.scopedModels.find(({ model }) => model.provider === provider && model.id === id) ?? {
-						model: findModel(provider, id),
-						thinkingLevel,
-					},
-			);
+			const kept = session.scopedModels;
+			const scoped: Parameters<typeof session.setScopedModels>[0] = [];
+			for (const { provider, id, thinkingLevel } of models) {
+				const same = kept.find(({ model }) => model.provider === provider && model.id === id);
+				scoped.push(same ?? { model: await findModel(session, provider, id), thinkingLevel });
+			}
 			session.setScopedModels(scoped);
 			host.patchState({ scopedModels: readScope(session) });
 			return null;

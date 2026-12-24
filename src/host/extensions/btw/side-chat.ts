@@ -36,6 +36,7 @@ import type {
 import { equal } from "../../equal.ts";
 import { toStateEvent, toWireEvent } from "../../events.ts";
 import type { Conversation, EventBody, HostContext } from "../../feature.ts";
+import { findModel } from "../../find-model.ts";
 import { emptyState, statsOf } from "../../snapshot.ts";
 import { modelRef } from "../../state.ts";
 import { createChild, SIDE_PROMPT, SUMMARY_PROMPT, TOOLS } from "./child.ts";
@@ -122,7 +123,7 @@ export class SideChat {
 			abort: () => this.abort(),
 			clearQueue: () => ({ steering: [], followUp: this.takeWaiting() }),
 			removeQueued: (_kind, index, text) => this.removeWaiting(index, text),
-			setModel: async (provider, id) => this.setModel(provider, id),
+			setModel: (provider, id) => this.setModel(provider, id),
 			setThinkingLevel: (level) => this.setThinkingLevel(level),
 		});
 	}
@@ -451,10 +452,9 @@ export class SideChat {
 	 * Give the side chat a model of its own; the main conversation's model makes it follow that one again. The next
 	 * question is asked with it; an answer being written goes on.
 	 */
-	private setModel(provider: string, id: string): void {
+	private async setModel(provider: string, id: string): Promise<void> {
 		const main = this.host.session;
-		const model = main.modelRuntime.getModel(provider, id);
-		if (!model) throw new Error(`There is no model ${provider}/${id}.`);
+		const model = await findModel(main, provider, id);
 		const follows = main.model?.provider === provider && main.model.id === id;
 		this.model = follows ? undefined : model;
 		const data: ModelOverride = follows
