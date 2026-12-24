@@ -4,10 +4,12 @@
 //
 // A waiting request's card: the question as its title, at the head's end how many wait and how long it stays open,
 // the lines under the question, then the kind's own part. It takes the focus as it appears: its text field where the
-// kind has one, else the card itself, so that no key meant for the conversation answers. Escape answers `cancelled`.
+// kind has one, else the card itself, so that no key meant for the conversation answers. Nor does a click meant for
+// what stood there before, such as the second of a double-click on the last question (own-clicks.ts). Escape answers
+// `cancelled`.
 
 import { Heading } from "@earendil-works/elanor-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type { UiRequest } from "../../protocol/session.ts";
 import { isImeKey } from "../commands/key-events.ts";
 import { TrustRequest } from "../trust/trust-request.tsx";
@@ -18,6 +20,7 @@ import { EditorRequest } from "./editor-request.tsx";
 import { FormRequest } from "./form-request.tsx";
 import { InputRequest } from "./input-request.tsx";
 import { messages } from "./messages.ts";
+import { OwnClicks } from "./own-clicks.ts";
 import styles from "./request-card.module.css";
 import { requestWords } from "./request-words.ts";
 import { SelectRequest } from "./select-request.tsx";
@@ -27,17 +30,24 @@ export function RequestCard({ request, count, ...answering }: Answering & { requ
 	const title = useId();
 	const lines = useId();
 	const { question, detail } = requestWords(request);
+	const [clicks] = useState(() => new OwnClicks(performance.now()));
 	return (
 		<div
 			aria-describedby={detail === undefined ? undefined : lines}
 			aria-labelledby={title}
 			className={styles.card}
 			data-request-card={request.kind}
+			onClickCapture={(event) => {
+				if (clicks.has(event)) return;
+				event.preventDefault();
+				event.stopPropagation();
+			}}
 			onKeyDown={(event) => {
 				if (event.key !== "Escape" || event.defaultPrevented || isImeKey(event.nativeEvent)) return;
 				event.preventDefault();
 				if (answering.sending === undefined) answering.onAnswer(CANCELLED);
 			}}
+			onMouseDownCapture={(event) => clicks.pressed(event)}
 			ref={takeFocus}
 			role="dialog"
 			tabIndex={-1}
