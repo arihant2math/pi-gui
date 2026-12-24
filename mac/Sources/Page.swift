@@ -41,6 +41,7 @@ final class Page {
 
 	@ObservationIgnored private let chrome = WindowChrome()
 	@ObservationIgnored private let navigation = Navigation()
+	@ObservationIgnored private let dialogs = Dialogs()
 	@ObservationIgnored private let downloads = Downloads()
 	@ObservationIgnored private var follower: Task<Void, Never>?
 	/// The server's address, once the page is loaded from it, and the route the page shows, as it said last.
@@ -61,13 +62,14 @@ final class Page {
 		let receiver = Receiver()
 		let configuration = WebPage.Configuration()
 		configuration.userContentController.add(receiver, contentWorld: .page, name: "piHost")
-		web = WebPage(configuration: configuration, navigationDecider: navigation)
+		web = WebPage(configuration: configuration, navigationDecider: navigation, dialogPresenter: dialogs)
 		#if DEBUG
 			web.isInspectable = true
 		#endif
 		receiver.receive = { [weak self] in self?.received($0) }
 		navigation.takesDownload = { [weak self] in self.map { $0.downloads.take(from: $0.chrome.window) } ?? false }
 		navigation.load = { [weak self] in _ = self?.web.load($0) }
+		dialogs.window = { [weak self] in self?.chrome.window }
 		chrome.changed = { [weak self] in self?.sendValues(answering: false) }
 		chrome.pointer = { [weak self] ask, at in
 			self?.send(["kind": "pointer", "ask": ask, "at": at.map { ["x": $0.x, "y": $0.y] } ?? NSNull()])
@@ -263,6 +265,23 @@ private final class Receiver: NSObject, WKScriptMessageHandler {
 
 	func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
 		receive(message)
+	}
+}
+
+/// The page's file inputs: the open panel, on the window as a sheet.
+private final class Dialogs: WebPage.DialogPresenting {
+	var window: () -> NSWindow? = { nil }
+
+	func handleFileInputPrompt(
+		parameters: WKOpenPanelParameters, initiatedBy frame: WebPage.FrameInfo
+	) async -> WebPage.FileInputPromptResult {
+		let panel = NSOpenPanel()
+		panel.canChooseFiles = true
+		panel.canChooseDirectories = parameters.allowsDirectories
+		panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+		let response =
+			if let window = window() { await panel.beginSheetModal(for: window) } else { await panel.begin() }
+		return response == .OK ? .selected(panel.urls) : .cancel
 	}
 }
 
