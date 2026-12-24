@@ -9,7 +9,7 @@ export { defineFooterItem } from "./composer/footer-items.ts";
 export type { SlashCommand } from "./composer/slash-commands.ts";
 export { defineSlashCommand, slashCommands } from "./composer/slash-commands.ts";
 export type { StartChoice } from "./composer/start-composer.tsx";
-export { StartComposer } from "./composer/start-composer.tsx";
+export { StartComposer, useStartAttached } from "./composer/start-composer.tsx";
 export type { ComposerHandle, ConversationPlace } from "./conversation-place.ts";
 export { ConversationPlaceContext, useConversationPlace } from "./conversation-place.ts";
 export { ConversationView } from "./conversation-view.tsx";

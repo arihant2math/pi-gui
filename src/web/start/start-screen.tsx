@@ -9,7 +9,7 @@ import type { ImageInput } from "../../protocol/methods.ts";
 import { hrefOf, useRouter } from "../app/router.ts";
 import { useCommand } from "../commands/commands.ts";
 import { openMenu } from "../commands/menu-store.ts";
-import { StartComposer } from "../conversation/index.ts";
+import { StartComposer, useStartAttached } from "../conversation/index.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
 import { errorText, notify } from "../notices/notices.ts";
 import { shortPath, useInfo } from "../stores/info.ts";
@@ -29,6 +29,7 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 	const info = useInfo();
 	const start = useStartFolder(folder);
 	const { choice, picked } = useStartChoice();
+	const attached = useStartAttached();
 	const [refused, setRefused] = useState<string>();
 	const screen = useRef<HTMLDivElement>(null);
 	useCommand(ChangeFolder, () => openMenu(folderPage));
@@ -88,7 +89,9 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 						</Button>
 					)}
 				</p>
-				{cwd === undefined ? null : <StartComposer choice={choice} cwd={cwd} key={cwd} onSend={send} />}
+				{cwd === undefined ? null : (
+					<StartComposer attached={attached} choice={choice} cwd={cwd} key={cwd} onSend={send} />
+				)}
 				<ErrorLine text={refused} />
 			</div>
 		</div>

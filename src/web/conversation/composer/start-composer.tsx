@@ -21,7 +21,7 @@ import { MessagePrompt } from "./message-prompt.tsx";
 import { messages } from "./messages.ts";
 import { FieldNotice, keepFocusOnControls } from "./notices.tsx";
 import { PictureStrip } from "./picture-strip.tsx";
-import { imageInputs, usePictures } from "./pictures.ts";
+import { imageInputs, type Pictures, usePictures } from "./pictures.ts";
 import { SendOrStop } from "./send-button.tsx";
 import { MessageSuggestions } from "./suggestions.tsx";
 import { isTouch } from "./touch.ts";
@@ -42,20 +42,35 @@ export interface StartChoice {
 	pickLevel(level: ThinkingLevel): void;
 }
 
+/** What is attached on the start screen, and why something wasn't or another act failed. */
+export interface StartAttached {
+	readonly pictures: Pictures;
+	readonly failure: string | undefined;
+	setFailure(text: string | undefined): void;
+}
+
+/** The start screen's attached pictures: held by the screen, as another folder brings another composer. */
+export function useStartAttached(): StartAttached {
+	const [failure, setFailure] = useState<string>();
+	const pictures = usePictures(setFailure);
+	return { pictures, failure, setFailure };
+}
+
 /**
  * The composer of the start screen: `onSend` takes the first message of the session to make in `cwd` and answers
- * whether that session started; `choice` is what it starts on, none while it is read.
+ * whether that session started; `choice` is what it starts on, none while it is read; `attached` is the screen's
+ * `useStartAttached`.
  */
 export function StartComposer(props: {
 	onSend(text: string, images: ImageInput[]): Promise<boolean>;
 	cwd: string;
 	choice: StartChoice | undefined;
+	attached: StartAttached;
 }): ReactNode {
 	const { choice } = props;
+	const { pictures, failure, setFailure } = props.attached;
 	const actions = useRef<ComposerActions<PasteChip>>(null);
 	const draft = startDraft();
-	const [failure, setFailure] = useState<string>();
-	const pictures = usePictures(setFailure);
 	// A session is being started with what is written.
 	const [starting, setStarting] = useState(false);
 	const latest = useRef({ props, pictures, starting });
@@ -78,7 +93,7 @@ export function StartComposer(props: {
 			}
 			setStarting(false);
 		},
-		[draft],
+		[draft, setFailure],
 	);
 	const send = useCallback(() => actions.current?.submit(), []);
 	const modelPicker = useRef<ModelPickerHandle>(null);
@@ -89,7 +104,7 @@ export function StartComposer(props: {
 			focus: () => (isTouch() ? undefined : actions.current?.focus({ at: "caret" })),
 			modelPicker,
 		}),
-		[],
+		[setFailure],
 	);
 	const pickModel = useCallback(async (model: ModelInfo) => latest.current.props.choice?.pickModel(model), []);
 	const pickLevel = useCallback(async (level: ThinkingLevel) => latest.current.props.choice?.pickLevel(level), []);
