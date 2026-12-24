@@ -53,6 +53,10 @@ function ChoiceQuestion({ question, draft, onChange }: Props<"choice">) {
 		<Checkbox.Group onValueChange={(chosen) => onChange({ ...draft, chosen })} value={[...draft.chosen]} />
 	) : (
 		<Radio.Group
+			// An arrow key at the end of the text under "Other" stays the field's: the group would choose another option by it.
+			onKeyDown={(event) => {
+				if (event.target instanceof HTMLInputElement) event.preventBaseUIHandler();
+			}}
 			onValueChange={(value: string) => onChange({ ...draft, chosen: [value] })}
 			value={draft.chosen[0] ?? ""}
 		/>
