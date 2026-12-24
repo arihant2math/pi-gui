@@ -94,6 +94,19 @@
 	block-size: var(--cell-height);
 }
 
+/* Box-drawing lines are rectangles too, over the selection's background as a glyph would be. */
+.row .lines {
+	position: relative;
+}
+
+.row .lines::after {
+	position: absolute;
+	inset: 0;
+	background: var(--lines);
+	content: "";
+	pointer-events: none;
+}
+
 .cursor {
 	position: absolute;
 	inset-block-start: 0;

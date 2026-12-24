@@ -28,9 +28,9 @@ export class Screen {
 	readonly #scrollbar: HTMLElement;
 	readonly #probe: HTMLElement;
 	#cell: CellSize = { width: 8, height: 16 };
-	/** The cells each row shows, by row, at `#drawnWidth` pixels a cell (boxes beyond ASCII take that width). */
+	/** The cells each row shows, by row, drawn for cells of size `#drawnCell` (boxes beyond ASCII take their size). */
 	#drawn: (readonly Cell[])[] = [];
-	#drawnWidth = 0;
+	#drawnCell: CellSize = { width: 0, height: 0 };
 
 	constructor(content: HTMLElement) {
 		this.#content = content;
@@ -83,18 +83,22 @@ export class Screen {
 		}
 		while (rows.children.length > frame.rows) rows.lastElementChild?.remove();
 		this.#drawn.length = Math.min(this.#drawn.length, frame.rows);
-		if (this.#drawnWidth !== this.#cell.width) {
+		if (this.#drawnCell.width !== this.#cell.width || this.#drawnCell.height !== this.#cell.height) {
 			this.#drawn = [];
-			this.#drawnWidth = this.#cell.width;
+			this.#drawnCell = this.#cell;
 		}
-		const classes = { cell: styles.cell, block: `${styles.cell} ${styles.block}` };
+		const classes = {
+			cell: styles.cell,
+			block: `${styles.cell} ${styles.block}`,
+			lines: `${styles.cell} ${styles.lines}`,
+		};
 		for (const { y, cells, wrapped } of frame.changed) {
 			// Rows are only ever this screen's divs (made above).
 			const row = rows.children[y] as HTMLElement | undefined;
 			if (row === undefined) continue;
 			const shown = this.#drawn[y];
 			if (shown === undefined || !sameCells(shown, cells)) {
-				drawRow(row, cells, this.#cell.width, classes);
+				drawRow(row, cells, this.#cell, classes);
 				this.#drawn[y] = cells;
 			}
 			// Copying joins a soft-wrapped row with the next (`selection-hold.ts`).
@@ -115,8 +119,8 @@ export class Screen {
 		let start = 0;
 		for (const span of row?.children ?? []) {
 			const text = span.textContent ?? "";
-			// A box of cells has its width set (`row-drawing.ts`); a run has none.
-			const boxed = (span as HTMLElement).style.width !== "";
+			// A box of cells has a class (`row-drawing.ts`); a run has none.
+			const boxed = span.className !== "";
 			const width = boxed
 				? Math.round(Number.parseFloat((span as HTMLElement).style.width) / this.#cell.width)
 				: text.length;

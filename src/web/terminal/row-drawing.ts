@@ -3,31 +3,43 @@
 //
 // One terminal row drawn into the DOM from libghostty's cells: ASCII runs of one style as text, so the browser's own
 // selection and copy work on the output; every other character in a box of its cell width, so fallback fonts with
-// other advances keep their columns; block elements as rectangles, which font glyphs leave gaps between. A cell is
-// rarely a whole number of pixels wide, so a progress bar's full blocks side by side are one rectangle: boxes of a
-// cell each show a seam where two meet.
+// other advances keep their columns; block elements and box-drawing lines (box-lines.ts) as rectangles, which font
+// glyphs leave gaps between. A cell is rarely a whole number of pixels wide, so a progress bar's full blocks side by
+// side are one rectangle: boxes of a cell each show a seam where two meet.
 
+import { type BoxLines, boxLines, type Rect } from "./box-lines.ts";
 import { BOLD, type Cell, FAINT, INVERSE, INVISIBLE, ITALIC, OVERLINE, STRIKETHROUGH, UNDERLINE } from "./ghostty.ts";
+import type { CellSize } from "./screen.ts";
 
-/** The class names a drawn row's boxes take: a character on its cells, and a block element. */
-export type RowClasses = { readonly cell: string; readonly block: string };
+/** The class names a drawn row's boxes take: a character on its cells, a block element, and a box-drawing line. */
+export type RowClasses = { readonly cell: string; readonly block: string; readonly lines: string };
 
-/** Draws `cells` into `row`, each cell `cellWidth` pixels wide, replacing what it showed. */
-export function drawRow(row: HTMLElement, cells: readonly Cell[], cellWidth: number, classes: RowClasses): void {
+/** Draws `cells` into `row`, each cell of size `size`, replacing what it showed. */
+export function drawRow(row: HTMLElement, cells: readonly Cell[], size: CellSize, classes: RowClasses): void {
 	const fragment = document.createDocumentFragment();
-	// The open ASCII run, its look and its text: a cell of the same look joins it; its text is set once it closes.
+	// The open ASCII run, its look, its text and its first column: a cell of the same look joins it; its text and width
+	// are set once it closes.
 	let run: HTMLSpanElement | undefined;
 	let runLook: Look | undefined;
 	let runText = "";
-	// The open run of one block element that fills its cells evenly, and the cells it covers so far.
-	let bar: { readonly span: HTMLSpanElement; readonly text: string; readonly look: Look; cells: number } | undefined;
+	let runStart = 0;
+	// The open run of one block element that fills its cells evenly, and its first column.
+	let bar: { readonly span: HTMLSpanElement; readonly text: string; readonly look: Look; start: number } | undefined;
 	const close = () => {
-		if (run !== undefined) run.textContent = runText;
+		if (run !== undefined) {
+			run.textContent = runText;
+			// An ASCII run has a character per column.
+			run.style.width = `${widthOf(runStart, runStart + runText.length, size.width)}px`;
+		}
 		run = undefined;
 		bar = undefined;
 	};
+	// The column after the cells drawn so far.
+	let column = 0;
 	for (const cell of cells) {
 		if (cell.width === 0) continue;
+		const start = column;
+		column += cell.width;
 		const look = lookOf(cell);
 		const text = cell.flags & INVISIBLE || cell.text === "" ? " " : cell.text;
 		const ascii = cell.width === 1 && text.length === 1 && text.charCodeAt(0) < 0x7f;
@@ -37,17 +49,16 @@ export function drawRow(row: HTMLElement, cells: readonly Cell[], cellWidth: num
 		}
 		const block = BLOCKS[text];
 		if (block !== undefined && bar !== undefined && bar.text === text && sameLook(look, bar.look)) {
-			bar.cells += cell.width;
-			drawBlock(bar.span, block, look, bar.cells * cellWidth);
+			drawBlock(bar.span, block, look, widthOf(bar.start, column, size.width));
 			continue;
 		}
 		close();
 		if (block !== undefined) {
 			const span = document.createElement("span");
 			span.className = classes.block;
-			drawBlock(span, block, look, cell.width * cellWidth);
+			drawBlock(span, block, look, widthOf(start, column, size.width));
 			fragment.append(span);
-			if (isEven(block)) bar = { span, text, look, cells: cell.width };
+			if (isEven(block)) bar = { span, text, look, start };
 			continue;
 		}
 		const span = textBox(text, look);
@@ -55,14 +66,31 @@ export function drawRow(row: HTMLElement, cells: readonly Cell[], cellWidth: num
 			run = span;
 			runLook = look;
 			runText = text;
+			runStart = start;
 		} else {
 			span.className = classes.cell;
-			span.style.width = `${cell.width * cellWidth}px`;
+			span.style.width = `${widthOf(start, column, size.width)}px`;
+			const lines = boxLines(text, size);
+			if (lines !== undefined) {
+				span.className = classes.lines;
+				drawLines(span, lines, look);
+			}
 		}
 		fragment.append(span);
 	}
 	close();
 	row.replaceChildren(fragment);
+}
+
+/**
+ * The width in pixels of a box from column `start` up to `end`. Browsers cut a width down to 1/64 of a device pixel, so
+ * boxes of a cell's own width each lose a little, and a hundred of them end a pixel or two before the text of the row
+ * below: a frame's lines would not meet. So each box is a whole number of those units, from one column's nearest unit to
+ * the other's (and a quarter more, for the cut to end on it).
+ */
+function widthOf(start: number, end: number, cellWidth: number): number {
+	const units = 64 * devicePixelRatio;
+	return (Math.round(end * cellWidth * units) - Math.round(start * cellWidth * units) + 0.25) / units;
 }
 
 /** A cell's look: its colors as CSS (`""`: the terminal's own) after inverse, and its text styles. */
@@ -194,4 +222,26 @@ function blockLayers(block: Block, color: string, width: number): string {
 			return `linear-gradient(${color}, ${color}) ${x} ${y} / ${w} ${h} no-repeat`;
 		})
 		.join(", ");
+}
+
+/** Draws `lines` in the look's color over `span` (its `--lines`), whose character stays, unseen, to be copied. */
+function drawLines(span: HTMLSpanElement, { rects, arc }: BoxLines, look: Look): void {
+	const color = look.color || "var(--term-fg)";
+	const layers = rects.map((rect) => layerAt(`linear-gradient(${color}, ${color})`, rect));
+	if (arc !== undefined) {
+		const [x, y] = arc.centre;
+		const outer = arc.square.right - arc.square.left;
+		const inner = outer - arc.thickness;
+		// Half a pixel from clear to the line's color: a gradient's hard stops are jagged.
+		const stops = `transparent ${inner - 0.25}px, ${color} ${inner + 0.25}px ${outer - 0.25}px, transparent ${outer + 0.25}px`;
+		layers.push(layerAt(`radial-gradient(circle at ${x}px ${y}px, ${stops})`, arc.square));
+	}
+	span.style.setProperty("--lines", layers.join(", "));
+	span.style.color = "transparent";
+	span.style.textDecorationColor = color;
+}
+
+/** A CSS background layer of `image` at `rect`. */
+function layerAt(image: string, { left, top, right, bottom }: Rect): string {
+	return `${image} ${left}px ${top}px / ${right - left}px ${bottom - top}px no-repeat`;
 }
