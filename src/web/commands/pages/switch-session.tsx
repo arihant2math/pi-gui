@@ -157,16 +157,17 @@ function SwitchSessionPage({ query, setQuery }: MenuPageProps) {
 		setAct(kind === "delete" ? { kind, session } : { kind, session, back: query });
 		if (kind === "rename") setQuery(session.name ?? "");
 	};
-	const listing = act === undefined;
 	useCommand(ToggleSort, () => {
 		setOptions({ ...kept, sort: SORTS[(SORTS.indexOf(kept.sort) + 1) % SORTS.length] ?? "threaded" });
 	});
 	useCommand(ToggleNamed, () => setOptions({ ...kept, named: !kept.named }));
 	useCommand(TogglePaths, () => setOptions({ ...kept, paths: !kept.paths }));
-	useCommand(Rename, listing ? startAct("rename") : undefined);
-	useCommand(Delete, listing ? startAct("delete") : undefined);
+	// Handled while the page asks too, where no session is highlighted and they do nothing: left to the browser, Ctrl+R
+	// reloads the page and Ctrl+D asks for a bookmark.
+	useCommand(Rename, startAct("rename"));
+	useCommand(Delete, startAct("delete"));
 	// pi's second key for it: only while nothing is typed, so it never takes a word out of the search.
-	useCommand(DeleteWhenEmpty, listing && query === "" ? startAct("delete") : undefined);
+	useCommand(DeleteWhenEmpty, act === undefined && query === "" ? startAct("delete") : undefined);
 
 	if (act?.kind === "rename") {
 		const name = query.trim();
@@ -300,8 +301,8 @@ export const switchSessionPage: MenuPage = {
 	get hints() {
 		const keys = [
 			{ key: keyCaps("tab"), does: messages.hintScope, row: true },
-			{ key: commandKeys(Rename), does: messages.hintRename },
-			{ key: commandKeys(Delete), does: messages.hintDelete },
+			{ key: commandKeys(Rename), does: messages.hintRename, link: true },
+			{ key: commandKeys(Delete), does: messages.hintDelete, link: true },
 		];
 		return keys.flatMap(({ key, ...hint }) => (key === undefined ? [] : [{ key, ...hint }]));
 	},

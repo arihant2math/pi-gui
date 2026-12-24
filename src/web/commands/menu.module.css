@@ -116,9 +116,12 @@
 	grid-template-rows: auto auto auto minmax(0, 1fr);
 }
 
-/* A hint about a row (Tab on a model, on a folder) shows only while such a row is listed, and a foot left with no
- * hint goes with it. */
+/* A hint about a row (Tab on a model, on a folder; renaming a session, whose row is a link) shows only while such a
+ * row is listed, and a foot left with no hint goes with it. */
 [data-command-menu]:not(:has([data-menu-continue])) .hints [data-menu-row-hint],
-[data-command-menu]:not(:has([data-menu-continue])) .hints:not(:has(> :not([data-menu-row-hint]))) {
+[data-command-menu]:not(:has([data-menu-continue])) .hints:not(:has(> :not([data-menu-row-hint]))),
+[data-command-menu]:not(:has(a[data-menu-row])) .hints [data-menu-link-hint],
+[data-command-menu]:not(:has([data-menu-continue], a[data-menu-row]))
+	.hints:not(:has(> :not([data-menu-row-hint], [data-menu-link-hint]))) {
 	display: none;
 }

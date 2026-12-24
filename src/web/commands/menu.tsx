@@ -122,8 +122,12 @@ function Opened({ state }: { state: MenuState }) {
 			{/* Keys are a keyboard's: a phone's drawer says none. */}
 			{page?.hints === undefined || narrow ? null : (
 				<SearchDialog.Footer className={styles.hints}>
-					{page.hints.map(({ key, does, row }) => (
-						<SearchDialog.Hint data-menu-row-hint={row ? "" : undefined} key={key}>
+					{page.hints.map(({ key, does, row, link }) => (
+						<SearchDialog.Hint
+							data-menu-link-hint={link ? "" : undefined}
+							data-menu-row-hint={row ? "" : undefined}
+							key={key}
+						>
 							<KeyboardKey>{key}</KeyboardKey> {does}
 						</SearchDialog.Hint>
 					))}

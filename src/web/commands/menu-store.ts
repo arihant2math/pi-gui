@@ -13,9 +13,10 @@ export interface MenuPage {
 	placeholder: string;
 	/**
 	 * Keys the page takes besides Enter, said at the menu's foot: Tab "to go into the folder". `key` is the key as
-	 * people read it (`keyCaps`, `commandKeys`); a hint with `row` shows only while a row it applies to is listed.
+	 * people read it (`keyCaps`, `commandKeys`); a hint with `row` shows only while a row Tab goes on from is
+	 * listed, one with `link` only while a row that goes to a place in the app is (a session to rename).
 	 */
-	hints?: { key: string; does: string; row?: boolean }[];
+	hints?: { key: string; does: string; row?: boolean; link?: boolean }[];
 	/** Controls of the page's own between the field and the results: how a list is narrowed and ordered. */
 	tools?: ComponentType;
 	/** Draws the page's results (`MenuResult` rows and `MenuMessage`) for what is typed. */
