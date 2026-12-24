@@ -34,6 +34,7 @@ import styles from "./composer.module.css";
 import { Dequeue, isKeyOf, Stop } from "./composer-keys.ts";
 import { ComposerRoot } from "./composer-root.tsx";
 import { conversationDraft, withInFront } from "./draft.ts";
+import footerStyles from "./footer.module.css";
 import { ComposerFooter } from "./footer.tsx";
 import { type FooterHost, FooterHostContext, type ModelPickerHandle } from "./footer-host.ts";
 import { recallHistory } from "./history.ts";
@@ -356,7 +357,7 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 					<PictureStrip onRemove={pictures.remove} pictures={pictures.list} />
 				</Composer.Header>
 				{field}
-				<Composer.Footer data-composer-footer="">
+				<Composer.Footer className={footerStyles.footer} data-composer-footer="">
 					<FooterHostContext value={host}>
 						<ComposerFooter conversation={conversation} session={session} state={state} />
 					</FooterHostContext>

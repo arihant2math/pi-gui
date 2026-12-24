@@ -3,33 +3,28 @@
  * One line at every width: the model's name gives way, cut short, before anything wraps. Elanor's tokens only.
  */
 
-.pickers,
-.details {
+/* Elanor's footer wraps above its narrow size, by its items' whole widths: nothing in it would ever be cut short. */
+.footer {
+	flex-wrap: nowrap;
+}
+
+.pickers {
 	display: flex;
 	align-items: baseline;
 	gap: inherit;
 	min-inline-size: 0;
+	margin-inline-end: auto;
 	overflow: visible;
 }
 
-.pickers:empty,
-.details:empty {
+.pickers:empty {
 	display: none;
 }
 
-/* The end side keeps to the end and stays whole: the pickers shrink first. */
-.details {
-	flex: 0 1 auto;
-	justify-content: flex-end;
-	margin-inline-start: auto;
-}
-
 /*
- * A narrow composer (the figures' own measure) hides what could give way at the end side, the extensions' statuses:
- * there the pickers alone shrink, or the figures would slide over them.
+ * The end side's items stand in the row itself, so each gives way by its own measure: the extensions' statuses first,
+ * then the pickers, and the figures stay whole.
  */
-@container (inline-size <= 40rem) {
-	.details {
-		flex-shrink: 0;
-	}
+.details {
+	display: contents;
 }
