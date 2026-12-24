@@ -1,6 +1,6 @@
 // "Default thinking level per model" in the General section: a row folding one row per model open, each a pick of that
-// model's levels. A search that names a model shows its row without the fold. A level saved for the model the open
-// session runs on applies to that session at once, as in pi's `/settings`.
+// model's levels. A search that names a model shows its row without the fold. A change for the model the open session
+// runs on applies the level now in force to that session at once, as in pi's `/settings`.
 
 import { useState } from "react";
 import { type Models, reloadModels } from "../../stores/models.ts";
@@ -9,7 +9,15 @@ import { useServer } from "../../transport/server.ts";
 import { FoldRow, LoadFailed, PickRow, RowNote } from "../rows.tsx";
 import { messages } from "./messages.ts";
 import type { Layers, Scope } from "./model.ts";
-import { foldedRows, type LevelRow, MODEL_LEVELS, savedCount, savedLevels, withLevel } from "./thinking-levels.ts";
+import {
+	foldedRows,
+	type LevelRow,
+	levelInForce,
+	MODEL_LEVELS,
+	savedCount,
+	savedLevels,
+	withLevel,
+} from "./thinking-levels.ts";
 import type { WriteSetting } from "./use-settings.ts";
 
 /** The fold and its models' rows while open; without `fold`, only `rows`: the models a search names. */
@@ -36,16 +44,14 @@ export function ModelThinking({
 	const [open, setOpen] = useState(false);
 
 	const save = async (row: LevelRow, level: string | null) => {
-		const own = savedLevels(scope === "global" ? layers.global : layers.project);
-		await write(MODEL_LEVELS, withLevel(own, row.key, level), scope);
+		const levels = withLevel(savedLevels(layers[scope]), row.key, level);
+		await write(MODEL_LEVELS, levels, scope);
 		const state = session === undefined ? undefined : sessions.read(session)?.conversations.get("main")?.session;
 		const model = state?.model;
 		if (session === undefined || model === undefined || `${model.provider}/${model.id}` !== row.key) return;
-		// Taken away, the model is back at the level a session starts with.
-		const fallback = [layers.project.defaultThinkingLevel, layers.global.defaultThinkingLevel, "medium"].find(
-			(each): each is string => typeof each === "string",
-		);
-		const next = state?.thinkingLevels.find((each) => each === (level ?? fallback));
+		// The other file has its say too: a project's level holds over Global's, and Global's once the project's is gone.
+		const now = levelInForce({ ...layers, [scope]: { ...layers[scope], [MODEL_LEVELS]: levels } }, row.key);
+		const next = state?.thinkingLevels.find((each) => each === now);
 		// A session that can't take the level keeps its own; the setting is saved either way.
 		if (next !== undefined)
 			await server.call("session.setThinkingLevel", { session, level: next, persist: false }).catch(() => {});

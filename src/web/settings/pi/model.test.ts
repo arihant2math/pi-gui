@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { ModelInfo } from "../../../protocol/methods.ts";
 import { type Layers, parseTyped, rowGroups, rowOf } from "./model.ts";
 import { SETTINGS, settingAt } from "./settings.ts";
-import { foldedRows, levelRows, withLevel } from "./thinking-levels.ts";
+import { foldedRows, levelInForce, levelRows, withLevel } from "./thinking-levels.ts";
 
 function setting(key: string) {
 	const found = settingAt(key);
@@ -121,6 +121,16 @@ test("a search finds rows by label, description, key and values, and drops empty
 		rowGroups(SETTINGS, NOTHING, "global", "images").map((group) => group.heading),
 		["Images"],
 	);
+});
+
+test("the level in force for a model is the project's, else Global's, else the default level", () => {
+	const global = { defaultThinkingLevel: "low", modelThinkingLevels: { "a/m.1": "high" } };
+	const project = { defaultThinkingLevel: "off", modelThinkingLevels: { "a/m.1": "minimal" } };
+	assert.equal(levelInForce({ global, project }, "a/m.1"), "minimal");
+	assert.equal(levelInForce({ global, project: { ...project, modelThinkingLevels: null } }, "a/m.1"), "high");
+	assert.equal(levelInForce({ global, project }, "b/m.2"), "off");
+	assert.equal(levelInForce({ global, project: {} }, "b/m.2"), "low");
+	assert.equal(levelInForce(NOTHING, "b/m.2"), "medium");
 });
 
 test("per-model levels are one map, changed whole", () => {

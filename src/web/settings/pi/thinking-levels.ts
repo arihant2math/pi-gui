@@ -42,6 +42,14 @@ export function withLevel(
 	return Object.keys(next).length === 0 ? null : next;
 }
 
+/** The level a session in the folder starts at on the model `key`: the project's for it, else Global's, else the default. */
+export function levelInForce({ global, project }: Layers, key: string): string {
+	const fallback = [project.defaultThinkingLevel, global.defaultThinkingLevel].find(
+		(each): each is string => typeof each === "string",
+	);
+	return savedLevels(project)[key] ?? savedLevels(global)[key] ?? fallback ?? "medium";
+}
+
 const NONE = "";
 
 /** Every model's row in `scope`: the models offered now in the order given, then saved ones that are gone. */
