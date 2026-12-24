@@ -3,7 +3,7 @@
 // A row holds pi's own `SessionInfo`, filled the way `SessionManager.list` fills it, so pi's search matches it as is.
 // Session files only grow, so a row remembers how far it was read and a later read takes only what was added.
 
-import { closeSync, createReadStream, openSync, readSync, statSync } from "node:fs";
+import { closeSync, createReadStream, openSync, readFileSync, readSync, statSync } from "node:fs";
 import type { SessionInfo } from "@earendil-works/pi-coding-agent";
 import { isSettledMark, SETTLED } from "../host/settled.ts";
 
@@ -116,6 +116,10 @@ function addLine(row: SessionRow, line: string): void {
 	if (!info.firstMessage && message.role === "user") info.firstMessage = text;
 }
 
+function modifiedOf({ info, lastActivity }: SessionRow): Date {
+	return lastActivity === undefined ? info.created : new Date(lastActivity);
+}
+
 /** Read what the file gained since the row was last read. A file that shrank was rewritten and is read again. */
 export async function readMore(row: SessionRow): Promise<void> {
 	if (statSync(row.info.path).size < row.read) Object.assign(row, readHeader(row.info.path));
@@ -134,5 +138,20 @@ export async function readMore(row: SessionRow): Promise<void> {
 		}
 		pending.push(chunk.subarray(from));
 	}
-	info.modified = row.lastActivity === undefined ? info.created : new Date(row.lastActivity);
+	info.modified = modifiedOf(row);
+}
+
+/** Read a file nothing was read of yet at once, the server waiting; one that cannot be read keeps its header's row. */
+export function readNow(row: SessionRow): void {
+	let bytes: Buffer;
+	try {
+		bytes = readFileSync(row.info.path);
+	} catch {
+		return;
+	}
+	for (let end = bytes.indexOf(10); end !== -1; end = bytes.indexOf(10, row.read)) {
+		addLine(row, bytes.toString("utf8", row.read, end));
+		row.read = end + 1;
+	}
+	row.info.modified = modifiedOf(row);
 }

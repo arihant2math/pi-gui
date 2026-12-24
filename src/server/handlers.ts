@@ -1,7 +1,7 @@
 // The server's own methods, one line of delegation each: the table the dispatcher answers from.
 
 import { execFile } from "node:child_process";
-import { unlink } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
@@ -50,7 +50,7 @@ function exposureOf(value: unknown): McpExposure {
 
 /** Move a file to the trash where the system has a `trash` command, else remove it, as pi's session picker does. */
 async function discard(file: string): Promise<void> {
-	await promisify(execFile)("trash", [file]).catch(() => unlink(file));
+	await promisify(execFile)("trash", [file]).catch(() => rm(file, { force: true }));
 }
 
 /** The handler of every method the server answers itself. */
@@ -136,12 +136,13 @@ export function handlers({
 			return null;
 		},
 		"sessions.delete": async ({ session }) => {
-			const row = index.get(text(session, "session"));
-			await hosts.stop(session);
+			await hosts.stop(text(session, "session"));
 			ptys.closeOf(session);
-			if (!row) return null;
-			await discard(row.file);
-			await index.refresh(row.file);
+			// Every file with its id, or an older copy would come up in its place. The session itself goes last, so a
+			// failure on the way never leaves only the copy.
+			const files = index.files(session);
+			for (const file of files.toReversed()) await discard(file);
+			await Promise.all(files.map((file) => index.refresh(file)));
 			return null;
 		},
 		"sessions.import": ({ path, cwd }) =>

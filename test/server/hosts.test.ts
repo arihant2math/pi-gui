@@ -65,6 +65,27 @@ test("a session request is relayed to the host, and what the host pushes reaches
 	await assert.rejects(page.call("session.systemPrompt", { session: "one" }), /That session isn't open/);
 });
 
+test("what a page sends right after sessions.open finds the session's host", { timeout: 30_000 }, async () => {
+	const hasty = await server.connect();
+	const prompt = () => hasty.call("session.systemPrompt", { session: "one" });
+	// None waits for the one before it to be answered.
+	const sent = [hasty.call("sessions.open", { session: "one" }), prompt()] as const;
+	assert.deepEqual((await Promise.all(sent))[1], { text: "said by the fake host" });
+	await hasty.call("sessions.close", { session: "one" });
+	const ended = async () => {
+		while (await prompt().catch(() => undefined)) await new Promise((resolve) => setTimeout(resolve, 50));
+	};
+	await ended();
+
+	// A close that overtook its open would leave a host that somebody seems to follow, and that never ends.
+	await Promise.all([
+		hasty.call("sessions.open", { session: "one" }),
+		hasty.call("sessions.close", { session: "one" }),
+	]);
+	await ended();
+	hasty.close();
+});
+
 test("a fork gets a host of its own beside the one of the session it was made from", async () => {
 	await open("two");
 	const forked = await page.call("session.fork", { session: "two", entryId: "e1", position: "before" });
