@@ -45,7 +45,7 @@ export function dropAt(x: number, y: number): DropTarget | undefined {
 		// A tab's element carries its pane's id (`data-pane-tab`): read back as one here.
 		return { kind: "tabs", paneGroup, before: (before?.dataset.paneTab as PaneId | undefined) ?? null };
 	}
-	const body = group.querySelector(":scope > [data-pane-body]")?.getBoundingClientRect();
+	const body = group.querySelector("[data-pane-body]")?.getBoundingClientRect();
 	if (body === undefined) return undefined;
 	const across = (x - body.left) / body.width;
 	const down = (y - body.top) / body.height;

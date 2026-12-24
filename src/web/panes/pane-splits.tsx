@@ -304,15 +304,17 @@ function GroupView({ group, shared }: { group: PaneGroup; shared: Shared }) {
 				onShow={layout.focus}
 				tabs={group.tabs.flatMap((tab) => panes.get(tab) ?? [])}
 			/>
-			<PaneBody
-				className={styles.body}
-				elementOf={shared.elementOf}
-				held={group.tabs.filter((tab) => shared.mounted.includes(tab))}
-				onFocus={layout.focus}
-				shown={group.active ?? undefined}
-			>
+			<div className={styles.room}>
+				<PaneBody
+					className={styles.body}
+					elementOf={shared.elementOf}
+					held={group.tabs.filter((tab) => shared.mounted.includes(tab))}
+					onFocus={layout.focus}
+					shown={group.active ?? undefined}
+				/>
+				{/* Beside the body, not in it: the body scrolls, and what is placed in it scrolls along. */}
 				{target?.kind === "body" ? <div className={styles.drop} data-drop={target.edge} /> : null}
-			</PaneBody>
+			</div>
 		</section>
 	);
 }

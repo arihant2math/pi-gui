@@ -68,14 +68,12 @@ export function PaneBody({
 	shown,
 	elementOf,
 	onFocus,
-	children,
 }: {
 	className: string;
 	held: readonly PaneId[];
 	shown: PaneId | undefined;
 	elementOf: (pane: PaneId) => HTMLElement;
 	onFocus: (pane: PaneId) => void;
-	children?: ReactNode;
 }): ReactNode {
 	const body = useRef<HTMLDivElement>(null);
 	// At every render, cheap where nothing changed: an element already in this body stays where it is, as moving an
@@ -117,11 +115,7 @@ export function PaneBody({
 			own.removeEventListener("focusin", arrived);
 		};
 	}, [onFocus]);
-	return (
-		<div className={className} data-pane={shown} data-pane-body="" ref={body} tabIndex={-1}>
-			{children}
-		</div>
-	);
+	return <div className={className} data-pane={shown} data-pane-body="" ref={body} tabIndex={-1} />;
 }
 
 /** The content of each of the `mounted` panes, in its own element, as a command scope. */
