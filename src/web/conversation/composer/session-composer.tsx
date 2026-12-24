@@ -45,7 +45,7 @@ import { MessagePrompt } from "./message-prompt.tsx";
 import { messages } from "./messages.ts";
 import { FieldNotice, keepFocusOnControls, type NoticeAction } from "./notices.tsx";
 import { PictureStrip } from "./picture-strip.tsx";
-import { imageInputs, takeLeftPictures, usePictures } from "./pictures.ts";
+import { ACCEPT, imageInputs, takeLeftPictures, usePictures } from "./pictures.ts";
 import { SendOrStop } from "./send-button.tsx";
 import { type Behavior, isBash, sendingOf, stoppingOf } from "./sending.ts";
 import { type CommandSource, MessageSuggestions } from "./suggestions.tsx";
@@ -307,7 +307,7 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 				<MessagePrompt history={history} placeholder={props.placeholder} sendAs={sendAs} />
 				<Composer.Controls className={styles.controls}>
 					<Composer.Attach
-						accept="image/*"
+						accept={ACCEPT}
 						aria-label={messages.attach}
 						className={styles.attach}
 						data-composer-attach=""

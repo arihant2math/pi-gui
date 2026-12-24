@@ -79,6 +79,7 @@ export const messages = {
 
 	cantReadPictures: (model: string) => `${model} can't read pictures.`,
 	onlyPictures: "Only pictures can be attached.",
+	pictureUnsendable: (name: string) => `${name} can't be sent in this format. Attach it as a PNG or JPEG.`,
 	pictureUnread: (name: string) => `Couldn't read ${name}.`,
 	pictures: "Attached pictures",
 	removePicture: (name: string) => `Remove ${name}`,

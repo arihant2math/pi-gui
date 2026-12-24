@@ -30,6 +30,25 @@ export interface Pictures {
 
 const NONE: readonly Picture[] = [];
 
+/**
+ * The types that reach a model: those it reads and those pi converts for it. pi leaves out any other picture (an SVG,
+ * AVIF or HEIC) and says so in the person's own message, so such a file isn't attached.
+ */
+const SENDABLE: readonly string[] = [
+	"image/png",
+	"image/apng",
+	"image/jpeg",
+	"image/gif",
+	"image/webp",
+	"image/bmp",
+	"image/tiff",
+	"image/x-icon",
+	"image/vnd.microsoft.icon",
+];
+
+/** What Attach's file picker offers. */
+export const ACCEPT = SENDABLE.join(",");
+
 function read(file: File): Promise<Picture> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
@@ -82,6 +101,10 @@ export function usePictures(onRefused: (text: string) => void): Pictures {
 			const pictures = files.filter((file) => file.type.startsWith("image/"));
 			if (pictures.length < files.length) onRefused(messages.onlyPictures);
 			for (const file of pictures) {
+				if (!SENDABLE.includes(file.type)) {
+					onRefused(messages.pictureUnsendable(file.name));
+					continue;
+				}
 				const one = read(file)
 					.then(
 						(picture) => change((before) => [...before, picture]),

@@ -24,7 +24,7 @@ import { MessagePrompt } from "./message-prompt.tsx";
 import { messages } from "./messages.ts";
 import { FieldNotice, keepFocusOnControls } from "./notices.tsx";
 import { PictureStrip } from "./picture-strip.tsx";
-import { imageInputs, leavePictures, type Pictures, usePictures } from "./pictures.ts";
+import { ACCEPT, imageInputs, leavePictures, type Pictures, usePictures } from "./pictures.ts";
 import { SendOrStop } from "./send-button.tsx";
 import { MessageSuggestions } from "./suggestions.tsx";
 import { isTouch } from "./touch.ts";
@@ -136,7 +136,7 @@ export function StartComposer(props: {
 				<MessagePrompt history={NO_HISTORY} sendAs={send} />
 				<Composer.Controls className={styles.controls}>
 					<Composer.Attach
-						accept="image/*"
+						accept={ACCEPT}
 						aria-label={messages.attach}
 						className={styles.attach}
 						data-composer-attach=""
