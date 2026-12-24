@@ -19,6 +19,7 @@ import { useConversation, useOpenSession } from "../stores/open-sessions.ts";
 import pane from "../terminal/pane.module.css";
 import { Terminal } from "../terminal/terminal.tsx";
 import { useServer } from "../transport/server.ts";
+import { useFocusOnward } from "./focus-onward.ts";
 import { kernelFeed } from "./kernel-feed.ts";
 import styles from "./kernel-pane.module.css";
 import { messages } from "./messages.ts";
@@ -73,22 +74,30 @@ export function KernelView({ session, kernel }: { session: string; kernel: Kerne
 					</Button>
 				</div>
 			)}
-			{kernel.running ? (
-				<div className={styles.foot}>
-					<ConfirmPopover
-						act={messages.resetAct}
-						onConfirm={() => server.call("session.kernelReset", { session })}
-						text={messages.resetText}
-						title={messages.resetTitle}
-						trigger={
-							<Button data-kernel-reset="" density="compact" hierarchy="tertiary">
-								{messages.reset}
-							</Button>
-						}
-					/>
-				</div>
-			) : null}
+			{kernel.running ? <Reset session={session} /> : null}
 		</section>
+	);
+}
+
+/** Reset kernel, below the terminal while the process runs: it leaves with the process, and the focus goes on. */
+function Reset({ session }: { session: string }) {
+	const server = useServer();
+	const foot = useRef<HTMLDivElement>(null);
+	useFocusOnward(foot);
+	return (
+		<div className={styles.foot} ref={foot}>
+			<ConfirmPopover
+				act={messages.resetAct}
+				onConfirm={() => server.call("session.kernelReset", { session })}
+				text={messages.resetText}
+				title={messages.resetTitle}
+				trigger={
+					<Button data-kernel-reset="" density="compact" hierarchy="tertiary">
+						{messages.reset}
+					</Button>
+				}
+			/>
+		</div>
 	);
 }
 

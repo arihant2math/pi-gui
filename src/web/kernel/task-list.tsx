@@ -1,13 +1,15 @@
 // The kernel's background tasks, in the Kernel pane above its terminal: one line each with the task's name, what it
 // is doing (its last command or its tool's last line), how long ago it started, and Cancel. Cancelling aborts the
-// task's signal; the agent is told who cancelled it. Nothing while no task runs.
+// task's signal; the agent is told who cancelled it. A task that goes while its Cancel holds the focus hands it on.
+// Nothing while no task runs.
 
 import { Button } from "@earendil-works/elanor-react";
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 import type { KernelTask } from "../../protocol/session.ts";
 import { TimeAgo } from "../kit/time-ago.ts";
 import { errorText, notify } from "../notices/notices.ts";
 import { useServer } from "../transport/server.ts";
+import { useFocusOnward } from "./focus-onward.ts";
 import { messages } from "./messages.ts";
 import styles from "./task-list.module.css";
 
@@ -25,6 +27,8 @@ export function TaskList({ session, tasks }: { session: string; tasks: readonly 
 
 const Task = memo(function Task({ session, task }: { session: string; task: KernelTask }) {
 	const server = useServer();
+	const row = useRef<HTMLLIElement>(null);
+	useFocusOnward(row);
 	// Until the task is gone from the list, or the cancel was refused.
 	const [cancelling, setCancelling] = useState(false);
 	const cancel = () => {
@@ -37,7 +41,7 @@ const Task = memo(function Task({ session, task }: { session: string; task: Kern
 	const name = messages.task(task.name);
 	const doing = task.activity === undefined ? undefined : messages.doing(task.activity);
 	return (
-		<li className={styles.task} data-kernel-task={task.name}>
+		<li className={styles.task} data-kernel-task={task.name} ref={row}>
 			<bdi className={styles.name}>{name}</bdi>
 			<span className={styles.activity} title={doing}>
 				{doing}
