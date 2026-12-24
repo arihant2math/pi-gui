@@ -77,7 +77,7 @@ export function createConversation(snapshot: SessionSnapshot): ConversationState
 		leafId: snapshot.leafId,
 		session: snapshot.state,
 		streaming: snapshot.streaming,
-		streamingArgs: [],
+		streamingArgs: Object.assign([], snapshot.streamingArgs),
 		runs: new Map(
 			snapshot.toolCalls.map((call) => [
 				call.toolCallId,

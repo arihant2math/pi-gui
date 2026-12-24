@@ -34,7 +34,7 @@ import type {
 	SideMode,
 } from "../../../protocol/session.ts";
 import { equal } from "../../equal.ts";
-import { toStateEvent, toWireEvent } from "../../events.ts";
+import { toStateEvent, toWireEvent, WrittenArgs } from "../../events.ts";
 import type { Conversation, EventBody, HostContext } from "../../feature.ts";
 import { findModel } from "../../find-model.ts";
 import { emptyState, statsOf } from "../../snapshot.ts";
@@ -73,6 +73,7 @@ interface Child {
 	taken: number;
 	/** The tool calls running now, by call id. */
 	toolCalls: Map<string, RunningToolCall>;
+	writtenArgs: WrittenArgs;
 	unsubscribe(): void;
 }
 
@@ -252,6 +253,7 @@ export class SideChat {
 			leafId: this.entries.at(-1)?.id ?? null,
 			state: this.state,
 			streaming: streaming?.role === "assistant" ? streaming : undefined,
+			streamingArgs: this.child?.writtenArgs.read(),
 			toolCalls: [...(this.child?.toolCalls.values() ?? [])],
 			requests: [],
 			seq: this.conversation.seq,
@@ -365,6 +367,7 @@ export class SideChat {
 			threadStart,
 			taken: session.sessionManager.getEntryCount(),
 			toolCalls: new Map(),
+			writtenArgs: new WrittenArgs(),
 			unsubscribe: session.subscribe((event) => this.onEvent(child, event)),
 		};
 		this.child = child;
@@ -375,6 +378,7 @@ export class SideChat {
 		if (this.child !== child) return;
 		// Entries are announced by `take`, with their place in the thread's transcript.
 		if (event.type !== "entry_appended") this.conversation.emit({ type: "agent", event: toWireEvent(event) });
+		child.writtenArgs.hear(event);
 		switch (event.type) {
 			case "message_update":
 				return;

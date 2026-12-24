@@ -2,10 +2,10 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SessionEvent } from "../../../protocol/session.ts";
+import type { SessionEvent, SessionSnapshot } from "../../../protocol/session.ts";
 import { applyEvent } from "./events.ts";
 import { type ConversationState, createConversation } from "./state.ts";
-import { agentEvents, assistant, chain, restingState, snapshotOf, toolResult, update, user } from "./testing.ts";
+import { agentEvents, assistant, call, chain, restingState, snapshotOf, toolResult, update, user } from "./testing.ts";
 
 function apply(state: ConversationState, events: SessionEvent[]): ConversationState {
 	return events.reduce(applyEvent, state);
@@ -61,6 +61,24 @@ test("deltas grow the streaming message; its entry takes its place", () => {
 	const appended = apply(ended, agentEvents(21, { type: "entry_appended", entry }));
 	assert.equal(appended.streaming, undefined);
 	assert.deepEqual([appended.entries.at(-1), appended.leafId], [entry, "e2"]);
+});
+
+test("a call being written in the snapshot goes on from its text", () => {
+	const content = [{ type: "text" as const, text: "Writing" }, call("c1", "write", { path: "a.ts", content: "on" })];
+	// As the socket delivers it.
+	const snapshot: SessionSnapshot = JSON.parse(
+		JSON.stringify(
+			snapshotOf([], {
+				streaming: assistant(2, content, { stopReason: "pending" }),
+				streamingArgs: { 1: '{"path":"a.ts","content":"on' },
+			}),
+		),
+	);
+	const state = apply(
+		createConversation(snapshot),
+		agentEvents(1, update({ type: "toolcall_delta", contentIndex: 1, delta: "e, tw" })),
+	);
+	assert.deepEqual([...state.streamingArgs], [undefined, '{"path":"a.ts","content":"one, tw']);
 });
 
 test("tool executions are kept by call id, a script's calls with their parent", () => {

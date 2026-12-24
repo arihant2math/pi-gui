@@ -35,6 +35,11 @@ export interface SessionSnapshot {
 	state: SessionState;
 	/** The assistant message being written right now, if any. */
 	streaming: AssistantMessage | undefined;
+	/**
+	 * The JSON text so far of the arguments of each call still being written, by its place in `streaming`'s content:
+	 * the events go on with that text, and the message has it only parsed. Absent when no call is being written.
+	 */
+	streamingArgs?: Record<number, string>;
 	/** The tool calls running right now, in the order they began. */
 	toolCalls: RunningToolCall[];
 	/** The person's `!` command that runs, or ended and is not yet an entry. Only the main conversation has one. */

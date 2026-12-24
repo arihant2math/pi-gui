@@ -44,6 +44,31 @@ export function toWireEvent(event: AgentSessionEvent): WireAgentEvent {
 	}
 }
 
+/** The JSON text of the calls a conversation's model is writing, gathered from its events for a snapshot to carry. */
+export class WrittenArgs {
+	private readonly texts = new Map<number, string>();
+
+	/** Take what `event` adds; a message that starts or ends leaves no call being written. */
+	hear(event: AgentSessionEvent): void {
+		if (event.type === "message_start" || event.type === "message_end") this.texts.clear();
+		if (event.type !== "message_update") return;
+		const delta = event.assistantMessageEvent;
+		if (delta.type === "toolcall_start") this.texts.set(delta.contentIndex, "");
+		else if (delta.type === "toolcall_delta")
+			this.texts.set(delta.contentIndex, (this.texts.get(delta.contentIndex) ?? "") + delta.delta);
+		else if (delta.type === "toolcall_end") this.texts.delete(delta.contentIndex);
+	}
+
+	/** `SessionSnapshot.streamingArgs` as of the last event. */
+	read(): Record<number, string> | undefined {
+		return this.texts.size > 0 ? Object.fromEntries(this.texts) : undefined;
+	}
+
+	clear(): void {
+		this.texts.clear();
+	}
+}
+
 /** The `state` event for fields that changed. JSON drops a field that is `undefined`, so those are named instead. */
 export function toStateEvent(changed: Partial<SessionState>): EventBody {
 	const fields = Object.entries(changed);

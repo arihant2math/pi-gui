@@ -31,7 +31,7 @@ import type {
 } from "../protocol/session.ts";
 import type { Request, Response } from "../protocol/wire.ts";
 import { equal } from "./equal.ts";
-import { toStateEvent, toWireEvent } from "./events.ts";
+import { toStateEvent, toWireEvent, WrittenArgs } from "./events.ts";
 import { features } from "./extensions/index.ts";
 import type {
 	Changed,
@@ -96,6 +96,7 @@ export class Host implements HostContext {
 	private readonly held = new Held();
 	/** The tool calls running now, by call id. */
 	private readonly toolCalls = new Map<string, RunningToolCall>();
+	private readonly writtenArgs = new WrittenArgs();
 	/** The person's last `!` command: a snapshot carries it until its entry does. */
 	private bash: RunningCommand | undefined;
 	private readonly handlers: Partial<SessionHandlers>;
@@ -196,6 +197,7 @@ export class Host implements HostContext {
 		this.failed = false;
 		this.held.clear();
 		this.toolCalls.clear();
+		this.writtenArgs.clear();
 		followTheme(session);
 		applyHttpSettings(session.settingsManager);
 		// Subscribed first, so that what extensions do as the session starts reaches the page.
@@ -467,6 +469,7 @@ export class Host implements HostContext {
 			leafId: manager.getLeafId(),
 			state: this.state,
 			streaming: streaming?.role === "assistant" ? streaming : undefined,
+			streamingArgs: this.writtenArgs.read(),
 			toolCalls: [...this.toolCalls.values()],
 			// One that ends during a run becomes an entry only after it.
 			bash: session.isBashRunning || session.hasPendingBashMessages ? this.bash : undefined,
@@ -571,6 +574,7 @@ export class Host implements HostContext {
 	private onEvent(event: AgentSessionEvent): void {
 		// Entries are announced by `flush`, every one of them, so pi's own announcements of some are left out.
 		if (event.type !== "entry_appended") this.emit({ type: "agent", event: toWireEvent(event) });
+		this.writtenArgs.hear(event);
 		switch (event.type) {
 			case "agent_start":
 				this.failed = false;

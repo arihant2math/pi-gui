@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { readSnapshot } from "../../src/host/snapshot.ts";
-import type { SessionEvent } from "../../src/protocol/session.ts";
+import type { ConversationId, SessionEvent } from "../../src/protocol/session.ts";
 import { calls, messagesOf, replay, says, startHost } from "./harness.ts";
 
 /** The agent events among `events`, by type, without the deltas of streaming. */
@@ -157,6 +157,62 @@ test("a snapshot taken during a tool call holds the call and what it has so far"
 
 		await host.agent("tool_execution_end");
 		assert.deepEqual((await host.request("session.snapshot", {})).toolCalls, []);
+		await host.agent("agent_settled");
+	} finally {
+		await host.stop();
+	}
+});
+
+test("a snapshot taken while a call is written holds its text so far, in every conversation", async () => {
+	const args = { path: "list.txt", content: "one line of the list\n".repeat(12) };
+	const written = JSON.stringify(args);
+	const host = await startHost({
+		tokensPerSecond: 60,
+		replies: [
+			calls("write", args),
+			says("Done."),
+			calls("write", args),
+			says("Done."),
+			calls("agent", { description: "Write", prompt: "Write it" }),
+			says("Done."),
+		],
+		subagents: { "Write it": [calls("write", args), says("Done.")] },
+	});
+	/** What came of the call's text by the event `last`, from the snapshot's text on when there is one. */
+	const textOf = (events: SessionEvent[], from: number, text = "") =>
+		events.reduce((sum, event) => {
+			if (event.seq <= from || event.type !== "agent" || event.event.type !== "message_update") return sum;
+			const delta = event.event.assistantMessageEvent;
+			return delta.type === "toolcall_delta" ? sum + delta.delta : sum;
+		}, text);
+	const joinDuring = async (events: () => SessionEvent[], conversation: ConversationId) => {
+		while (textOf(events(), 0).length < 40) await new Promise((resolve) => setTimeout(resolve, 5));
+		const { seq, streaming, streamingArgs } = await host.request("session.snapshot", { conversation });
+		assert.equal(streaming?.content[0].type, "toolCall");
+		const text = streamingArgs?.[0] ?? "";
+		assert.ok(text.length >= 40 && text.length < written.length && written.startsWith(text), text);
+		const over = (event: SessionEvent) => event.type === "agent" && event.event.type === "tool_execution_start";
+		while (!events().some(over)) await new Promise((resolve) => setTimeout(resolve, 5));
+		assert.equal(textOf(events(), seq, text), written, "the events go on where the snapshot's text ends");
+		const after = await host.request("session.snapshot", { conversation });
+		assert.equal(after.streamingArgs, undefined);
+	};
+	try {
+		await host.request("session.prompt", { text: "Write it" });
+		await joinDuring(() => host.events, "main");
+		await host.agent("agent_settled");
+
+		const others = (conversation: string) => host.others.filter((event) => event.conversation === conversation);
+		await host.request("session.prompt", { conversation: "side", text: "Write it" });
+		await joinDuring(() => others("side"), "side");
+		while (!others("side").some((event) => event.type === "state" && event.patch.side?.busy === false))
+			await new Promise((resolve) => setTimeout(resolve, 5));
+
+		await host.request("session.prompt", { text: "Have it written" });
+		while (!host.others.some((event) => event.conversation.startsWith("agent:")))
+			await new Promise((resolve) => setTimeout(resolve, 5));
+		const agent = host.others.findLast((event) => event.conversation.startsWith("agent:"))!.conversation;
+		await joinDuring(() => others(agent), agent);
 		await host.agent("agent_settled");
 	} finally {
 		await host.stop();
