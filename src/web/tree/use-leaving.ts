@@ -1,14 +1,15 @@
 // Selecting an entry, step by step, as pi's tree does it: nothing for the leaf itself; pi's question when the move
 // leaves a branch behind (unless `branchSummary.skipPrompt`); then the move, with its summary being written and
-// cancellable; and a quiet line for how it ended when that isn't plain to see. The Tree pane and a message's "Edit
-// and resend" both go through it; what it holds shows under the entry it is about. On a phone, where one pane shows at
-// a time, a move ends in the conversation: the tree was the way there.
+// cancellable; and a quiet line for how it ended when that isn't plain to see, until the conversation or the person
+// goes on. The Tree pane and a message's "Edit and resend" both go through it; what it holds shows under the entry it
+// is about. On a phone, where one pane shows at a time, a move ends in the conversation: the tree was the way there.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import type { SessionEntry } from "../../protocol/session.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { errorText } from "../notices/notices.ts";
 import { CONVERSATION, viewOf } from "../panes/session-layout.ts";
+import { useOpenSessions } from "../stores/open-sessions.ts";
 import { type Leaving, navigate } from "./acts.ts";
 import { holdOf } from "./hold.ts";
 import { messages } from "./messages.ts";
@@ -21,7 +22,8 @@ export type Aside =
 	| { kind: "question"; entryId: string }
 	/** The move is under way; `summarizing` while its summary is written. */
 	| { kind: "moving"; entryId: string; summarizing: boolean }
-	| { kind: "note"; entryId: string; text: string; failed: boolean };
+	/** Said while the leaf was `leafId`: it goes once the leaf moves. */
+	| { kind: "note"; entryId: string; text: string; failed: boolean; leafId: string | null | undefined };
 
 /** The steps of selecting an entry. */
 export interface LeavingSteps {
@@ -32,6 +34,8 @@ export interface LeavingSteps {
 	answer(leaving: Leaving): void;
 	/** Takes the question or the note away. */
 	dismiss(): void;
+	/** Takes a note away, as the person goes on; a question stays until it is answered. */
+	clearNote(): void;
 	/** Stops the summary being written: nothing moves. */
 	stopSummary(): void;
 	/** Says `text` under entry `entryId`, as a failure's line when `failed`. */
@@ -41,11 +45,19 @@ export interface LeavingSteps {
 /** The steps of selecting an entry of `session`; a message gone back to goes `into` the composer (`acts.ts`). */
 export function useLeaving(session: string, into: "offer" | "insert"): LeavingSteps {
 	const narrow = useNarrowViewport();
+	const open = useOpenSessions();
 	const [aside, setAside] = useState<Aside>();
+	const leafNow = useCallback(() => open.read(session)?.conversations.get("main")?.leafId, [open, session]);
 	const say = useCallback(
-		(entryId: string, text: string, failed = false) => setAside({ kind: "note", entryId, text, failed }),
-		[],
+		(entryId: string, text: string, failed = false) =>
+			setAside({ kind: "note", entryId, text, failed, leafId: leafNow() }),
+		[leafNow],
 	);
+	const clearNote = useCallback(() => setAside((now) => (now?.kind === "note" ? undefined : now)), []);
+	// Read as whether the note is past, not as the leaf: every sent message has these steps, and none of them is to
+	// render for each entry the agent writes.
+	const past = useSyncExternalStore(open.subscribe, () => aside?.kind === "note" && aside.leafId !== leafNow());
+	if (past) setAside(undefined);
 	const move = useCallback(
 		async (entryId: string, leaving: Leaving) => {
 			const hold = holdOf(session);
@@ -101,7 +113,7 @@ export function useLeaving(session: string, into: "offer" | "insert"): LeavingSt
 			.catch((error: unknown) => say(aside.entryId, errorText(error), true));
 	}, [session, aside, say]);
 	return useMemo(
-		() => ({ aside, select, answer, dismiss, stopSummary, say }),
-		[aside, select, answer, dismiss, stopSummary, say],
+		() => ({ aside, select, answer, dismiss, clearNote, stopSummary, say }),
+		[aside, select, answer, dismiss, clearNote, stopSummary, say],
 	);
 }

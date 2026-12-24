@@ -97,6 +97,7 @@ const Tree = memo(function Tree(props: {
 	const [menu, setMenu] = useState<RowMenuAt>();
 	const [typing, setTyping] = useState(false);
 	const steps = useLeaving(session, "offer");
+	const { clearNote } = steps;
 	const list = useRef<HTMLDivElement>(null);
 	const search = useRef<HTMLInputElement>(null);
 
@@ -114,25 +115,59 @@ const Tree = memo(function Tree(props: {
 		latest.current = { rows, at, leafId, tree, filter, steps };
 	});
 
-	const goTo = useCallback((index: number) => {
-		const { rows, leafId } = latest.current;
-		const row = rows.rows[index];
-		if (row !== undefined) setMoved({ id: row.id, leafId });
-	}, []);
+	// Whatever the person goes on to in the tree takes the last quiet line away.
+	const goTo = useCallback(
+		(index: number) => {
+			clearNote();
+			const { rows, leafId } = latest.current;
+			const row = rows.rows[index];
+			if (row !== undefined) setMoved({ id: row.id, leafId });
+		},
+		[clearNote],
+	);
 	// As pi: another filter or search unfolds everything.
-	const setFilter = useCallback((next: TreeFilter) => {
-		setPicked(next);
-		setShown((now) => ({ ...now, folded: NONE_FOLDED }));
-	}, []);
-	const setQuery = useCallback((query: string) => setShown({ query, folded: NONE_FOLDED }), []);
-	const fold = useCallback((id: string, folded: boolean) => {
-		setShown((now) => {
-			const next = new Set(now.folded);
-			if (folded) next.add(id);
-			else next.delete(id);
-			return { ...now, folded: next };
-		});
-	}, []);
+	const setFilter = useCallback(
+		(next: TreeFilter) => {
+			clearNote();
+			setPicked(next);
+			setShown((now) => ({ ...now, folded: NONE_FOLDED }));
+		},
+		[clearNote],
+	);
+	const setQuery = useCallback(
+		(query: string) => {
+			clearNote();
+			setShown({ query, folded: NONE_FOLDED });
+		},
+		[clearNote],
+	);
+	const fold = useCallback(
+		(id: string, folded: boolean) => {
+			clearNote();
+			setShown((now) => {
+				const next = new Set(now.folded);
+				if (folded) next.add(id);
+				else next.delete(id);
+				return { ...now, folded: next };
+			});
+		},
+		[clearNote],
+	);
+	const openMenu = useCallback(
+		(at: RowMenuAt) => {
+			clearNote();
+			setMoved({ id: at.id, leafId: latest.current.leafId });
+			setMenu(at);
+		},
+		[clearNote],
+	);
+	const editLabel = useCallback(
+		(id: string) => {
+			clearNote();
+			setLabeling(id);
+		},
+		[clearNote],
+	);
 	const entryOf = useCallback((id: string) => latest.current.tree.byId.get(id)?.entry, []);
 	const focusList = useCallback(() => list.current?.focus({ preventScroll: true }), []);
 
@@ -149,10 +184,7 @@ const Tree = memo(function Tree(props: {
 				const row = latest.current.rows.rows[latest.current.rows.indexOf.get(id) ?? -1];
 				if (row !== undefined) fold(id, !row.folded);
 			},
-			openMenu: (id, anchor) => {
-				setMoved({ id, leafId: latest.current.leafId });
-				setMenu({ id, anchor });
-			},
+			openMenu: (id, anchor) => openMenu({ id, anchor }),
 			saveLabel: (id, label) => {
 				const hold = holdOf(session);
 				hold?.server
@@ -164,7 +196,7 @@ const Tree = memo(function Tree(props: {
 				focusList();
 			},
 		}),
-		[session, fold, focusList, entryOf],
+		[session, fold, openMenu, focusList, entryOf],
 	);
 
 	const copy = useCallback(
@@ -216,7 +248,7 @@ const Tree = memo(function Tree(props: {
 	useCommand(PreviousFilter, typing ? undefined : () => setFilter(cycleFilter(filter, -1)));
 	useCommand(FoldOrUp, here === undefined ? undefined : foldOrUp);
 	useCommand(UnfoldOrDown, here === undefined ? undefined : unfoldOrDown);
-	useCommand(EditLabel, here === undefined ? undefined : () => setLabeling(here));
+	useCommand(EditLabel, here === undefined ? undefined : () => editLabel(here));
 	useCommand(ToggleLabelTimes, typing ? undefined : () => setLabelTimes((on) => !on));
 	useCommand(CopyEntry, here === undefined ? undefined : () => copy(here));
 
@@ -279,7 +311,7 @@ const Tree = memo(function Tree(props: {
 				if (cursor !== undefined) acts.select(cursor);
 				return;
 			case "Escape":
-				if (shown.query === "") return;
+				if (shown.query === "") return clearNote();
 				event.preventDefault();
 				return setQuery("");
 			case "ContextMenu":
@@ -288,7 +320,7 @@ const Tree = memo(function Tree(props: {
 				const row = cursor === undefined ? null : document.getElementById(rowElementId(cursor));
 				if (cursor === undefined || row === null) return;
 				event.preventDefault();
-				return setMenu({ id: cursor, anchor: row });
+				return openMenu({ id: cursor, anchor: row });
 			}
 		}
 		// Typing searches, as in pi's tree: the letter goes to the search field. A key of a command stays the command's.
@@ -308,8 +340,9 @@ const Tree = memo(function Tree(props: {
 			if (cursor !== undefined) acts.select(cursor);
 		} else if (event.key === "Escape") {
 			event.preventDefault();
-			if (shown.query === "") focusList();
-			else setQuery("");
+			if (shown.query !== "") return setQuery("");
+			clearNote();
+			focusList();
 		}
 	};
 	const onContextMenu = (event: MouseEvent<HTMLDivElement>) => {
@@ -320,8 +353,7 @@ const Tree = memo(function Tree(props: {
 		event.preventDefault();
 		const { clientX: x, clientY: y } = event;
 		const id = row.getAttribute("data-tree-row") as string;
-		setMoved({ id, leafId });
-		setMenu({ id, anchor: { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) } });
+		openMenu({ id, anchor: { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) } });
 	};
 
 	const aside = steps.aside;
@@ -381,7 +413,7 @@ const Tree = memo(function Tree(props: {
 				onClose={() => setMenu(undefined)}
 				onCopy={copy}
 				onFork={forkFrom}
-				onLabel={setLabeling}
+				onLabel={editLabel}
 				onRemoveLabel={(id) => acts.saveLabel(id, undefined)}
 				onSelect={acts.select}
 			/>
