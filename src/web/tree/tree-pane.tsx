@@ -38,7 +38,7 @@ import { onTreeFocus } from "./focus.ts";
 import { holdOf } from "./hold.ts";
 import { LeaveAside } from "./leave-aside.tsx";
 import { messages } from "./messages.ts";
-import { isHere } from "./model/moves.ts";
+import { isHere, standingAt } from "./model/moves.ts";
 import { treeOf } from "./model/nodes.ts";
 import {
 	cycleFilter,
@@ -91,8 +91,9 @@ const Tree = memo(function Tree(props: {
 	const filter = picked ?? settings.filter;
 	const [shown, setShown] = useState<Shown>({ query: "", folded: NONE_FOLDED });
 	const [labelTimes, setLabelTimes] = useState(false);
-	// The keyboard's row, by its entry: the leaf's until the person moves, and again once the leaf moved.
-	const [moved, setMoved] = useState<{ id: string; leafId: string | null }>();
+	// The keyboard's row, by its entry: the leaf's until the person moves, and again once the conversation stands
+	// elsewhere. A label just set becomes the leaf, but the conversation stands where it did.
+	const [moved, setMoved] = useState<{ id: string; standing: string | null }>();
 	const [labeling, setLabeling] = useState<string>();
 	const [menu, setMenu] = useState<RowMenuAt>();
 	// Whether a text field of the tree has the focus: the search, a row's label or the instructions for a summary.
@@ -109,22 +110,24 @@ const Tree = memo(function Tree(props: {
 		() => treeRows(tree, leafId, { filter, query: shown.query, folded: shown.folded }),
 		[tree, leafId, filter, shown],
 	);
-	const at = nearestRow(rows, tree, moved?.leafId === leafId ? moved.id : leafId);
+	const standing = useMemo(() => standingAt(tree, leafId), [tree, leafId]);
+	const went = moved?.standing === standing;
+	const at = nearestRow(rows, tree, went ? moved.id : leafId);
 	const cursor = rows.rows[at]?.id;
 
 	// The latest of what the acts below read, so they stay the same functions and unchanged rows never render.
-	const latest = useRef({ rows, at, leafId, tree, filter, steps });
+	const latest = useRef({ rows, at, standing, tree, filter, steps });
 	useLayoutEffect(() => {
-		latest.current = { rows, at, leafId, tree, filter, steps };
+		latest.current = { rows, at, standing, tree, filter, steps };
 	});
 
 	// Whatever the person goes on to in the tree takes the last quiet line away.
 	const goTo = useCallback(
 		(index: number) => {
 			clearNote();
-			const { rows, leafId } = latest.current;
+			const { rows, standing } = latest.current;
 			const row = rows.rows[index];
-			if (row !== undefined) setMoved({ id: row.id, leafId });
+			if (row !== undefined) setMoved({ id: row.id, standing });
 		},
 		[clearNote],
 	);
@@ -160,7 +163,7 @@ const Tree = memo(function Tree(props: {
 	const openMenu = useCallback(
 		(at: RowMenuAt) => {
 			clearNote();
-			setMoved({ id: at.id, leafId: latest.current.leafId });
+			setMoved({ id: at.id, standing: latest.current.standing });
 			setMenu(at);
 		},
 		[clearNote],
@@ -180,7 +183,7 @@ const Tree = memo(function Tree(props: {
 			select: (id) => {
 				const entry = entryOf(id);
 				if (entry === undefined) return;
-				setMoved({ id, leafId: latest.current.leafId });
+				setMoved({ id, standing: latest.current.standing });
 				focusList();
 				latest.current.steps.select(entry);
 			},
@@ -189,7 +192,11 @@ const Tree = memo(function Tree(props: {
 				if (row !== undefined) fold(id, !row.folded);
 			},
 			openMenu: (id, anchor) => openMenu({ id, anchor }),
-			saveLabel: (id, label) => {
+			saveLabel: (id, label, byKey) => {
+				// The labeled row is the keyboard's, wherever the leaf went while the label was typed. A press elsewhere that
+				// saves it leaves the keyboard's row as it is: scrolling to another would move what is pressed from under it.
+				const { rows, at, standing } = latest.current;
+				setMoved({ id: byKey ? id : (rows.rows[at]?.id ?? id), standing });
 				const hold = holdOf(session);
 				hold?.server
 					.call("session.setLabel", { session, entryId: id, label })
@@ -266,7 +273,6 @@ const Tree = memo(function Tree(props: {
 		shown,
 		filter,
 	});
-	const went = moved?.leafId === leafId;
 	useLayoutEffect(() => {
 		const last = before.current;
 		// Another filter, search or fold lays the rows out anew: the keyboard's row is where to look.
@@ -424,7 +430,7 @@ const Tree = memo(function Tree(props: {
 				onCopy={copy}
 				onFork={forkFrom}
 				onLabel={editLabel}
-				onRemoveLabel={(id) => acts.saveLabel(id, undefined)}
+				onRemoveLabel={(id) => acts.saveLabel(id, undefined, true)}
 				onSelect={acts.select}
 			/>
 		</div>

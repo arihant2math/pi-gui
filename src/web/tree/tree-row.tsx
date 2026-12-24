@@ -25,7 +25,8 @@ export interface RowActs {
 	select(id: string): void;
 	toggleFold(id: string): void;
 	openMenu(id: string, anchor: Element): void;
-	saveLabel(id: string, label: string | undefined): void;
+	/** `byKey`: not by a press elsewhere, which leaves the field. */
+	saveLabel(id: string, label: string | undefined, byKey: boolean): void;
 	/** `byKey`: the focus was in the field, and goes to the tree. */
 	endLabel(byKey: boolean): void;
 }
@@ -100,7 +101,11 @@ export const TreeRowView = memo(function TreeRowView(props: TreeRowProps) {
 			</span>
 			<span className={styles.body}>
 				{labeling ? (
-					<LabelField label={node.label} onEnd={acts.endLabel} onSave={(label) => acts.saveLabel(id, label)} />
+					<LabelField
+						label={node.label}
+						onEnd={acts.endLabel}
+						onSave={(label, byKey) => acts.saveLabel(id, label, byKey)}
+					/>
 				) : (
 					<>
 						{node.label === undefined ? null : (

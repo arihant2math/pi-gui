@@ -8,8 +8,8 @@ import { messages } from "./messages.ts";
 import styles from "./tree.module.css";
 
 /**
- * The field of an entry's `label`; `onSave` is given the new one (`undefined` for none), `onEnd` ends the edit, told
- * whether a key did: the focus was still in the field then.
+ * The field of an entry's `label`; `onSave` is given the new one (`undefined` for none), `onEnd` ends the edit. Both are
+ * told whether a key did it: the focus was still in the field then.
  */
 export function LabelField({
 	label,
@@ -17,7 +17,7 @@ export function LabelField({
 	onEnd,
 }: {
 	readonly label: string | undefined;
-	readonly onSave: (label: string | undefined) => void;
+	readonly onSave: (label: string | undefined, byKey: boolean) => void;
 	readonly onEnd: (byKey: boolean) => void;
 }) {
 	const [value, setValue] = useState(label ?? "");
@@ -27,7 +27,7 @@ export function LabelField({
 		if (ended.current) return;
 		ended.current = true;
 		const next = value.trim();
-		if (by !== "escape" && next !== (label ?? "")) onSave(next === "" ? undefined : next);
+		if (by !== "escape" && next !== (label ?? "")) onSave(next === "" ? undefined : next, by !== "blur");
 		onEnd(by !== "blur");
 	};
 	return (
