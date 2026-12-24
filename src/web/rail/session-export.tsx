@@ -43,7 +43,7 @@ export function SessionExport({
 			<Popover.Portal>
 				<Popover.Positioner anchor={anchor} side="inline-end" sideOffset={4}>
 					<Popover.Popup className={styles.export} data-rail-export="">
-						<Popover.Title>{messages.exportTitle(name)}</Popover.Title>
+						<Popover.Title className={confirm.title}>{messages.exportTitle(name)}</Popover.Title>
 						{path === undefined ? (
 							<>
 								<SegmentedControl.Root
