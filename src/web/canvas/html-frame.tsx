@@ -39,8 +39,12 @@ export function HtmlFrame(props: Props) {
 
 function Frame({ html, title, onSend, onOpen }: Props) {
 	const frame = useRef<HTMLIFrameElement>(null);
-	/** The frame that was posted the agent's page: a frame's first load is its own page, any later one isn't. */
-	const fed = useRef<HTMLIFrameElement>(null);
+	/**
+	 * The frame's window that was posted the agent's page: a window's first load is the frame's own page, any later one
+	 * isn't. The window, not the element: a page that goes elsewhere keeps its window, while an element moved in the
+	 * document (its pane at another place) starts over with a new one.
+	 */
+	const fed = useRef<Window>(null);
 	// Whether the document the frame loaded last said that it is the agent's page.
 	const [answered, setAnswered] = useState(false);
 	// The frame loaded a document that isn't the agent's page: the page went to another address.
@@ -90,8 +94,9 @@ function Frame({ html, title, onSend, onOpen }: Props) {
 	// Whatever the frame loads is asked whether it is the agent's page: only that page's bridge answers.
 	const loaded = () => {
 		setAnswered(false);
-		if (fed.current !== frame.current) {
-			fed.current = frame.current;
+		const shown = frame.current?.contentWindow ?? null;
+		if (fed.current !== shown) {
+			fed.current = shown;
 			post(frame.current, { piGui: "page", page: framePage(html, readLook()) });
 		} else post(frame.current, { piGui: "look", look: readLook() });
 		clearTimeout(unanswered.current);
