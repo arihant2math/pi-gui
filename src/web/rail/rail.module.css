@@ -291,10 +291,11 @@
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
+	min-inline-size: 0;
 }
 
-/* The end's words keep to at most 40 % of the line (the column's limit), ending in an ellipsis: the name keeps the
- * rest. */
+/* The end's words keep to the column's limit (40 % of the line; a phone's session row 60 %, with ⋯ beside them),
+ * ending in an ellipsis: the name keeps the rest. */
 .meta {
 	min-inline-size: 0;
 	max-inline-size: 100%;
@@ -444,11 +445,16 @@
 	font: var(--semantic-typography-ui-tertiary);
 }
 
-/* A row's ⋯ on a phone: 48 px wide, the row's height, its target reaching the row's end. */
+/* A row's ⋯ on a phone: 48 px wide, the row's height, its target reaching the row's end. Bigger text doesn't widen it
+ * past its icon's button: the drawer is no wider then, and the name and the time need the room. */
 @media (width < 48rem) {
+	.line {
+		grid-template-columns: minmax(0, 1fr) fit-content(60%);
+	}
+
 	.more {
 		min-block-size: var(--semantic-dimension-size-large);
-		min-inline-size: var(--semantic-dimension-size-x-large);
+		min-inline-size: min(var(--semantic-dimension-size-x-large), 48px);
 		margin-inline-end: calc(-1 * var(--rail-row-end));
 	}
 }
