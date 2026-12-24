@@ -68,7 +68,9 @@ export function RenameField({
 			event.preventDefault();
 			void save("enter");
 		} else if (event.key === "Escape" && !ending.current) {
+			// The edit goes first; another Escape closes the drawer the row is in on a phone.
 			event.preventDefault();
+			event.stopPropagation();
 			ending.current = true;
 			toRow.current = true;
 			onEnd();
