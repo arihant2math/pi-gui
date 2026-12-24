@@ -1,7 +1,8 @@
 // The page's one key listener (after Pi Roam's dispatcher, apps/roam/src/api/v1/web/key-dispatch.ts and
 // pending-key.ts, much reduced): a key press runs the command it is bound to, where the focus is. Nothing else on the
 // page listens for keys on `window` or `document`. A key that types runs no command while the focus is in a text
-// field: a plain key, and on an Apple device Option with a key that types a character (Option+/ is "÷"). A
+// field: a plain key, and on an Apple device Option with a key that types a character (Option+/ is "÷"). Nor do the
+// field's own editing keys where Control is their modifier: Ctrl+X cuts there, though pi has it copy the answer. A
 // two-step key waits for its second press, and says so in a hint at the window's foot; that second press is taken
 // before any widget sees it (the person began a key, so an arrow that ends it is not the tab list's).
 
@@ -63,6 +64,7 @@ function onKeyDown(event: KeyboardEvent): void {
 	const pressed = pressedOf(event);
 	const chain = scopeChain(document.activeElement);
 	const typing = isTextField(document.activeElement);
+	if (typing && isEditingKey(pressed, apple)) return;
 	// macOS types characters with Option, also through a dead key: the terminal has the same rule.
 	const optionTypes = apple && event.altKey && !event.ctrlKey && !event.metaKey && /^(.|Dead)$/u.test(event.key);
 	const bindings = keyBindings();
@@ -104,6 +106,12 @@ let unclaimed: ((pressed: Pressed, typing: boolean) => boolean) | undefined;
 /** Have `take` asked about every key no command claims (a session's extension shortcuts: extension-keys.ts). */
 export function onUnclaimedKey(take: typeof unclaimed): void {
 	unclaimed = take;
+}
+
+/** Whether `pressed` is a text field's own key off a Mac: cut, copy, paste, select all, undo or redo. */
+export function isEditingKey(pressed: Pressed, apple: boolean): boolean {
+	if (apple || !pressed.ctrl || pressed.alt || pressed.shift || pressed.meta) return false;
+	return ["x", "c", "v", "a", "z", "y"].includes(pressed.name ?? "");
 }
 
 function isTextField(element: Element | null): boolean {
