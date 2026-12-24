@@ -220,6 +220,11 @@
 	block-size: var(--semantic-dimension-size-x-large);
 }
 
+/* Its focus ring stands inside it: it is as tall as the row, which clips what is outside. */
+.railOpen:focus-visible {
+	outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-halo));
+}
+
 /* The connection's state, at the end of the main area's top row, only while the page isn't connected: over the row
  * (or a session's tabs, in a browser with the rail showing), on the canvas so it reads over either. */
 .status {
