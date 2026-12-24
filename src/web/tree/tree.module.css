@@ -194,9 +194,10 @@
 	white-space: nowrap;
 }
 
+/* Half the words' width beside a long text, and what a shorter one leaves: never cut while the row has room. */
 .lead {
-	flex: none;
-	max-inline-size: 50%;
+	flex: 1 0 50%;
+	max-inline-size: max-content;
 	font-weight: var(--semantic-font-weight-ui-selected);
 }
 
