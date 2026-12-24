@@ -50,12 +50,15 @@ export const messages = {
 	/** The composer's footer while tasks run; its short form in a narrow composer. */
 	running: (count: number) => (count === 1 ? "1 background task" : `${NUMBER.format(count)} background tasks`),
 	runningShort: (count: number) => (count === 1 ? "1 task" : `${NUMBER.format(count)} tasks`),
-	/** A finished task in the transcript, with how long it ran. */
-	ended: (name: string, how: TaskEnd, seconds: number) => {
-		const words = { ok: "finished", error: "failed", cancelled: "was canceled", killed: "was lost" }[how];
+	/** A finished task in the transcript, by its name. */
+	endedTask: (name: string) => {
 		const script = scriptOf(name);
-		const task = script === undefined ? `Background task ${name}` : `Background script ${script}`;
-		return `${task} ${words} · ${SECONDS.format(seconds)}`;
+		return script === undefined ? `Background task ${name}` : `Background script ${script}`;
+	},
+	/** How it ended, after its name, with how long it ran. */
+	endedHow: (how: TaskEnd, seconds: number) => {
+		const words = { ok: "finished", error: "failed", cancelled: "was canceled", killed: "was lost" }[how];
+		return `${words} · ${SECONDS.format(seconds)}`;
 	},
 	endedSeveral: (count: number) => `${NUMBER.format(count)} background tasks ended`,
 	/** The marker of the note the agent gets after a move in the session's tree. */

@@ -3,6 +3,31 @@
  * the report opened below it. Elanor's tokens only.
  */
 
+/* On one line, the task's name gives way, not how it ended or the chevron. Below this width the conversation's marker
+ * wraps its words instead. */
+@container (inline-size >= 20rem) {
+	.press {
+		display: flex;
+		align-items: center;
+	}
+
+	.press > svg,
+	.how {
+		flex: none;
+	}
+
+	.what {
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* Keeps the space it starts with. */
+	.how {
+		white-space: pre;
+	}
+}
+
 .report {
 	display: flex;
 	flex-direction: column;

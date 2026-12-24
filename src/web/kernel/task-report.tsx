@@ -25,25 +25,36 @@ function reportedTasks(details: unknown): Reported[] {
 	return Array.isArray(tasks) ? tasks : [];
 }
 
-/** What the marker says of `tasks`; without any, the message is the note about the tree. */
-function words(tasks: Reported[]): string {
-	if (tasks.length === 0) return messages.keptState;
-	if (tasks.length > 1) return messages.endedSeveral(tasks.length);
-	return messages.ended(tasks[0].name, tasks[0].status, tasks[0].durationMs / 1000);
+/**
+ * What the marker says of `tasks`, and of a single one how it ended, which stays whole where its name is cut short;
+ * without any, the message is the note about the tree.
+ */
+function words(tasks: Reported[]): [what: string, how?: string] {
+	if (tasks.length === 0) return [messages.keptState];
+	if (tasks.length > 1) return [messages.endedSeveral(tasks.length)];
+	const [{ name, status, durationMs }] = tasks;
+	return [messages.endedTask(name), messages.endedHow(status, durationMs / 1000)];
 }
 
 const TaskReport = memo(function TaskReport({ row }: { readonly row: RowOf<"custom"> }) {
 	const { session } = useConversationPlace();
 	const tasks = reportedTasks(row.details);
 	const said = words(tasks);
+	const [what, how] = said;
 	return (
 		<Collapsible.Root data-kernel-report="">
 			<Marker.Root className={rows.marker}>
 				<Marker.Label
-					render={<Collapsible.Trigger aria-label={messages.endedLabel(said)} className={rows.markerPress} />}
+					render={
+						<Collapsible.Trigger
+							aria-label={messages.endedLabel(said.join(" "))}
+							className={`${rows.markerPress} ${styles.press}`}
+						/>
+					}
 				>
 					<CodeIcon />
-					{said}
+					<span className={styles.what}>{what}</span>
+					{how !== undefined && <span className={styles.how}>{` ${how}`}</span>}
 					<ExpandMoreIcon className={`${rows.markerChevron} ${rows.fold}`} />
 				</Marker.Label>
 			</Marker.Root>

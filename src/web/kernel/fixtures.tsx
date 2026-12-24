@@ -126,7 +126,9 @@ const build = toolCall("call_build", "codemode", {
 const told =
 	"Background task `cell3` finished after 48.2 seconds.\nValue:\ndist/shop.js  412.8 kB\nOutput:\n<console_output>\n> webshop@2.4.0 build\n> vite build\n</console_output>";
 
-/** A script that went on as a task, the task's report, and two tasks still running. */
+const longName = "compare-the-bundle-with-the-one-of-the-last-release-and-list-every-module-that-grew-since-then";
+
+/** A script that went on as a task, the task's report, one of a task with a long name, and two tasks still running. */
 const report: ConversationFixture = {
 	id: "kernel-report",
 	title: "A background task's report",
@@ -157,6 +159,15 @@ const report: ConversationFixture = {
 				details: { tasks: [{ name: "cell3", status: "ok", durationMs: 48_200 }] },
 			},
 			assistant(at(2), [text("The bundle is 412.8 kB.")]),
+			{
+				at: at(20),
+				type: "custom_message",
+				customType: "codemode-task",
+				content: `Background task \`${longName}\` failed after 25.0 seconds.\nError: boom`,
+				display: true,
+				details: { tasks: [{ name: longName, status: "error", durationMs: 25_000 }] },
+			},
+			assistant(at(2), [text("The comparison with the last release failed.")]),
 		),
 		{ kernel: { running: true, tasks: tasks().slice(0, 2) } },
 	),
