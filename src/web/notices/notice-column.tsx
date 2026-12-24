@@ -56,7 +56,7 @@ function NoticeView({ notice }: { notice: NoticeItem }) {
 		>
 			<Notice.Icon />
 			{detail === undefined ? (
-				<Notice.Title>{notice.text}</Notice.Title>
+				<Notice.Title className={styles.title}>{notice.text}</Notice.Title>
 			) : (
 				<Notice.Trigger>{notice.text}</Notice.Trigger>
 			)}

@@ -1,5 +1,5 @@
 /*
- * From Pi Roam (apps/roam/plugins/commands/failure-notices.module.css); a notice's detail keeps its lines.
+ * From Pi Roam (apps/roam/plugins/commands/failure-notices.module.css); a notice's words and detail keep their lines.
  *
  * The page's notices (notice-column.tsx): a column at the bottom of the window, above the page and its sheets, as wide as
  * a notice reads well; the whole width on a phone, clear of the window's bottom inset. Elanor's tokens only.
@@ -28,11 +28,16 @@
 	box-shadow: var(--semantic-shadow-popup);
 }
 
-/* A stack or a list of problems: its lines as they are, scrolling past a few of them, to select and copy. */
+/* An agent's `notify` may be a list, and a detail a stack: the lines as they are, scrolling past a few of them. */
+.title,
 .detail {
 	max-block-size: 12lh;
 	overflow-y: auto;
 	white-space: pre-wrap;
+}
+
+/* To select and copy. */
+.detail {
 	overflow-wrap: anywhere;
 	-webkit-user-select: text;
 	user-select: text;
