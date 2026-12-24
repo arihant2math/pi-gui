@@ -1,7 +1,7 @@
 // The tree's fixtures, each the whole page over a session with its Tree pane open: trees of every shape (one chain,
 // several branches with labels and a summary, several roots, a compacted session, two real sessions' shapes, one of
-// thousands of entries, none), pi's question on leaving a branch, a summary being written, a label being edited, a
-// filter and a search, and the pages of Fork… and Compact context….
+// thousands of entries, one nested deeper than its rows have columns, none), pi's question on leaving a branch, a
+// summary being written, a label being edited, a filter and a search, and the pages of Fork… and Compact context….
 
 import { useEffect } from "react";
 import type { SessionEntry, SessionSnapshot } from "../../../protocol/session.ts";
@@ -21,7 +21,7 @@ import { forkPage } from "../pages/fork-page.tsx";
 import { realBranches } from "./real-branches.ts";
 import { realCompactions } from "./real-compactions.ts";
 import { oneBranch, severalBranches, severalRoots } from "./sessions.ts";
-import { boneId, inflate, longSession } from "./skeleton.ts";
+import { boneId, inflate, longSession, nestedSession } from "./skeleton.ts";
 
 /** What a fixture does once its session shows. */
 type Steps = (hold: TreeHold) => unknown;
@@ -124,6 +124,9 @@ tree("no entries", []);
 tree("a real session with branches", inflate(realBranches), { leafId: boneId(realBranches.length - 1) });
 tree("a real session with compactions", inflate(realCompactions));
 tree("a very large tree", inflate(longSession(1500)));
+tree("a deep tree", inflate(nestedSession(14)));
+tree("a deep tree, from an outer branch", inflate(nestedSession(14)), { leafId: boneId(3) });
+tree("a deep tree, your messages only", inflate(nestedSession(14)), { settings: { treeFilterMode: "user-only" } });
 
 tree("label times", branched.entries, {
 	steps: async () => {

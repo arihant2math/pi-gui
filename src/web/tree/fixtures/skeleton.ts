@@ -249,6 +249,22 @@ export function inflate(bones: readonly Bone[]): SessionEntry[] {
 	});
 }
 
+/** The bones of a session gone back at every answer: `levels` branch points, each on the second way of the last. */
+export function nestedSession(levels: number): Bone[] {
+	const bones: Bone[] = [
+		[-1, 0, "u"],
+		[0, 20, "a", 1, "", "s", 4000],
+	];
+	for (let level = 0; level < levels; level++) {
+		const point = bones.length - 1;
+		for (let way = 0; way < 2; way++) {
+			bones.push([point, bones.length * 20, "u"]);
+			bones.push([bones.length - 1, bones.length * 20, "a", 1, "", "s", 4000]);
+		}
+	}
+	return bones;
+}
+
 /**
  * The bones of a long session with many branches: `turns` exchanges (a message, a few tool calls, an answer), the
  * person going back to an earlier message every so often to try another way.

@@ -47,12 +47,6 @@ export interface TreeRowProps {
 	readonly acts: RowActs;
 }
 
-/**
- * How many indentation columns a row draws: its innermost ones. A session gone back many times nests as deep, and
- * its words must keep their room; the rows past this depth stand at it.
- */
-const MAX_GUIDES = 10;
-
 /** A row's id in the page, which the tree names as the keyboard's row. */
 export function rowElementId(id: string): string {
 	return `tree-row-${id}`;
@@ -68,7 +62,7 @@ export const TreeRowView = memo(function TreeRowView(props: TreeRowProps) {
 		<div
 			aria-current={row.here ? "location" : undefined}
 			aria-expanded={row.foldable ? !row.folded : undefined}
-			aria-level={row.guides.length + 1}
+			aria-level={row.depth + 1}
 			aria-selected={cursor}
 			className={styles.row}
 			data-kind={words.kind}
@@ -80,7 +74,7 @@ export const TreeRowView = memo(function TreeRowView(props: TreeRowProps) {
 			role="treeitem"
 		>
 			<span aria-hidden="true" className={styles.guides}>
-				{row.guides.slice(-MAX_GUIDES).map((guide, column) => (
+				{row.guides.map((guide, column) => (
 					// biome-ignore lint/suspicious/noArrayIndexKey: a column is its place.
 					<span className={styles.guide} data-guide={guide} key={column} />
 				))}
@@ -177,6 +171,7 @@ function sameRow(a: TreeRowProps, b: TreeRowProps): boolean {
 		x.foldable === y.foldable &&
 		x.folded === y.folded &&
 		x.hidden === y.hidden &&
+		x.depth === y.depth &&
 		x.guides.length === y.guides.length &&
 		x.guides.every((guide, at) => guide === y.guides[at])
 	);

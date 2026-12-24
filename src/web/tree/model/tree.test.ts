@@ -49,7 +49,7 @@ const view = (filter: TreeFilter = "default", query = "", folded: string[] = [])
 });
 
 function drawn(entries: SessionEntry[], leafId: string | null, shown = view()): string[] {
-	const signs = { none: " ", rail: "│", tee: "├", corner: "└" };
+	const signs = { none: " ", rail: "│", tee: "├", corner: "└", outer: "║", start: "┌" };
 	return treeRows(treeOf(entries), leafId, shown).rows.map(
 		(row) => `${row.guides.map((guide) => signs[guide]).join("")}${row.onPath ? "•" : ""}${row.id}`,
 	);
@@ -95,6 +95,71 @@ test("rows: several roots stand at the start, each with its entries one deeper",
 		pi("b1", "r2", "Hm."),
 	];
 	assert.deepEqual(drawn(entries, "b1"), ["•r2", " •b1", "u1", " a1"]);
+});
+
+test("rows: nested past what a row draws, a branch leaves out its outer columns in all of its rows", () => {
+	// Gone back at every answer: p0 > (r1 > p1 > (r2 > … | l2 > d2) | l1 > d1), the leaf at the deepest.
+	const entries = [pi("p0", null, "Start.")];
+	for (let level = 1; level <= 8; level++) {
+		entries.push(you(`l${level}`, `p${level - 1}`, "one way"), pi(`d${level}`, `l${level}`, "No."));
+		entries.push(you(`r${level}`, `p${level - 1}`, "another"), pi(`p${level}`, `r${level}`, "Yes."));
+	}
+	assert.deepEqual(drawn(entries, "p8").slice(7, 27), [
+		"│ │ │ ├•r4",
+		"│ │ │ │ •p4",
+		"│ │ │ │ ├•r5",
+		"║•p5",
+		"║├•r6",
+		"║│ •p6",
+		"║│ ├•r7",
+		"║│ │ •p7",
+		"║│ │ ├•r8",
+		"║│ │ │ •p8",
+		"║│ │ └l8",
+		"║│ │   d8",
+		"║│ └l7",
+		"║│   d7",
+		"║└l6",
+		"║  d6",
+		"│ │ │ │ └l5",
+		// A branch that doesn't part again keeps its columns.
+		"│ │ │ │   d5",
+		"│ │ │ └l4",
+		"│ │ │   d4",
+	]);
+	const row = treeRows(treeOf(entries), "p8", view()).rows.find((each) => each.id === "p8");
+	assert.equal(row?.depth, 16, "how deep it stands is told in full");
+
+	// The leaf on the outermost branch: the deep ones come last, and no line passes by the rows that leave columns out.
+	assert.deepEqual(drawn(entries, "d1").slice(0, 5), ["•p0", "├•l1", "│ •d1", "└r1", "  p1"]);
+	assert.deepEqual(drawn(entries, "d1").slice(17, 23), [
+		"        ├l5",
+		"        │ d5",
+		"        └r5",
+		"║p5",
+		"║├l6",
+		"║│ d6",
+	]);
+
+	// Branch points right under branches: the first row of those that leave columns out starts its line.
+	for (let level = 9; level <= 12; level++) {
+		entries.push(you(`l${level}`, `p${level - 1}`, "one way"));
+		entries.push(you(`r${level}`, `p${level - 1}`, "another"), pi(`p${level}`, `r${level}`, "Yes."));
+	}
+	const mine = drawn([you("u", null, "first"), { ...entries[0]!, parentId: "u" }, ...entries.slice(1)], "p12", {
+		...view("user-only"),
+	});
+	assert.deepEqual(mine.slice(9, 18), [
+		"││││││││├•r9",
+		"│││││││││├•r10",
+		"║┌•r11",
+		"║│├•r12",
+		"║│└l12",
+		"║└l11",
+		"│││││││││└l10",
+		"││││││││└l9",
+		"│││││││└l8",
+	]);
 });
 
 test("filters: what each shows, and a hidden entry leaves no gap", () => {

@@ -21,15 +21,22 @@ export interface TreeView {
 	readonly folded: ReadonlySet<string>;
 }
 
-/** What stands in one indentation column of a row: a branch passing by, or the row's own join to its branch point. */
-export type Guide = "none" | "rail" | "tee" | "corner";
+/**
+ * What stands in one indentation column of a row: a branch passing by, or the row's own join to its branch point.
+ * `outer` stands for all the columns a row leaves out, whether or not a branch passes by in them: without it a deep row
+ * would look like one of the outermost. `start` is a tee whose line begins here, its branch point's row leaving out
+ * other columns.
+ */
+export type Guide = "none" | "rail" | "tee" | "corner" | "outer" | "start";
 
 /** One row of the tree. */
 export interface TreeRow {
 	readonly id: string;
 	readonly node: TreeNode;
 	readonly words: EntryWords;
-	/** One per indentation column, from the start. */
+	/** How many columns deep it stands. */
+	readonly depth: number;
+	/** One per indentation column it draws, from the start: as many as `depth`, or fewer (`MAX_GUIDES`). */
 	readonly guides: readonly Guide[];
 	/** On the way from the root to the leaf. */
 	readonly onPath: boolean;
@@ -133,7 +140,7 @@ export function treeRows(tree: SessionTree, leafId: string | null, view: TreeVie
 	while (here !== undefined && !showing.has(here.entry.id)) here = here.parent;
 	const hereId = here?.entry.id;
 
-	const guides = guidesOf(childrenOf);
+	const places = placesOf(childrenOf);
 	const rows = shown.map((node): TreeRow => {
 		const { id } = node.entry;
 		const parent = parentOf.get(id) ?? null;
@@ -145,7 +152,8 @@ export function treeRows(tree: SessionTree, leafId: string | null, view: TreeVie
 			id,
 			node,
 			words: entryWords(node.entry, tree),
-			guides: guides.get(id) ?? [],
+			depth: places.get(id)?.depth ?? 0,
+			guides: places.get(id)?.guides ?? [],
 			onPath: path.has(id),
 			here: id === hereId,
 			foldable: folded || (starts && under > 0),
@@ -156,21 +164,32 @@ export function treeRows(tree: SessionTree, leafId: string | null, view: TreeVie
 	return { rows, indexOf: new Map(rows.map((row, at) => [row.id, at])), parentOf, childrenOf };
 }
 
+/**
+ * How many indentation columns a branch's start may draw; the rows under it draw one more. A session gone back many
+ * times nests as deep, and its words must keep their room: where a branch parts again past this, all that hangs on
+ * its start leaves out the columns up to there. Counted for the whole branch, never for each row, so a line stands in
+ * one column in all the rows that draw it.
+ */
+const MAX_GUIDES = 10;
+
 /** A branch passing a row by: the column its join stood in, and whether more of its siblings follow. */
 interface Passing {
 	readonly column: number;
 	readonly more: boolean;
 }
 
+/** Where a row stands: how deep, and what it draws in its columns. */
+type Place = Pick<TreeRow, "depth" | "guides">;
+
 /**
- * Each row's guides, by pi's rules for its own drawing: a chain of single children stays at its depth; the children
+ * Each row's place, by pi's rules for its own drawing: a chain of single children stays at its depth; the children
  * of a branch point stand one deeper, each joined to it, and what hangs under each of them one deeper again; several
  * roots stand at the start unjoined, each with its entries one deeper.
  */
-function guidesOf(childrenOf: ReadonlyMap<string | null, readonly string[]>): Map<string, Guide[]> {
+function placesOf(childrenOf: ReadonlyMap<string | null, readonly string[]>): Map<string, Place> {
 	const roots = childrenOf.get(null) ?? [];
 	const many = roots.length > 1;
-	const guides = new Map<string, Guide[]>();
+	const places = new Map<string, Place>();
 	interface Item {
 		id: string;
 		indent: number;
@@ -178,6 +197,10 @@ function guidesOf(childrenOf: ReadonlyMap<string | null, readonly string[]>): Ma
 		last: boolean;
 		passing: readonly Passing[];
 		root: boolean;
+		/** How many of its columns are left out, the outermost ones. */
+		out: number;
+		/** The first row that leaves out so many. */
+		starts: boolean;
 	}
 	const stack: Item[] = roots
 		.map((id, at) => ({
@@ -187,22 +210,30 @@ function guidesOf(childrenOf: ReadonlyMap<string | null, readonly string[]>): Ma
 			last: at === roots.length - 1,
 			passing: [],
 			root: many,
+			out: 0,
+			starts: false,
 		}))
 		.toReversed();
 	for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
-		const { id, indent, branched, last, passing } = item;
+		const { id, indent, branched, last, passing, out } = item;
 		const depth = many ? Math.max(0, indent - 1) : indent;
 		const joined = branched && !item.root;
 		const row: Guide[] = Array.from({ length: depth }, () => "none");
-		if (joined && depth > 0) row[depth - 1] = last ? "corner" : "tee";
+		if (joined && depth > 0) row[depth - 1] = last ? "corner" : item.starts ? "start" : "tee";
 		// A branch passing by takes its column, also from the row's own join, as in pi's drawing; the outermost wins.
 		for (const { column, more } of passing.toReversed()) if (column < depth) row[column] = more ? "rail" : "none";
-		guides.set(id, row);
+		const guides: Guide[] = out === 0 ? row : ["outer", ...row.slice(out)];
+		places.set(id, { depth, guides });
 
 		const children = childrenOf.get(id) ?? [];
 		const branches = children.length > 1;
 		const childIndent = branches || (branched && indent > 0) ? indent + 1 : indent;
 		const below = joined ? [...passing, { column: Math.max(0, depth - 1), more: !last }] : passing;
+		// Columns are left out from under a branch's start on (the start is joined to its siblings), when the branch
+		// parts again and the starts of its own branches, one or two columns on, would stand too deep.
+		let parts = children;
+		if (joined) while (parts.length === 1) parts = childrenOf.get(parts[0]!) ?? [];
+		const full = joined && parts.length > 1 && guides.length + (branches ? 1 : 2) > MAX_GUIDES;
 		for (let at = children.length - 1; at >= 0; at--) {
 			stack.push({
 				id: children[at]!,
@@ -211,10 +242,13 @@ function guidesOf(childrenOf: ReadonlyMap<string | null, readonly string[]>): Ma
 				last: at === children.length - 1,
 				passing: below,
 				root: false,
+				// All of them, but for the children's own join.
+				out: full ? (branches ? depth : depth + 1) : out,
+				starts: full && at === 0,
 			});
 		}
 	}
-	return guides;
+	return places;
 }
 
 /**

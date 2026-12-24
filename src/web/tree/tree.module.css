@@ -2,9 +2,9 @@
  * The Tree pane (tree-pane.tsx): its bar stays at the top while the rows scroll under it; a row is one line (its
  * guides, a slot for its fold or its dot, its words cut short, its end), with what it asks standing under the words.
  * The guides are hairlines: a branch passing by is a line down its column, a row's join a line from its branch point
- * into the row. The rows start where the pane's tab does (`--pane-inset`). A row out of sight is not drawn
- * (`content-visibility`), so a tree of thousands of entries stays quick. Elanor's tokens only; the one fixed size is a
- * finger's row height.
+ * into the row, a double line the columns a deep row leaves out. The rows start where the pane's tab does
+ * (`--pane-inset`). A row out of sight is not drawn (`content-visibility`), so a tree of thousands of entries stays
+ * quick. Elanor's tokens only; the one fixed size is a finger's row height.
  */
 
 .tree {
@@ -96,7 +96,7 @@
 	inline-size: var(--tree-column);
 }
 
-.guide:is([data-guide="rail"], [data-guide="tee"], [data-guide="corner"])::before {
+.guide:not([data-guide="none"])::before {
 	content: "";
 	position: absolute;
 	inset-block: 0;
@@ -104,13 +104,24 @@
 	border-inline-start: var(--tree-line);
 }
 
-/* A corner ends at the row's first line; a tee goes on to the next sibling. */
+/* The columns left out: two hairlines with a gap, the first where a branch passing by has its own. */
+.guide[data-guide="outer"]::before {
+	box-sizing: border-box;
+	inline-size: var(--semantic-dimension-space-gap-x-small);
+	border-inline-end: var(--tree-line);
+}
+
+/* A corner ends at the row's first line; a tee goes on to the next sibling, and at its line's start only there. */
 .guide[data-guide="corner"]::before {
 	inset-block-end: auto;
 	block-size: calc(var(--tree-row) / 2);
 }
 
-.guide:is([data-guide="tee"], [data-guide="corner"])::after {
+.guide[data-guide="start"]::before {
+	inset-block-start: calc(var(--tree-row) / 2);
+}
+
+.guide:is([data-guide="tee"], [data-guide="start"], [data-guide="corner"])::after {
 	content: "";
 	position: absolute;
 	inset-block-start: calc(var(--tree-row) / 2);
