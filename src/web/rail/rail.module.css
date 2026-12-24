@@ -415,9 +415,13 @@
 }
 
 /* A row's and a note's content start at their depth's indent (`.rail`'s `--rail-step` per level of `--rail-depth`):
- * their own padding, so their fills span the rail's whole width. */
+ * their own padding, so their fills span the rail's whole width. A chain of forks nests without an end, and its names
+ * must keep their room: the indent stops at the last whole step within 40 % of the rail, deeper rows stand at it. */
 :is(.line, .quiet) {
-	padding-inline-start: calc(var(--rail-row-start) + var(--rail-depth, 0) * var(--rail-step, 0px));
+	padding-inline-start: calc(
+		var(--rail-row-start) +
+		min(var(--rail-depth, 0) * var(--rail-step), round(down, 40%, var(--rail-step)))
+	);
 }
 
 @media (width < 48rem) {
