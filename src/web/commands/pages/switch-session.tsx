@@ -8,7 +8,7 @@
 import { DeleteIcon } from "@earendil-works/elanor-icons-react/delete";
 import { EditIcon } from "@earendil-works/elanor-icons-react/edit";
 import { Checkbox, SegmentedControl } from "@earendil-works/elanor-react";
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { type MouseEvent, useEffect, useId, useState, useSyncExternalStore } from "react";
 import type { SessionMatch, SessionSummary } from "../../../protocol/methods.ts";
 import { hrefOf, usePlace } from "../../app/router.ts";
 import { stored, useStored } from "../../kit/stored.ts";
@@ -248,6 +248,13 @@ function SessionTools() {
 	const scope = useScope();
 	const folder = useThisFolder();
 	const named = useId();
+	// A label's click focuses its control, also where the press kept the focus: the words tick the box themselves.
+	const pressWords = (event: MouseEvent) => {
+		// The box's own click comes by here too, already handled.
+		if (event.defaultPrevented) return;
+		event.preventDefault();
+		setOptions({ ...options, named: !options.named });
+	};
 	return (
 		<>
 			{folder === undefined ? null : (
@@ -279,7 +286,8 @@ function SessionTools() {
 					</SegmentedControl.Item>
 				))}
 			</SegmentedControl.Root>
-			<label className={styles.named} htmlFor={named}>
+			{/* biome-ignore lint/a11y/useKeyWithClickEvents: the checkbox inside takes the keys. */}
+			<label className={styles.named} htmlFor={named} onClick={pressWords}>
 				<Checkbox.Root
 					checked={options.named}
 					id={named}
