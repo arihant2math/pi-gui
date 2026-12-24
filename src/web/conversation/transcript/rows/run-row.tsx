@@ -10,6 +10,7 @@ import { Ticker } from "@earendil-works/elanor-react";
 import { memo, type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { useConversationPlace } from "../../conversation-place.ts";
 import type { Call, RowOf, Step } from "../../model/rows.ts";
+import { thoughtWords } from "../../model/thought-words.ts";
 import { useOpenSteps } from "../../steps/open-steps.ts";
 import { useRunShown } from "../../steps/shown.ts";
 import { isGoing } from "../../tools/call-text.ts";
@@ -98,7 +99,7 @@ export const RunRow = memo(function RunRow({ row }: { readonly row: RowOf<"run">
 					<div ref={onlyGrows}>
 						{/* Keyed by the thought: a new one is written in from its first letter. */}
 						<WrittenIn key={thought.id} reveal={reveals.of(thought.id)} complete={!thought.writing}>
-							{thoughtWords(thought.text)}
+							{thoughtWords(thought.text, thought.writing)}
 						</WrittenIn>
 					</div>
 				</Ticker.Detail>
@@ -146,23 +147,6 @@ export const CallLineWords = memo(function CallLineWords(props: {
 		</>
 	);
 });
-
-/**
- * A thought's words as the line shows them below it: plain, each line's Markdown markers taken out, blank lines gone
- * (below a line this quiet they leave gaps), single line breaks kept.
- */
-export function thoughtWords(thinking: string): string {
-	return thinking
-		.split("\n")
-		.map((line) =>
-			line
-				.replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+)/, "")
-				.replace(/\*\*|__|~~|`+/g, "")
-				.trim(),
-		)
-		.filter((line) => line !== "")
-		.join("\n");
-}
 
 /**
  * The run's time: counting while it goes on (written into the element each second: no render), its total after. From
