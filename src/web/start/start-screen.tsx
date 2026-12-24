@@ -1,9 +1,10 @@
 // After Pi Roam's start screen (apps/roam/plugins/coding/start.tsx): one centred block in the conversation's column.
 // The heading, the folder as a sentence with Change folder, and the composer, whose footer picks the model and the
-// thinking level. Sending makes the session on them, hands it the message as its first input, and goes to it.
+// thinking level. Sending makes the session on them, hands it the message as its first input, and goes to it
+// unless the person went elsewhere meanwhile.
 
 import { Button, Heading } from "@earendil-works/elanor-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ImageInput } from "../../protocol/methods.ts";
 import { hrefOf, useRouter } from "../app/router.ts";
 import { useCommand } from "../commands/commands.ts";
@@ -27,16 +28,22 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 	const start = useStartFolder(folder);
 	const { choice, picked } = useStartChoice();
 	const [refused, setRefused] = useState<string>();
+	const screen = useRef<HTMLDivElement>(null);
 	useCommand(ChangeFolder, () => openMenu(folderPage));
 	const cwd = start.kind === "ready" ? start.cwd : undefined;
 	const send = async (text: string, images: ImageInput[]) => {
 		if (cwd === undefined) return false;
 		setRefused(undefined);
+		const address = () => hrefOf(router.place().route, router.place().settings);
+		const sentFrom = address();
 		try {
 			const { sessionId } = await server.call("sessions.create", { cwd, ...picked });
 			await server.call("session.prompt", { session: sessionId, text, images });
 			lastFolder.write(cwd);
-			router.go(hrefOf({ screen: "session", session: sessionId }));
+			// Starting takes seconds. Who left this screen meanwhile, also for a new one at the same address, or opened
+			// the settings over it, stays there: the session is in the rail.
+			if (screen.current !== null && address() === sentFrom)
+				router.go(hrefOf({ screen: "session", session: sessionId }));
 			return true;
 		} catch (error) {
 			setRefused(messages.couldntStart(errorText(error)));
@@ -44,7 +51,7 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 		}
 	};
 	return (
-		<div className={styles.screen} data-start="">
+		<div className={styles.screen} data-start="" ref={screen}>
 			<div className={styles.column}>
 				<Heading className={styles.heading} level={1} size={4}>
 					{messages.heading}
