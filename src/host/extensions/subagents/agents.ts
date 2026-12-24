@@ -63,7 +63,7 @@ export class Agents {
 	/** Take up the session `session`: its subagents are those its folder holds. Those of another session are let go. */
 	restore(session: string): void {
 		if (session === this.session) return;
-		for (const run of this.runs.values()) run.stop();
+		this.stopAll();
 		this.runs.clear();
 		for (const { conversation } of this.known.values()) conversation.close();
 		this.known.clear();
@@ -114,6 +114,11 @@ export class Agents {
 		if (!agent) return;
 		this.list.set(id, { ...agent, status: error === undefined ? "completed" : "failed", endedAt: Date.now(), error });
 		this.publish();
+	}
+
+	/** Stop every subagent of the session that runs now. */
+	stopAll(): void {
+		for (const run of this.runs.values()) run.stop();
 	}
 
 	/** Stop the subagent at `path`, wherever below this session it runs. */

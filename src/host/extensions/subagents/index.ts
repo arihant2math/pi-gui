@@ -17,7 +17,7 @@ import type { Feature, HostContext } from "../../feature.ts";
 import { Agents } from "./agents.ts";
 import { type AgentDefinition, describeAgents, discoverAgents, findAgent } from "./definitions.ts";
 import { type AgentLaunch, readLaunch } from "./files.ts";
-import { depth, launch } from "./launch.ts";
+import { depth, type Launch, launch } from "./launch.ts";
 import { oneLine } from "./text.ts";
 
 const MAX_DEPTH = Number(process.env.PI_SUBAGENT_MAX_DEPTH) || 3;
@@ -43,6 +43,18 @@ function agentsOf(host: HostContext): Agents {
 function extension(pi: ExtensionAPI, agents: Agents): void {
 	if (depth() >= MAX_DEPTH) return;
 	pi.on("session_start", (_event, ctx) => agents.restore(ctx.sessionManager.getSessionId()));
+
+	const launches = new Set<Promise<unknown>>();
+	const start = (options: Omit<Launch, "pi" | "agents">) => {
+		const launched = launch({ pi, agents, ...options });
+		launches.add(launched);
+		return launched.finally(() => launches.delete(launched));
+	};
+	// Once this is over the session takes no more entries, and what a subagent used is written when it has ended.
+	pi.on("session_shutdown", async () => {
+		agents.stopAll();
+		await Promise.allSettled(launches);
+	});
 
 	const registerAgentTool = (definitions: AgentDefinition[]) =>
 		pi.registerTool({
@@ -84,7 +96,7 @@ function extension(pi: ExtensionAPI, agents: Agents): void {
 					systemPrompt: definition.prompt,
 				};
 				const isolate = (params.isolation ?? definition.isolation) === "worktree";
-				return launch({ agents, ctx, toolCallId, signal, onUpdate, spec, isolate, prompt: params.prompt });
+				return start({ ctx, toolCallId, signal, onUpdate, spec, isolate, prompt: params.prompt });
 			},
 		});
 
@@ -111,7 +123,7 @@ function extension(pi: ExtensionAPI, agents: Agents): void {
 				spec.cwd = join(spec.worktree.repo, relative(spec.worktree.path, spec.cwd));
 				spec.worktree = undefined;
 			}
-			return launch({ agents, ctx, toolCallId, signal, onUpdate, id, spec, prompt: params.message });
+			return start({ ctx, toolCallId, signal, onUpdate, id, spec, prompt: params.message });
 		},
 	});
 

@@ -64,7 +64,7 @@ test("an agent runs in a host of its own: its report comes back, its events and 
 		await host.request("session.prompt", { text: "Go" });
 		const ended = await host.agent("tool_execution_end");
 		await host.agent("agent_settled");
-		const { content, details, usage } = ended.result as Result;
+		const { content, details } = ended.result as Result;
 		const { id } = details;
 
 		assert.equal(ended.isError, false);
@@ -115,9 +115,8 @@ test("an agent runs in a host of its own: its report comes back, its events and 
 				},
 			],
 		);
-		assert.ok(usage && usage.output > 0);
 		assert.equal(host.requests().length, 2, "the agent's requests are its own");
-		assert.ok(state.stats.tokens.output >= usage.output, "the agent's tokens are in the session's totals");
+		await assertAllCounted(host, 1);
 
 		// Where pip puts them: the launch beside the agent's own session file.
 		const dir = join(host.agentDir, "subagents", sessionId);
@@ -460,6 +459,87 @@ test("a running agent is stopped, and says so", async () => {
 		const last = eventsOf(host, conversation).at(-1);
 		assert.ok(last?.type === "snapshot" && !last.snapshot.live && !last.snapshot.state.activity.running);
 		await assert.rejects(host.request("session.abort", { conversation }), /That subagent isn't running\./);
+	} finally {
+		await host.stop();
+	}
+});
+
+/** The tokens the assistant wrote in a conversation, by its own messages. */
+async function written(host: TestHost, conversation: ConversationId = "main"): Promise<number> {
+	const { entries } = await host.request("session.snapshot", { conversation });
+	return entries.reduce(
+		(sum, entry) =>
+			entry.type === "message" && entry.message.role === "assistant" ? sum + entry.message.usage.output : sum,
+		0,
+	);
+}
+
+/** Checks that the session counts what it wrote itself and what each of its subagents did, once. */
+async function assertAllCounted(host: TestHost, agents: number): Promise<void> {
+	const { state } = await host.request("session.snapshot", {});
+	assert.equal(state.subagents.length, agents);
+	const own = await written(host);
+	const theirs = await Promise.all(state.subagents.map(({ id }) => written(host, `agent:${id}`)));
+	assert.ok(theirs.every((tokens) => tokens > 0));
+	assert.equal(
+		state.stats.tokens.output,
+		theirs.reduce((sum, tokens) => sum + tokens, own),
+	);
+}
+
+/** Waits until a subagent of the session runs a command. */
+async function working(host: TestHost): Promise<void> {
+	const runs = (event: SessionEvent) => event.type === "agent" && event.event.type === "tool_execution_start";
+	while (!host.others.some(runs)) await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+test("what subagents used is in the session's totals once, whether or not their script was waited for", async () => {
+	const agent = (prompt: string) => `tools.agent({ description: "Work", prompt: "${prompt}" })`;
+	const host = await startHost({
+		replies: [
+			calls("codemode", { code: `await ${agent("Waited for")}` }),
+			calls("codemode", { code: `// @options: {"timeout_ms": 100}\nawait ${agent("Left behind")}` }),
+			says("It runs."),
+			says("It finished."),
+		],
+		subagents: { "Waited for": [says("One.")], "Left behind": [says("Two, and some more.")] },
+	});
+	try {
+		await host.request("session.prompt", { text: "Go" });
+		await host.agent("agent_settled");
+		// The report of the script left behind starts the next run.
+		await host.agent("agent_settled");
+		await assertAllCounted(host, 2);
+	} finally {
+		await host.stop();
+	}
+});
+
+test("what a subagent used before it was stopped, or a reload ended it, is in the session's totals", async () => {
+	const work = [calls("bash", { command: "sleep 60" })];
+	const host = await startHost({
+		replies: [
+			calls("codemode", { code: `await tools.agent({ description: "Stop", prompt: "Stop me" })` }),
+			calls("codemode", {
+				code: `background("work", () => tools.agent({ description: "Reload", prompt: "Reload me" }))`,
+			}),
+			says("It runs."),
+		],
+		subagents: { "Stop me": work, "Reload me": work },
+	});
+	try {
+		await host.request("session.prompt", { text: "Go" });
+		await working(host);
+		await host.request("session.abort", { conversation: "main" });
+		await host.until((event) => event.type === "state" && event.patch.subagents?.[0]?.status === "failed");
+		await assertAllCounted(host, 1);
+
+		host.others.length = 0;
+		await host.request("session.prompt", { text: "Go on" });
+		await host.agent("agent_settled");
+		await working(host);
+		await host.request("session.reload", {});
+		await assertAllCounted(host, 2);
 	} finally {
 		await host.stop();
 	}

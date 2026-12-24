@@ -5,7 +5,7 @@ import { realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { AgentToolResult, AgentToolUpdateCallback } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { SubagentStart } from "../../../protocol/host.ts";
 import type { SubagentRun, WireAgentEvent } from "../../../protocol/session.ts";
 import type { Agents } from "./agents.ts";
@@ -24,6 +24,7 @@ const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "ma
 
 /** One run of an agent, for `launch`. */
 export interface Launch {
+	pi: ExtensionAPI;
 	agents: Agents;
 	ctx: ExtensionContext;
 	toolCallId: string;
@@ -106,6 +107,8 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 		totalTokens: 0,
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 	};
+	/** The model that answers, as its latest message names it. */
+	let answering: Pick<AssistantMessage, "provider" | "model"> | undefined;
 	let lastText = "";
 	// Of the latest assistant message only: a later success clears an earlier failed attempt.
 	let error: string | undefined;
@@ -113,6 +116,7 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 		if (event.type === "message_end" && event.message.role === "assistant") {
 			const message = event.message as AssistantMessage;
 			add(usage, message.usage);
+			answering = { provider: message.provider, model: message.responseModel ?? message.model };
 			run.cost += message.usage.cost.total;
 			const failed = message.stopReason === "error" || message.stopReason === "aborted";
 			error = failed ? message.errorMessage || message.stopReason : undefined;
@@ -160,6 +164,9 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 	};
 	update(true);
 	const ending = await agents.run(agent, start, signal, onEvent);
+	// An entry of its own, not the result's `usage`: pi counts that only while the call that made this one is waited
+	// for, and a codemode script that went to the background, or was stopped, no longer is.
+	if (answering) args.pi.appendUsage({ kind: "subagent", ...answering, usage, note: spec.agentType });
 	if (ending.stopped || signal?.aborted) error = STOPPED;
 	else if (!ending.finished) error = `exit ${ending.code}: ${ending.stderr.trim().split("\n").pop()?.slice(-300)}`;
 
@@ -172,7 +179,7 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 		const partial = lastText && `(partial output before the failure)\n${head(lastText, RESULT_CAP)}`;
 		const body = [partial, note].filter(Boolean).join("\n\n");
 		const text = `Agent ${id} (${spec.description}) failed: ${error}${body ? `\n\n${body}` : ""}\n\n[${stats(run)}. Resume it with send_message({to: "${id}"}).]`;
-		return { content: [{ type: "text", text }], details: run, usage, isError: true };
+		return { content: [{ type: "text", text }], details: run, isError: true };
 	}
 	let text = lastText || "(the agent finished without a final message)";
 	if (note) text += `\n\n${note}`;
@@ -185,6 +192,5 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 			},
 		],
 		details: run,
-		usage,
 	};
 }
