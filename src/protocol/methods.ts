@@ -434,6 +434,8 @@ export interface ServerMethods {
 	"pty.list": { params: { session: string }; result: PtyInfo[] };
 	/** Follow a pty's output; answers what it wrote so far. */
 	"pty.attach": { params: { id: string }; result: { data: string; exited: number | undefined } };
+	/** The page took so many more characters of `pty.data`, over all terminals: their programs wait for one far behind. */
+	"pty.taken": { params: { chars: number }; result: null };
 	"pty.write": { params: { id: string; data: string }; result: null };
 	"pty.resize": { params: { id: string; cols: number; rows: number }; result: null };
 	"pty.close": { params: { id: string }; result: null };

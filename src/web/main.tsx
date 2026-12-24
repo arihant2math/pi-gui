@@ -11,11 +11,13 @@ import { historyRouter } from "./app/router.ts";
 import { World } from "./app/world.tsx";
 import { StartIntro } from "./intro/start-intro.tsx";
 import { armPing } from "./kit/ping.ts";
+import { tellTakenOutput } from "./terminal/taken-output.ts";
 import { connect } from "./transport/socket.ts";
 
 const connection = connect(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
 const router = historyRouter();
 startHostBridge(router);
+tellTakenOutput(connection);
 armPing();
 
 createRoot(document.getElementById("root")!).render(

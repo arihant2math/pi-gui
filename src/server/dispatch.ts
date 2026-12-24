@@ -60,6 +60,7 @@ const failed: Record<keyof ServerMethods, `Couldn't ${string}.`> = {
 	"pty.open": "Couldn't start a terminal.",
 	"pty.list": "Couldn't list the terminals.",
 	"pty.attach": "Couldn't open the terminal.",
+	"pty.taken": "Couldn't go on with the terminal.",
 	"pty.write": "Couldn't type into the terminal.",
 	"pty.resize": "Couldn't resize the terminal.",
 	"pty.close": "Couldn't close the terminal.",

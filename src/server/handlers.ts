@@ -233,6 +233,10 @@ export function handlers({
 			ptys.open(folder(cwd), count(cols, "width"), count(rows, "height"), optionalText(session, "session")),
 		"pty.list": ({ session }) => ptys.list(text(session, "session")),
 		"pty.attach": ({ id }, page) => ptys.attach(page, text(id, "terminal")),
+		"pty.taken": ({ chars }, page) => {
+			ptys.taken(page, count(chars, "length"));
+			return null;
+		},
 		"pty.write": ({ id, data }) => {
 			ptys.write(text(id, "terminal"), text(data, "input"));
 			return null;

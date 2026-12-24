@@ -1,4 +1,6 @@
-// Terminals: the person's login shell on a pty, with its recent output kept so a page can pick it up again.
+// Terminals: the person's login shell on a pty, with its recent output kept so a page can pick it up again. A program
+// that writes faster than the pages take it waits, as it does for any terminal: a pty that isn't read fills up, and
+// writing to it blocks. Otherwise its output would queue up before all else a page is sent, its end after Ctrl+C too.
 
 import { randomUUID } from "node:crypto";
 import { userInfo } from "node:os";
@@ -20,11 +22,31 @@ interface Terminal {
 
 const keptOutput = 256 * 1024;
 
+/** How far a page has come with the output it is sent. */
+interface Reader {
+	/**
+	 * Characters sent that it hasn't said it took. What the socket has yet to send wouldn't do: the system and the
+	 * browser hold megabytes more.
+	 */
+	behind: number;
+	/** Runs while the page is too far behind, from when it last took something. */
+	patience: NodeJS.Timeout | undefined;
+	/** It took nothing for so long that no program waits for it, until it takes something again. */
+	asleep: boolean;
+}
+
+/** The output a page may be behind before the programs it follows wait, in characters: a moment's drawing. */
+const mostBehind = 256 * 1024;
+
+/** How long a program waits for a page that takes nothing (one the browser froze), in milliseconds. */
+const patience = 10_000;
+
 /** Every terminal the pages opened. They outlive a page, so a reload finds them again. */
 export class Ptys {
 	private readonly env: NodeJS.ProcessEnv;
 	private readonly changed: (session: string) => void;
 	private readonly terminals = new Map<string, Terminal>();
+	private readonly readers = new Map<Page, Reader>();
 
 	/**
 	 * `env` is what the shells start with; as login shells they read the person's profile on top of it. `changed`
@@ -47,7 +69,11 @@ export class Ptys {
 		this.terminals.set(id, terminal);
 		pty.onData((data) => {
 			terminal.output = (terminal.output + data).slice(-keptOutput);
-			for (const page of terminal.pages) page.send(push("pty.data", { id, data }));
+			for (const page of terminal.pages) {
+				page.send(push("pty.data", { id, data }));
+				this.sent(page, data.length);
+			}
+			if (this.waits(terminal)) pty.pause();
 		});
 		pty.onExit(({ exitCode }) => {
 			terminal.exited = exitCode;
@@ -69,6 +95,18 @@ export class Ptys {
 		const terminal = this.get(id);
 		terminal.pages.add(page);
 		return { data: terminal.output, exited: terminal.exited };
+	}
+
+	/** A page took so many more characters of output: programs that waited for it may go on. */
+	taken(page: Page, chars: number): void {
+		const reader = this.readers.get(page);
+		if (!reader) return;
+		reader.behind = Math.max(0, reader.behind - chars);
+		reader.asleep = false;
+		clearTimeout(reader.patience);
+		reader.patience = undefined;
+		this.sent(page, 0);
+		this.goOn();
 	}
 
 	/** Type into a terminal. */
@@ -95,6 +133,9 @@ export class Ptys {
 	/** A page is gone: it follows no terminal any more. */
 	drop(page: Page): void {
 		for (const terminal of this.terminals.values()) terminal.pages.delete(page);
+		clearTimeout(this.readers.get(page)?.patience);
+		this.readers.delete(page);
+		this.goOn();
 	}
 
 	/** End a session's terminals: the session is gone. */
@@ -105,6 +146,31 @@ export class Ptys {
 	/** End every terminal. */
 	closeAll(): void {
 		for (const id of [...this.terminals.keys()]) this.close(id);
+	}
+
+	/** Count what a page was sent, and once it is too far behind, how long it takes nothing. */
+	private sent(page: Page, chars: number): void {
+		const reader = this.readers.get(page) ?? { behind: 0, patience: undefined, asleep: false };
+		this.readers.set(page, reader);
+		reader.behind += chars;
+		if (reader.behind <= mostBehind || reader.asleep) return;
+		reader.patience ??= setTimeout(() => {
+			reader.asleep = true;
+			this.goOn();
+		}, patience);
+	}
+
+	/** Whether a terminal's program waits: a page that follows it is too far behind, and awake. */
+	private waits(terminal: Terminal): boolean {
+		return [...terminal.pages].some((page) => {
+			const reader = this.readers.get(page);
+			return reader !== undefined && reader.behind > mostBehind && !reader.asleep;
+		});
+	}
+
+	/** Read on from every terminal whose program needn't wait any more. */
+	private goOn(): void {
+		for (const terminal of this.terminals.values()) if (!this.waits(terminal)) terminal.pty.resume();
 	}
 
 	private get(id: string): Terminal {
