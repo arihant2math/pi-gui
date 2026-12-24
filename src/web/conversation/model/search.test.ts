@@ -75,6 +75,49 @@ test("a call's output matches as it is shown, without its colours", () => {
 	assert.deepEqual(matchingRows([row], "[31m"), []);
 });
 
+test("an answer matches by the words its Markdown shows, not by its marks", () => {
+	const markdown = [
+		"Alpha **beta** gamma *delta*. Use `total` here, see [the docs](https://example.com/hidden) for",
+		"more. \\*Escaped\\* and ~~old~~ words.",
+		"",
+		"1. First **step**",
+		"2. Second step",
+		"",
+		"| Name | Price |",
+		"| --- | --- |",
+		"| Cart `a` | 12 |",
+		"",
+		"```ts",
+		"const **raw** = `kept`;",
+		"```",
+		"",
+		"<details><summary>More</summary>Inside <b>the</b> fold</details>",
+	].join("\n");
+	const answer: Row = { kind: "answer", key: "a", text: markdown, at: 1, writing: false, final: true, calls: [] };
+	const summary: Row = {
+		kind: "marker",
+		key: "m",
+		marker: { type: "branch", summary: "Read **the** cart.\n\n<read-files>\nsrc/__init__.py\n</read-files>" },
+	};
+	const custom: Row = {
+		kind: "custom",
+		key: "c",
+		customType: "x",
+		text: "A **bold** word",
+		images: [],
+		details: null,
+	};
+	const finds = (query: string) => matchingRows([answer, summary, custom], query);
+	const shown = ["beta gamma", "gamma delta.", "Use total here", "see the docs for more", "*Escaped* and old words"];
+	shown.push("1. First step", "2. Second", "Cart a", "const **raw** = `kept`;", "Inside the fold");
+	for (const query of shown) assert.deepEqual(finds(query), ["a"], query);
+	assert.deepEqual(finds("read the cart"), ["m"]);
+	assert.deepEqual(finds("src/__init__.py"), ["m"]);
+	assert.deepEqual(finds("a bold word"), ["c"]);
+	for (const query of ["**beta", "`total", "example.com/hidden", "here,see", "price cart"])
+		assert.deepEqual(finds(query), [], query);
+});
+
 test("an empty query matches nothing", () => {
 	assert.deepEqual(matchingRows(rows, ""), []);
 	assert.deepEqual(matchingRows(rows, "  "), []);
