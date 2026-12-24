@@ -1,4 +1,5 @@
-// What the host writes and watches outside the session's own file: exports, and the folder's git branch.
+// What the host writes and watches outside the session's own file: exports, the folder's git branch, and a folder
+// that is gone.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -43,6 +44,28 @@ test("a field of the state that loses its value is named, since JSON would drop 
 		const event = await host.until((each) => each.type === "state" && each.cleared.includes("gitBranch"));
 		assert.deepEqual(JSON.parse(JSON.stringify(event)), { ...event, patch: {} });
 		assert.equal((await host.request("session.snapshot", {})).state.gitBranch, undefined);
+	} finally {
+		await host.stop();
+	}
+});
+
+test("a session whose folder is gone says so before anything runs, and is still listed under that folder", async () => {
+	const timestamp = new Date().toISOString();
+	const at = (cwd: string) => join(cwd, "session.jsonl");
+	const host = await startHost({
+		prepare: ({ cwd }) => {
+			const header = { type: "session", version: 3, id: "old", timestamp, cwd: join(cwd, "old-shop") };
+			writeFileSync(at(cwd), `${JSON.stringify(header)}\n`);
+		},
+		start: (cwd) => ({ kind: "open", file: at(cwd) }),
+	});
+	try {
+		const gone = join(host.cwd, "old-shop");
+		const { cwd, state } = await host.request("session.snapshot", {});
+		assert.equal(cwd, realpathSync(host.cwd));
+		assert.equal(state.diagnostics[0]?.level, "error");
+		assert.ok(state.diagnostics[0].message.includes(`${gone}. The agent works in ${cwd} instead`));
+		assert.equal(host.summaries.find((each) => each.cwd !== undefined)?.cwd, gone);
 	} finally {
 		await host.stop();
 	}

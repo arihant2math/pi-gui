@@ -73,6 +73,9 @@ const answering = new AsyncLocalStorage<number>();
 const WRITTEN_ELSEWHERE =
 	"This session is also open somewhere else: in pi in a terminal, or in another pi-gui. Each writes to the same file without seeing what the other adds, so the conversation can split in two. Close it in one of them.";
 
+const folderGone = (folder: string, instead: string) =>
+	`This session's folder no longer exists: ${folder}. The agent works in ${instead} instead.`;
+
 /** Messages that were queued: pi's two queues as texts. */
 type Queue = SessionState["queue"];
 
@@ -151,6 +154,11 @@ export class Host implements HostContext {
 			await this.bind();
 			this.pushSnapshot();
 		});
+		// Said first and as an error: whatever the agent does next, it does in a folder the person didn't choose.
+		const recorded = this.session.sessionManager.getHeader()?.cwd;
+		if (start.kind === "open" && recorded && !existsSync(recorded)) {
+			this.diagnose([{ level: "error", message: folderGone(recorded, this.runtime.cwd), detail: undefined }]);
+		}
 		await this.bind();
 		this.ready = true;
 		this.send({ type: "ready", session: this.sessionId, file: this.file, cwd: this.runtime.cwd });
@@ -693,7 +701,8 @@ export class Host implements HostContext {
 		if (!equal(summary, this.reported)) {
 			const header = session.sessionManager.getHeader();
 			const first = this.file !== this.reported.file && {
-				cwd: this.runtime.cwd,
+				// The folder its file names, also where that is gone and the session runs in another: the row stays put.
+				cwd: header?.cwd || this.runtime.cwd,
 				createdAt: header ? Date.parse(header.timestamp) : Date.now(),
 				parentFile: header?.parentSession,
 				firstMessage: session.getUserMessagesForForking()[0]?.text,

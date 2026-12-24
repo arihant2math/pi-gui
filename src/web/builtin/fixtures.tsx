@@ -41,10 +41,14 @@ function Notices() {
 				{ label: "Open", href: "https://pi.dev/session/#4f2a9c" },
 			],
 		});
-		notify("warning", "2 things went wrong as the session started", {
-			detail:
-				"The model claude-opus-5-5 isn't available any more. Continuing with claude-sonnet-5.\n\nFailed to load extension \"/Users/ann/.pi/agent/extensions/notes.ts\": Unexpected token\nSyntaxError: Unexpected token '}'\n    at compile (node:internal/modules:412:18)",
-		});
+		notify(
+			"error",
+			'Failed to load extension "/Users/ann/.pi/agent/extensions/notes.ts": Unexpected token (and 1 more)',
+			{
+				detail:
+					"The model claude-opus-5-5 isn't available any more. Continuing with claude-sonnet-5.\n\nFailed to load extension \"/Users/ann/.pi/agent/extensions/notes.ts\": Unexpected token\nSyntaxError: Unexpected token '}'\n    at compile (node:internal/modules:412:18)",
+			},
+		);
 	}, []);
 	return null;
 }

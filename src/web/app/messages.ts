@@ -10,7 +10,7 @@ export const messages = {
 	attention: { waiting: "Waiting for you", finished: "Finished", failed: "Stopped with an error" },
 	finishedAway: "A run ended while you were away.",
 	notifyMe: "Notify me next time",
-	startupProblems: (count: number) => `${count} things went wrong as the session started`,
+	startupProblems: (worst: string, others: number) => `${worst} (and ${others} more)`,
 	rail: "Projects and sessions",
 	openRail: "Open sidebar",
 	resizeRail: "Resize sidebar",

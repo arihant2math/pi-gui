@@ -92,12 +92,13 @@ function useSessionFolder(route: Route): string | undefined {
 	const index = useSessionIndex();
 	const open = useOpenSessions();
 	const session = route.screen === "session" ? route.session : undefined;
-	// A session without a file yet is in no list: the page's own open of it knows its folder.
+	// The page's own open of it comes first: a session without a file yet is in no list, and one whose folder is gone
+	// is listed under that folder but works in another.
 	const opened = useSyncExternalStore(open.subscribe, () =>
 		session === undefined ? undefined : open.read(session)?.cwd,
 	);
 	const listed = index.kind === "ready" ? index.sessions.find((each) => each.id === session)?.cwd : undefined;
-	return (listed ?? opened)?.split("/").findLast((part) => part !== "");
+	return (opened ?? listed)?.split("/").findLast((part) => part !== "");
 }
 
 /** The screen's name: a session's name as the list has it, else its first message. */

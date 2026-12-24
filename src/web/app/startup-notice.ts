@@ -27,11 +27,14 @@ export function useStartupNotice(session: string): void {
 	);
 	useEffect(() => {
 		const fresh = (diagnostics ?? []).filter((each) => !said.has(`${session}\n${each.message}`));
-		const first = fresh[0];
-		if (first === undefined) return;
+		// The worst is named and the others are counted, so that none hides that the session's folder is gone.
+		const [worst] = fresh.toSorted((a, b) => WORST.indexOf(b.level) - WORST.indexOf(a.level));
+		if (worst === undefined) return;
 		for (const each of fresh) said.add(`${session}\n${each.message}`);
-		const level = WORST[Math.max(...fresh.map((each) => WORST.indexOf(each.level)))] ?? "info";
-		if (fresh.length === 1) notify(level, first.message, { detail: first.detail });
-		else notify(level, messages.startupProblems(fresh.length), { detail: fresh.map(lines).join("\n\n") });
+		if (fresh.length === 1) notify(worst.level, worst.message, { detail: worst.detail });
+		else {
+			const text = messages.startupProblems(worst.message, fresh.length - 1);
+			notify(worst.level, text, { detail: fresh.map(lines).join("\n\n") });
+		}
 	}, [session, diagnostics]);
 }
