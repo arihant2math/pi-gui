@@ -30,10 +30,14 @@
 	box-shadow: var(--semantic-shadow-popup);
 }
 
-/* An agent's `notify` may be a list, and a detail a stack: the lines as they are, scrolling past a few of them. */
+/*
+ * An agent's `notify` may be a list, an extension's error long, and a detail a stack: the lines as they are, scrolling
+ * past a few of them, fewer in a low window (a phone on its side), so that the × stays in it over words and detail.
+ */
 .title,
+.trigger,
 .detail {
-	max-block-size: 12lh;
+	max-block-size: min(12lh, 40dvh);
 	overflow-y: auto;
 	white-space: pre-wrap;
 }

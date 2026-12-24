@@ -65,7 +65,7 @@ function NoticeView({ notice }: { notice: NoticeItem }) {
 			{detail === undefined ? (
 				<Notice.Title className={styles.title}>{notice.text}</Notice.Title>
 			) : (
-				<Notice.Trigger>{notice.text}</Notice.Trigger>
+				<Notice.Trigger className={styles.trigger}>{notice.text}</Notice.Trigger>
 			)}
 			{actions === undefined ? null : (
 				<Notice.Actions>
