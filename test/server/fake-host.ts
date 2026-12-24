@@ -21,6 +21,7 @@ process.on("message", async (message: ToHost) => {
 	if (message.type === "start") {
 		const { start } = message;
 		if (start.kind === "open") snapshot = await readSnapshot(start.file);
+		else if (start.kind === "import") snapshot = await readSnapshot(start.path);
 		else if (start.kind === "fork") {
 			const source = await readSnapshot(start.file);
 			snapshot = { ...source, sessionId: `${source.sessionId}-fork`, file: undefined };

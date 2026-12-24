@@ -64,7 +64,10 @@ function importPage(world: SessionWorld, cwd: string) {
 			server
 				.call("sessions.import", { path })
 				.then(
-					({ session }) => router.go(hrefOf({ screen: "session", session })),
+					({ session, imported }) => {
+						if (!imported) notify("info", messages.importedBefore);
+						router.go(hrefOf({ screen: "session", session }));
+					},
 					// The server's words say what couldn't be done and why.
 					(error) => notify("error", errorText(error)),
 				)

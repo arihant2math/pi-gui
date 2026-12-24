@@ -144,9 +144,7 @@ export function handlers({
 			await index.refresh(row.file);
 			return null;
 		},
-		"sessions.import": async ({ path, cwd }) => ({
-			session: await hosts.import(text(path, "file"), optionalText(cwd, "folder")),
-		}),
+		"sessions.import": ({ path, cwd }) => hosts.import(text(path, "file"), optionalText(cwd, "folder")),
 		"sessions.stop": async ({ session }) => {
 			await hosts.stop(text(session, "session"));
 			return null;

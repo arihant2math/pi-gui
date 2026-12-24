@@ -1,6 +1,7 @@
 // The hosts of the open sessions: at most one per session file, started when a page opens the session, stopped when
 // the host says it has nothing left to do. Pages follow a session through its host.
 
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { readSnapshot } from "../host/snapshot.ts";
 import type { ForkStart, HostStart } from "../protocol/host.ts";
@@ -82,10 +83,27 @@ export class Hosts {
 		return host.ask("session.snapshot", { session: await this.ready(host) });
 	}
 
-	/** Bring a session file from elsewhere into pi's sessions. */
-	async import(path: string, cwd: string | undefined): Promise<string> {
-		const host = this.start({ kind: "import", path, cwd }, cwd ?? readHeader(path)?.info.cwd ?? homedir());
-		return this.ready(host);
+	/**
+	 * Bring a session file from elsewhere into pi's sessions. One whose session is here already is left out: pi would
+	 * copy it under the same id, and the older copy could open in the session's place.
+	 */
+	async import(path: string, cwd: string | undefined): Promise<{ session: string; imported: boolean }> {
+		const header = readHeader(path)?.info;
+		if (header) {
+			const host = this.find(header.id);
+			// It may still be on its way in, from another page.
+			if (host) return { session: await host.ready, imported: false };
+			const row = this.index.get(header.id);
+			if (row && existsSync(row.file)) return { session: header.id, imported: false };
+		}
+		const host = this.start({ kind: "import", path, cwd }, cwd ?? header?.cwd ?? homedir());
+		// Known from the start, so that a second import, or a page that sees its row early, finds this host.
+		host.session = header?.id;
+		host.ready.then(
+			() => this.pushSnapshot(host),
+			() => {},
+		);
+		return { session: await this.ready(host), imported: true };
 	}
 
 	/** Stop following a session for a page. */
@@ -213,7 +231,9 @@ export class Hosts {
 		await this.open(page, session).catch(() => page.send(push("session.closed", { error: undefined }, session)));
 	}
 
+	/** Send the live snapshot to the pages that followed the host before it was ready. */
 	private async pushSnapshot(host: Host): Promise<void> {
+		if (host.followers.size === 0) return;
 		const response = await host.request("session.snapshot", { session: await host.ready });
 		if (!response.ok) return;
 		const snapshot = response.result;

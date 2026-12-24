@@ -350,7 +350,8 @@ export interface ServerMethods {
 	/** Put a session away as done for now, or bring it back. */
 	"sessions.settle": { params: { session: string; settled: boolean }; result: null };
 	"sessions.delete": { params: { session: string }; result: null };
-	"sessions.import": { params: { path: string; cwd?: string }; result: { session: string } };
+	/** Copy a session's file into pi's sessions. `imported` is false when that session was here already. */
+	"sessions.import": { params: { path: string; cwd?: string }; result: { session: string; imported: boolean } };
 	/** End a session's host now, as pi's `/quit` ends pi; the session's file stays. */
 	"sessions.stop": { params: { session: string }; result: null };
 

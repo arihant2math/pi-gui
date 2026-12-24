@@ -69,6 +69,7 @@ export const messages = {
 	importHint: "to go into the folder",
 	importNothing: "No .jsonl files here.",
 	importing: "Importing…",
+	importedBefore: "This session is already here, so nothing was imported.",
 
 	share: "Share session as a private gist",
 	shareSlash: "Share the session as a private GitHub gist",

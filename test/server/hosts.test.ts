@@ -1,8 +1,9 @@
 // The host supervisor against a fake host: opening, relaying, pushes, an idle host, replacement, an unexpected exit,
-// creation, deletion.
+// creation, import, deletion.
 
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { type Client, type Harness, start, writeSession } from "./harness.ts";
 
@@ -110,6 +111,28 @@ test("sessions.create starts a host in the folder and answers its live snapshot"
 	assert.deepEqual(await page.call("session.systemPrompt", { session: snapshot.sessionId }), {
 		text: "said by the fake host",
 	});
+});
+
+test("sessions.import answers the session that is here, open or not, and starts no host for its copy", async () => {
+	const copy = join(server.workDir, "copy.jsonl");
+	copyFileSync(files.one as string, copy);
+	assert.deepEqual(await page.call("sessions.import", { path: copy }), { session: "one", imported: false });
+	await assert.rejects(page.call("session.systemPrompt", { session: "one" }), /That session isn't open/);
+	await open("one");
+	assert.deepEqual(await page.call("sessions.import", { path: copy }), { session: "one", imported: false });
+});
+
+test("a session imported twice at once comes in once", async () => {
+	const elsewhere = writeSession(server.workDir, {
+		id: "four",
+		cwd: "/projects/kernel",
+		turns: [["Hello", "Hello."]],
+	});
+	const both = [1, 2].map(() => page.call("sessions.import", { path: elsewhere }));
+	assert.deepEqual(await Promise.all(both), [
+		{ session: "four", imported: true },
+		{ session: "four", imported: false },
+	]);
 });
 
 test("sessions.delete stops the session's host, then removes its file", async () => {
