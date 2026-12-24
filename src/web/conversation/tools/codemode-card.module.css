@@ -5,6 +5,6 @@
 
 .showInKernel {
 	align-self: flex-start;
-	margin-inline-start: calc(-1 * var(--semantic-dimension-space-control-padding-inline-small));
+	margin-inline-start: calc(-1 * var(--semantic-dimension-space-control-padding-inline-x-small));
 	font: var(--semantic-typography-ui-tertiary);
 }
