@@ -1,6 +1,8 @@
 // A terminal: what is typed runs in a shell, and a page that attaches later is shown what was already written.
 
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Page } from "../../src/server/page.ts";
 import { Ptys } from "../../src/server/ptys.ts";
@@ -110,4 +112,29 @@ test("a program that floods waits for the page that follows it, not for one asle
 	ptys.write(id, "echo back-$((6*7))\r");
 	await written();
 	assert.match(tail, /back-42/, "Ctrl+C ends it");
+});
+
+test("a full-screen program that wrote more than is kept draws its screen again for a page that attaches", async () => {
+	const page = await server.connect();
+	const { id } = await page.call("pty.open", { cwd: server.workDir, cols: 80, rows: 24 });
+	await page.call("pty.attach", { id });
+	// It writes in two halves: it would wait for a page that is sent all of it and says it took nothing.
+	const program = `const out = process.stdout;
+		process.stdin.setRawMode(true);
+		out.on("resize", () => out.write("rows=" + out.rows + ";"));
+		out.write("\\x1b[?1049h" + "x".repeat(150000) + "◐");
+		process.stdin.once("data", () => out.write("x".repeat(150000) + "●"));`;
+	await writeFile(join(server.workDir, "tui.cjs"), program);
+	await page.call("pty.write", { id, data: `"${process.execPath}" tui.cjs\r` });
+	await page.pushed("pty.data", ({ data }) => data.id === id && data.data.includes("◐"));
+	await page.call("pty.taken", { chars: 200_000 });
+	await page.call("pty.write", { id, data: "\r" });
+	await page.pushed("pty.data", ({ data }) => data.id === id && data.data.includes("●"));
+
+	const late = await server.connect();
+	const { data } = await late.call("pty.attach", { id });
+	assert.match(data, /tui\.cjs[\s\S]*\x1b\[\?1049hx+◐x+●$/, "the shell's screen is kept too");
+	await late.call("pty.resize", { id, cols: 80, rows: 24 });
+	await late.pushed("pty.data", ({ data }) => data.id === id && data.data.includes("rows=24;"));
+	await page.call("pty.close", { id });
 });

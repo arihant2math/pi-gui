@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { userInfo } from "node:os";
 import { type IPty, spawn } from "node-pty";
 import type { PtyInfo } from "../protocol/methods.ts";
+import { KeptOutput } from "./kept-output.ts";
 import { type Page, push } from "./page.ts";
 
 interface Terminal {
@@ -14,13 +15,20 @@ interface Terminal {
 	session: string | undefined;
 	number: number;
 	cwd: string;
-	/** The newest output, at most `keptOutput` characters of it. */
-	output: string;
+	output: KeptOutput;
+	/** A page attached to a full-screen program whose screen is not all in `output`: it is to draw it again. */
+	redraw: boolean;
+	/** Gives the terminal its size back, while it has another one for that. */
+	restore: NodeJS.Timeout | undefined;
 	exited: number | undefined;
 	pages: Set<Page>;
 }
 
-const keptOutput = 256 * 1024;
+/**
+ * How long a full-screen program has the other size that makes it draw again. One that looks at its size only after it
+ * is back sees no change and draws nothing, and on a busy machine, or between two slow frames, that takes some 100 ms.
+ */
+const redrawMs = 500;
 
 /** How far a page has come with the output it is sent. */
 interface Reader {
@@ -65,10 +73,20 @@ export class Ptys {
 		const taken = new Set(this.list(session).map((each) => each.number));
 		let number = 1;
 		while (taken.has(number)) number++;
-		const terminal: Terminal = { pty, session, number, cwd, output: "", exited: undefined, pages: new Set() };
+		const terminal: Terminal = {
+			pty,
+			session,
+			number,
+			cwd,
+			output: new KeptOutput(),
+			redraw: false,
+			restore: undefined,
+			exited: undefined,
+			pages: new Set(),
+		};
 		this.terminals.set(id, terminal);
 		pty.onData((data) => {
-			terminal.output = (terminal.output + data).slice(-keptOutput);
+			terminal.output.add(data);
 			for (const page of terminal.pages) {
 				page.send(push("pty.data", { id, data }));
 				this.sent(page, data.length);
@@ -94,7 +112,8 @@ export class Ptys {
 	attach(page: Page, id: string): { data: string; exited: number | undefined } {
 		const terminal = this.get(id);
 		terminal.pages.add(page);
-		return { data: terminal.output, exited: terminal.exited };
+		terminal.redraw = terminal.output.screenCut;
+		return { data: terminal.output.read(), exited: terminal.exited };
 	}
 
 	/** A page took so many more characters of output: programs that waited for it may go on. */
@@ -115,10 +134,25 @@ export class Ptys {
 		if (terminal.exited === undefined) terminal.pty.write(data);
 	}
 
-	/** Tell a terminal its size. */
+	/** Tell a terminal its size, as a page also does once it has attached. */
 	resize(id: string, cols: number, rows: number): void {
 		const terminal = this.get(id);
-		if (terminal.exited === undefined) terminal.pty.resize(cols, rows);
+		if (terminal.exited !== undefined) return;
+		const { pty, redraw, restore } = terminal;
+		terminal.redraw = false;
+		// Another page asks for the size that is about to come back: sooner, the program could miss the change.
+		if (restore && pty.cols === cols && pty.rows === rows - 1) return;
+		clearTimeout(restore);
+		terminal.restore = undefined;
+		// A full-screen program writes only what changes on its screen, and all of it when its size changes: with the
+		// size it has already, it gets another one for a moment.
+		if (redraw && pty.cols === cols && pty.rows === rows && rows > 1) {
+			pty.resize(cols, rows - 1);
+			terminal.restore = setTimeout(() => {
+				terminal.restore = undefined;
+				if (terminal.exited === undefined && this.terminals.has(id)) pty.resize(cols, rows);
+			}, redrawMs);
+		} else pty.resize(cols, rows);
 	}
 
 	/** End a terminal and forget it. */
