@@ -1,13 +1,14 @@
 // A labelled code block in a tool's step (a command's terminal, an edit's changes, a write's content, an error).
 // A long line wraps at every width (`code-block.module.css`): nothing scrolls sideways, on a phone neither. A closed
-// block draws only its first or last lines (a 2,000-line diff draws 12).
+// block draws only its first or last lines (a 2,000-line diff draws 12), and is no higher than as many unwrapped ones
+// (minified JSON is one line of a thousand rows).
 // From Pi Roam's plugins/tools/code-block.tsx, without its links to files (plain code is plain, a diff's numbers are
 // text).
 
 import { ExpandLessIcon } from "@earendil-works/elanor-icons-react/expand-less";
 import { ExpandMoreIcon } from "@earendil-works/elanor-icons-react/expand-more";
 import { Button, CodeSnippet, CopyButton } from "@earendil-works/elanor-react";
-import { useMemo, useState } from "react";
+import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CodeText } from "../../kit/code/code-lines.ts";
 import styles from "./code-block.module.css";
 import { type DiffForm, DiffLines } from "./diff-lines.tsx";
@@ -34,7 +35,7 @@ export type CodeBlockProps = {
 /** The language a prompt line is colored in: a command is a shell's. */
 const SHELL = "bash";
 
-/** The lines a closed block shows at most: a command's last ten, else the first twelve. */
+/** The lines a closed block shows at most (a wrapped one counts by its rows): a command's last ten, else twelve. */
 const SHOWN = { start: 12, end: 10 } as const;
 
 /** `props`' block. */
@@ -43,12 +44,14 @@ export function CodeBlock(props: CodeBlockProps) {
 	const lines = useMemo(() => linesOf(code), [code]);
 	const [open, setOpen] = useState(false);
 	const shown = SHOWN[keep];
-	const cut = lines.length > shown;
 	const drawn = useMemo(
-		() => (open || !cut ? lines : keep === "start" ? lines.slice(0, shown) : lines.slice(-shown)),
-		[open, cut, lines, keep, shown],
+		() => (open ? lines : keep === "start" ? lines.slice(0, shown) : lines.slice(-shown)),
+		[open, lines, keep, shown],
 	);
 	const drawnCode = useMemo(() => drawn.join("\n"), [drawn]);
+	const rows = useRef<HTMLSpanElement>(null);
+	const higher = useHigherThan(rows, shown);
+	const cut = lines.length > shown || higher;
 	return (
 		<section
 			className={styles.section}
@@ -74,11 +77,13 @@ export function CodeBlock(props: CodeBlockProps) {
 					</span>
 				)}
 				<span className={styles.lines} data-tools-code-lines="">
-					{diff === undefined ? (
-						<CodeText code={drawnCode} language={language} />
-					) : (
-						<DiffLines lines={drawn} form={diff} language={language} />
-					)}
+					<span ref={rows} className={styles.rows}>
+						{diff === undefined ? (
+							<CodeText code={drawnCode} language={language} />
+						) : (
+							<DiffLines lines={drawn} form={diff} language={language} />
+						)}
+					</span>
 				</span>
 			</CodeSnippet>
 			{cut ? (
@@ -91,14 +96,33 @@ export function CodeBlock(props: CodeBlockProps) {
 					onClick={() => setOpen(!open)}
 				>
 					{open
-						? keep === "end"
-							? messages.showLastLines(shown)
-							: messages.showFirstLines(shown)
+						? lines.length <= shown
+							? messages.showLess
+							: keep === "end"
+								? messages.showLastLines(shown)
+								: messages.showFirstLines(shown)
 						: messages.showAllLines(lines.length)}
 				</Button>
 			) : null}
 		</section>
 	);
+}
+
+/** Whether the code in `inside` is higher than `count` lines of it, wrapped as it is now. */
+function useHigherThan(inside: RefObject<HTMLElement | null>, count: number): boolean {
+	const [higher, setHigher] = useState(false);
+	useLayoutEffect(() => {
+		const element = inside.current;
+		if (element === null) return;
+		// Half a line more, as a line's height is rounded where it is drawn.
+		const measure = () =>
+			setHigher(element.offsetHeight > (count + 0.5) * Number.parseFloat(getComputedStyle(element).lineHeight));
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [inside, count]);
+	return higher;
 }
 
 /**

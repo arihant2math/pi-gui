@@ -2,10 +2,10 @@
  * A labelled block of code in a tool's step: the label's row with the copy button at its end; the code's lines in the
  * code's font, so `lh` is a line of code, wrapped where too long at every width (a sideways scroll hides their ends,
  * on a phone most of them); closed, its first 12 lines with their end faded, or its last 10 with their start faded (a
- * command's prompt line above them, never cut); a failure's error with its label in the negative colour and its code
- * on the negative fill, as Elanor's negative notice; a diff's lines on the positive and negative fills, across the
- * block. Elanor's tokens only. From Pi Roam's plugins/tools/code-block.module.css, without its links' looks; the lines
- * under a block are `detail-parts.module.css`'s.
+ * command's prompt line above them, never cut), a wrapped line counted by its rows; a failure's error with its label in
+ * the negative colour and its code on the negative fill, as Elanor's negative notice; a diff's lines on the positive
+ * and negative fills, across the block. Elanor's tokens only. From Pi Roam's plugins/tools/code-block.module.css,
+ * without its links' looks; the lines under a block are `detail-parts.module.css`'s.
  */
 
 .section {
@@ -54,6 +54,25 @@
 .lines {
 	display: block;
 	min-inline-size: 100%;
+}
+
+/* Closed, no higher than its 12 or 10 lines unwrapped (`SHOWN` in `code-block.tsx`), over the end a cut keeps. */
+.snippet:not([data-tools-code-state="open"]) .lines {
+	display: flex;
+	flex-direction: column;
+	max-block-size: 12lh;
+	overflow: clip;
+}
+
+.snippet[data-keep="end"]:not([data-tools-code-state="open"]) .lines {
+	max-block-size: 10lh;
+	justify-content: flex-end;
+}
+
+/* The code whole, however much of it `.lines` shows: what is measured. */
+.rows {
+	display: block;
+	flex: none;
 }
 
 .snippet[data-keep="start"][data-tools-code-state="cut"] .lines {

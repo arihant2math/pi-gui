@@ -94,6 +94,8 @@ export const messages = {
 	showAllLines: (count: number) => (count === 1 ? "Show all" : `Show all ${NUMBER.format(count)} lines`),
 	showFirstLines: (count: number) => `Show the first ${count} lines`,
 	showLastLines: (count: number) => `Show the last ${count} lines`,
+	/** Closes a block of fewer lines, cut for how high they wrap. */
+	showLess: "Show less",
 	// Quiet lines under a step's blocks.
 	fullOutput: (path: string) => `The whole output is in ${path}`,
 	outputStartCut: "The start of the output wasn't kept.",
