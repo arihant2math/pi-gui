@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { SessionEvent, SessionSnapshot } from "../../protocol/session.ts";
 import { activity, appended, chain, entries, events, snapshot, user } from "../conversation/fixtures/build.ts";
 import type { Server } from "../transport/server.ts";
-import { openSessions } from "./open-sessions.ts";
+import { openAhead, openSessions } from "./open-sessions.ts";
 
 const MAIN = snapshot("store", entries(user(1, "one")));
 const SESSION = MAIN.sessionId;
@@ -54,6 +54,20 @@ test("an event that arrives before its conversation's snapshot is applied after 
 	await answer("sessions.open", MAIN);
 	const main = store.read(SESSION)?.conversations.get("main");
 	assert.equal(main?.entries.at(-1)?.id, early.id);
+});
+
+test("a session opened ahead is there to draw, and stays open while its screen follows it", async () => {
+	const { server, answer, waiting } = fakeServer();
+	const store = openSessions(server);
+	const ahead = openAhead(store, SESSION);
+	await answer("sessions.open", MAIN);
+	const letGo = await ahead;
+	assert.equal(store.read(SESSION)?.conversations.has("main"), true);
+	const leave = store.follow(SESSION);
+	letGo();
+	assert.deepEqual(waiting(), []);
+	leave();
+	assert.deepEqual(waiting(), ["sessions.close"]);
 });
 
 test("the host's snapshot is not replaced by a file's read-only one that arrives after it", async () => {

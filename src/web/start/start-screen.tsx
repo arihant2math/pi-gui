@@ -13,6 +13,7 @@ import { StartComposer } from "../conversation/index.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
 import { errorText, notify } from "../notices/notices.ts";
 import { shortPath, useInfo } from "../stores/info.ts";
+import { openAhead, useOpenSessions } from "../stores/open-sessions.ts";
 import { useServer } from "../transport/server.ts";
 import { ChangeFolder, folderPage } from "./folder-page.tsx";
 import { messages } from "./messages.ts";
@@ -24,6 +25,7 @@ import styles from "./start-screen.module.css";
 export function StartScreen({ folder }: { folder: string | undefined }) {
 	const server = useServer();
 	const router = useRouter();
+	const open = useOpenSessions();
 	const info = useInfo();
 	const start = useStartFolder(folder);
 	const { choice, picked } = useStartChoice();
@@ -42,8 +44,14 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 			lastFolder.write(cwd);
 			// Starting takes seconds. Who left this screen meanwhile, also for a new one at the same address, or opened
 			// the settings over it, stays there: the session is in the rail.
-			if (screen.current !== null && address() === sentFrom)
-				router.go(hrefOf({ screen: "session", session: sessionId }));
+			const stayed = () => screen.current !== null && address() === sentFrom;
+			if (stayed()) {
+				// This field stays until the session's can take its place: a key typed between the two would be lost.
+				const letGo = await openAhead(open, sessionId);
+				if (stayed()) router.go(hrefOf({ screen: "session", session: sessionId }));
+				// Once the session's screen is drawn, which follows it from then on.
+				setTimeout(letGo);
+			}
 			return true;
 		} catch (error) {
 			const why = messages.couldntStart(errorText(error));

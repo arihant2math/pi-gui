@@ -256,6 +256,23 @@ export function openSessions(server: Server): OpenSessions {
 	};
 }
 
+/**
+ * Opens a session before the page goes to it, so its screen is drawn whole at once: settles when it is open or failed
+ * to, with what lets go of it. Its screen has to follow it by then to keep it open.
+ */
+export function openAhead(store: OpenSessions, session: string): Promise<() => void> {
+	const letGo = store.follow(session);
+	return new Promise((resolve) => {
+		const look = () => {
+			if (store.read(session)?.status === "opening") return;
+			stop();
+			resolve(letGo);
+		};
+		const stop = store.subscribe(look);
+		look();
+	});
+}
+
 /** The open sessions of the tree below. */
 export const OpenSessionsContext = createContext<OpenSessions | undefined>(undefined);
 
