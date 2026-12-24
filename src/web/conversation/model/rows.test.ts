@@ -59,6 +59,26 @@ test("the work between two texts is one run; a text ends it", () => {
 	assert.equal(answer?.kind === "answer" && answer.final, true);
 });
 
+test("a run that ends with a thought ends with the thought's answer, once that is written", () => {
+	const endedAt = (at: number, entry: SessionEntry) => ({ ...entry, timestamp: new Date(at).toISOString() });
+	const [asked, thought] = chain(user(1, "why?"), assistant(2, [thinking("hm"), text("So.")]));
+	const only = rowsOf(createConversation(snapshotOf([asked!, endedAt(9, thought!)])))[2];
+	assert.deepEqual(only?.kind === "run" && [only.from, only.to], [2, 9]);
+
+	const entries = chain(
+		user(1, "go"),
+		assistant(2, [call("c1", "read")]),
+		toolResult(3, "c1", "one"),
+		assistant(4, [thinking("hm"), text("Done.")]),
+	);
+	const after = rowsOf(createConversation(snapshotOf(entries.with(3, endedAt(8, entries[3]!)))))[2];
+	assert.deepEqual(after?.kind === "run" && [after.from, after.to], [2, 8]);
+
+	const streaming = assistant(2, [thinking("hm"), text("So")], { stopReason: "pending" });
+	const written = rowsOf(createConversation(running(snapshotOf([asked!], { streaming }))))[2];
+	assert.deepEqual(written?.kind === "run" && [written.going, written.from, written.to], [false, 2, undefined]);
+});
+
 test("the detail level moves thinking, notes and calls between the run and rows of their own", () => {
 	const state = createConversation(snapshotOf(TURN));
 	assert.deepEqual(shape(rowsOf(state, 1)), ["edge", "user(fix it)", "run(t:2 c1 c2 w:5 c3)", "answer(Done.)"]);

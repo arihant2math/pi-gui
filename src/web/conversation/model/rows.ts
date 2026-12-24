@@ -56,6 +56,8 @@ export interface Thought {
 	/** Still being written. */
 	readonly writing: boolean;
 	readonly at: number;
+	/** When its answer ended, any text after the thinking included; the thinking's own end is told nowhere. */
+	readonly endedAt: number | undefined;
 }
 
 /** At detail 1, an answer's text that calls follow: a step of its run, not an answer of its own. */
@@ -122,6 +124,7 @@ export type Row =
 			/** The agent works on it now. */
 			readonly going: boolean;
 			readonly from: number | undefined;
+			/** When it ended; none while it goes on, nor after a last thought while its answer is still being written. */
 			readonly to: number | undefined;
 			/** An extension's words for the wait before the first step, in place of "Working…". */
 			readonly waitingWords: string | undefined;
@@ -272,7 +275,7 @@ class Pass {
 		}
 		this.#push("edge", [], (key) => ({ kind: "edge", key }));
 		for (const [index, entry] of branch.entries()) this.#entry(entry, messageAfter(branch, index));
-		if (state.streaming !== undefined) this.#assistant(state.streaming, true, false);
+		if (state.streaming !== undefined) this.#assistant(state.streaming, undefined, false);
 		this.#changes();
 		this.#flush(activity.running);
 		this.#extraUsage();
@@ -441,7 +444,7 @@ class Pass {
 				const retried =
 					(next?.type === "message" && next.message.role === "assistant") ||
 					(next === undefined && this.#state.session.activity.retry !== undefined);
-				this.#assistant(message, false, retried);
+				this.#assistant(message, Date.parse(entry.timestamp), retried);
 				this.#notice(`n:miss:${message.timestamp}`, this.#misses?.get(message));
 				if (this.#notices.reasoningDrops) {
 					const dropped = droppedReasoning(message);
@@ -498,10 +501,11 @@ class Pass {
 
 	/**
 	 * An answer's rows: its thinking into its run, its text as an answer (ending the run; at detail 1 a note of the run
-	 * when calls follow), its calls into the run after it, then a stop or a failure. `retried`: another attempt follows
-	 * a failed one, which then says nothing.
+	 * when calls follow), its calls into the run after it, then a stop or a failure. `endedAt`: none while it is
+	 * written. `retried`: another attempt follows a failed one, which then says nothing.
 	 */
-	#assistant(message: AssistantMessage, writing: boolean, retried: boolean): void {
+	#assistant(message: AssistantMessage, endedAt: number | undefined, retried: boolean): void {
+		const writing = endedAt === undefined;
 		this.#changes();
 		this.#spoken = true;
 		const at = message.timestamp;
@@ -511,13 +515,14 @@ class Pass {
 		if (thinking !== "") {
 			const thought = this.#kept.keep<Thought>(
 				`thought:${at}`,
-				[thinking, writing && lastPart === "thinking"],
+				[thinking, writing && lastPart === "thinking", endedAt],
 				() => ({
 					kind: "thought",
 					id: thoughtId(at),
 					text: thinking,
 					writing: writing && lastPart === "thinking",
 					at,
+					endedAt,
 				}),
 			);
 			if (this.#detail <= 2) this.#steps.push(thought);
@@ -701,8 +706,10 @@ class Pass {
 			return;
 		}
 		this.#steps = [];
-		let to = 0;
+		let to: number | undefined = 0;
 		for (const step of steps) to = Math.max(to, step.at, step.kind === "call" ? (step.endedAt ?? 0) : 0);
+		const last = steps.at(-1)!;
+		if (last.kind === "thought") to = last.endedAt;
 		const thoughtWords = this.#state.session.ui.hiddenThinkingLabel;
 		this.#push(`run:${this.#rows.at(-1)!.key}`, [going, thoughtWords, ...steps], (key) => ({
 			kind: "run",

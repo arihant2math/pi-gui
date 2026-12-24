@@ -25,7 +25,7 @@ function call(name: string, status: CallStatus = "done", args: Record<string, un
 	};
 }
 
-const THOUGHT: Step = { kind: "thought", id: "t", text: "Hm.", writing: false, at: 0 };
+const THOUGHT: Step = { kind: "thought", id: "t", text: "Hm.", writing: false, at: 0, endedAt: 0 };
 
 defineToolCard("bash", {
 	describe: () => ({ kind: "command", verb: "Ran", object: "npm test", code: true }),

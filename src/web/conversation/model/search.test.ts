@@ -29,7 +29,7 @@ const rows: Row[] = [
 		key: "run:u:1",
 		id: "c",
 		steps: [
-			{ kind: "thought", id: "t", text: "A swallow, hidden behind the line.", writing: false, at: 2 },
+			{ kind: "thought", id: "t", text: "A swallow, hidden behind the line.", writing: false, at: 2, endedAt: 2 },
 			call({ command: "ls nests" }, "sparrow\n", [call({ edits: [{ newText: "a SWALLOW's nest" }] }, "")]),
 		],
 		going: false,
@@ -42,7 +42,7 @@ const rows: Row[] = [
 	{
 		kind: "thought",
 		key: "th:5",
-		thought: { kind: "thought", id: "t5", text: "Swallows.", writing: false, at: 5 },
+		thought: { kind: "thought", id: "t5", text: "Swallows.", writing: false, at: 5, endedAt: 5 },
 		open: false,
 	},
 	{

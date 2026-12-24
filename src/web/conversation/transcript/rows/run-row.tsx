@@ -88,7 +88,7 @@ export const RunRow = memo(function RunRow({ row }: { readonly row: RowOf<"run">
 				) : null}
 				<Ticker.Viewport>{items}</Ticker.Viewport>
 				<Ticker.End aria-hidden>
-					<RunTime from={row.from} to={row.to} />
+					<RunTime from={row.from} to={row.to} going={going} watched={watched} />
 					{press === undefined ? null : <ChevronRightIcon />}
 				</Ticker.End>
 			</Ticker.Line>
@@ -166,22 +166,37 @@ export function thoughtWords(thinking: string): string {
 
 /**
  * The run's time: counting while it goes on (written into the element each second: no render), its total after. From
- * its start (`from`, else when the line came) to `to`.
+ * its start (`from`, else when the line came) to `to`. A run that ends with a thought gets its `to` only with the
+ * answer's end: until then it stands at the time this line saw it over, and one that counted (`watched`) stays there.
  */
-function RunTime({ from, to }: { readonly from: number | undefined; readonly to: number | undefined }) {
+function RunTime({
+	from,
+	to,
+	going,
+	watched,
+}: {
+	readonly from: number | undefined;
+	readonly to: number | undefined;
+	readonly going: boolean;
+	readonly watched: boolean;
+}) {
 	const element = useRef<HTMLSpanElement>(null);
 	const [came] = useState(() => Date.now());
+	const [seenOver, setSeenOver] = useState<number>();
+	if (going && seenOver !== undefined) setSeenOver(undefined);
+	if (!going && to === undefined && seenOver === undefined) setSeenOver(Date.now());
 	const start = from ?? came;
+	const end = watched ? (seenOver ?? to) : (to ?? seenOver);
 	useEffect(() => {
-		if (to !== undefined) return;
+		if (!going) return;
 		const write = () => {
 			if (element.current !== null) element.current.textContent = messages.elapsed(seconds(Date.now() - start));
 		};
 		write();
 		const timer = setInterval(write, 1000);
 		return () => clearInterval(timer);
-	}, [start, to]);
-	return <span ref={element}>{to === undefined ? null : messages.elapsed(seconds(to - start))}</span>;
+	}, [start, going]);
+	return <span ref={element}>{going || end === undefined ? null : messages.elapsed(seconds(end - start))}</span>;
 }
 
 /** Whole seconds in `ms`, never below 0 (the host's clock and the page's may differ). */
