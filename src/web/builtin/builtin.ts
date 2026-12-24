@@ -25,7 +25,8 @@ export interface Builtin<W> {
 		name: string;
 		description: string;
 		argumentHint?: string;
-		complete?(prefix: string, world: SessionWorld): Completion[];
+		/** Completions of its argument; `conversation` is the one it is typed in. */
+		complete?(prefix: string, world: SessionWorld, conversation: ConversationId): Completion[];
 	};
 	/** Whether the menu and the key offer it now; always, when left out. */
 	offered?(world: W): boolean;
@@ -61,7 +62,10 @@ function defineSlash(slash: Builtin<SessionWorld>["slash"], run: Builtin<Session
 		description: slash.description,
 		argumentHint: slash.argumentHint,
 		run: (args, place) => run(worldOf(place.session), args.trim(), place.conversation),
-		complete: complete === undefined ? undefined : (prefix, place) => complete(prefix, worldOf(place.session)),
+		complete:
+			complete === undefined
+				? undefined
+				: (prefix, place) => complete(prefix, worldOf(place.session), place.conversation),
 	});
 }
 
