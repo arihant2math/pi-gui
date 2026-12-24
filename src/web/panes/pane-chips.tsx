@@ -49,6 +49,7 @@ export function PaneChips({
 					<div aria-label={messages.tabs} className={styles.chips} data-pane-chips="" ref={chips} role="tablist">
 						{open.map(({ pane, title, closable }) => (
 							<Chip.Root
+								className={styles.chip}
 								data-active={pane === shown ? "" : undefined}
 								data-pane-chip={pane}
 								key={pane}

@@ -36,6 +36,13 @@
 	padding-inline-end: var(--semantic-dimension-space-padding-small);
 }
 
+/* A chip keeps the width of its title, up to a tab's widest (tab-bar.module.css), and the row scrolls: one that gave way
+   to the others would soon be only its ×. */
+.chip {
+	flex: none;
+	max-inline-size: calc(6 * var(--semantic-dimension-size-large));
+}
+
 /* A chip's label as its tab's press area: the chip's own look, none of a button's. Its unseen area reaches the row's
    edges, so a finger has the row's height to press. */
 .tab {
