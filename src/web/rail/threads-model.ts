@@ -55,9 +55,11 @@ export function railThreads(input: ThreadsInput): Threads {
 	const active: SessionSummary[] = [];
 	const settled: SessionSummary[] = [];
 	for (const listed of input.sessions) {
-		if (scope !== undefined && listed.cwd !== scope.cwd) continue;
+		const held = listed.id === input.held?.key ? input.held : undefined;
+		if (scope !== undefined && listed.cwd !== scope.cwd && held === undefined) continue;
 		const session = { ...listed, status: input.live.get(listed.id)?.status ?? listed.status };
-		(isSettled(session, input.now) ? settled : active).push(session);
+		const away = held === undefined ? isSettled(session, input.now) : held.settle === "unsettle";
+		(away ? settled : active).push(session);
 	}
 	active.sort((a, b) => startedAt(b) - startedAt(a));
 	settled.sort((a, b) => settledAt(b) - settledAt(a));
@@ -68,9 +70,10 @@ export function railThreads(input: ThreadsInput): Threads {
 		fork: session.parentFile !== undefined,
 	});
 	const folded = input.folds[SETTLED] ?? false;
-	// While the section is open the selected session always shows, as in an open project.
+	// While the section is open the selected session and the held one always show, as in an open project.
 	const selected = settled.findIndex((session) => session.id === input.selected);
-	const limit = folded ? 0 : Math.max(input.shown[SETTLED] ?? SETTLED_PAGE, selected + 1);
+	const held = settled.findIndex((session) => session.id === input.held?.key);
+	const limit = folded ? 0 : Math.max(input.shown[SETTLED] ?? SETTLED_PAGE, selected + 1, held + 1);
 	return {
 		active: active.map((session) => ({
 			...drawn(session),

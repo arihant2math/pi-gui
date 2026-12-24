@@ -35,6 +35,7 @@ function threads(sessions: SessionSummary[], more: Partial<ThreadsInput> = {}) {
 		selected: undefined,
 		folds: {},
 		shown: {},
+		held: undefined,
 		scope: undefined,
 		now: NOW,
 		...more,
@@ -97,4 +98,17 @@ test("Settled shows a page, more on request, and always the selected session, un
 	assert.equal(threads(sessions, { selected: "s17" }).settled.rows.at(-1)?.id, "s17");
 	const folded = threads(sessions, { selected: "s17", folds: { [SETTLED]: true } }).settled;
 	assert.deepEqual([folded.rows.length, folded.more, folded.count], [0, 0, 25]);
+});
+
+test("the row the person is at stays in its section, past the page and when its session comes back", () => {
+	const old = Array.from({ length: SETTLED_PAGE }, (_, at) => session(`s${at}`, (8 + at) * DAY));
+	const held = threads(old).settled.rows.at(-1);
+	assert.equal(held?.id, "s9");
+	const more = [...old, session("new", 7 * DAY + 1)];
+	assert.equal(ids(threads(more).settled.rows).includes("s9"), false);
+	assert.equal(ids(threads(more, { held }).settled.rows).at(-1), "s9");
+	const back = more.map((each) => (each.id === "s9" ? { ...each, modifiedAt: NOW } : each));
+	assert.deepEqual(ids(threads(back).active), ["s9"]);
+	assert.deepEqual(ids(threads(back, { held }).active), []);
+	assert.equal(ids(threads(back, { held }).settled.rows).includes("s9"), true);
 });

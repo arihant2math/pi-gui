@@ -21,6 +21,7 @@ import {
 	type MouseEvent,
 	type ReactNode,
 	useCallback,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -84,7 +85,7 @@ function RailOver({ rail, actions }: { rail: Rail; actions: SessionActions }) {
 			) : (rail.kind === "threads" ? rail.threads.projects : rail.projects).length === 0 ? (
 				<p className={styles.quiet}>{messages.empty}</p>
 			) : rail.kind === "threads" ? (
-				<Rows actions={actions} rows={[...rail.threads.active, ...rail.threads.settled.rows]}>
+				<Rows actions={actions} hold={rail.hold} rows={[...rail.threads.active, ...rail.threads.settled.rows]}>
 					{(shared) => (
 						<ThreadRows
 							actions={actions}
@@ -106,7 +107,7 @@ function RailOver({ rail, actions }: { rail: Rail; actions: SessionActions }) {
 function Projects({ rail, actions }: { rail: Extract<Rail, { kind: "ready" }>; actions: SessionActions }) {
 	const groups = [rail.recent, ...rail.projects];
 	return (
-		<Rows actions={actions} rows={groups.flatMap((group) => group.rows)}>
+		<Rows actions={actions} hold={rail.hold} rows={groups.flatMap((group) => group.rows)}>
 			{({ menu, acting, onActEnd }) =>
 				groups.map((project) => (
 					<ProjectView
@@ -127,13 +128,18 @@ function Projects({ rail, actions }: { rail: Extract<Rail, { kind: "ready" }>; a
 	);
 }
 
-/** The rail's list, `rows` being every session's row in it, under the rows' one menu. */
+/**
+ * The rail's list, `rows` being every session's row in it, under the rows' one menu. The row the person is at is held
+ * (`hold`), so the list moving under them takes away neither it nor what is open at it.
+ */
 function Rows({
 	rows: all,
+	hold,
 	actions,
 	children,
 }: {
 	rows: RailSession[];
+	hold: (row: RailSession | undefined) => void;
 	actions: SessionActions;
 	children: (shared: RowsShared) => ReactNode;
 }) {
@@ -141,11 +147,26 @@ function Rows({
 	const [menu] = useState(() => Menu.createHandle());
 	// The row a right click opened the menu for, by its key.
 	const [pointed, setPointed] = useState<string>();
+	const pointedMenu = useRef<{ close: () => void; unmount: () => void }>(null);
+	// The row either menu is open for.
+	const [opened, setOpened] = useState<string>();
 	// The row whose menu a phone shows as its sheet.
 	const [sheet, setSheet] = useState<string>();
 	const [acting, setActing] = useState<{ row: string; act: RowAct }>();
 	const onActEnd = useCallback(() => setActing(undefined), []);
 	const rows = useMemo(() => new Map(all.map((row) => [row.key, row])), [all]);
+	const at = acting?.row ?? sheet ?? opened;
+	const atRow = at === undefined ? undefined : rows.get(at);
+	useLayoutEffect(() => {
+		hold(atRow);
+		if (at === undefined || atRow !== undefined) return;
+		// Its session was deleted, or its project folded: what was open at it ends, and is not there if it comes back.
+		setActing(undefined);
+		setSheet(undefined);
+		menu.close();
+		pointedMenu.current?.close();
+	}, [at, atRow, hold, menu]);
+	useLayoutEffect(() => () => hold(undefined), [hold]);
 	// A right click off a session's row is the browser's: the rows' menu has nothing to say there.
 	const onContextMenu = (event: MouseEvent) => {
 		const key = rowKey(event.target);
@@ -153,10 +174,11 @@ function Rows({
 		else setPointed(key);
 	};
 	// A phone has no room for a popup beside a row: either menu opens the row's sheet in its place.
-	const asSheet = (open: boolean, details: ContextMenuRootChangeEventDetails) => {
-		if (!open || !narrow) return;
+	const onOpenChange = (open: boolean, details: ContextMenuRootChangeEventDetails) => {
+		const key = open ? rowKey(details.trigger ?? details.event.target) : undefined;
+		if (!open || !narrow) return setOpened(key);
 		details.cancel();
-		setSheet(rowKey(details.trigger ?? details.event.target));
+		setSheet(key);
 	};
 	// Where the menu's key was pressed (a row's link): the menu's close gives it the focus back, not ⋯.
 	const keyedFrom = useRef<HTMLElement>(undefined);
@@ -194,7 +216,7 @@ function Rows({
 		));
 	const sheetRow = sheet === undefined ? undefined : rows.get(sheet);
 	return (
-		<ContextMenu.Root onOpenChange={asSheet}>
+		<ContextMenu.Root actionsRef={pointedMenu} onOpenChange={onOpenChange}>
 			<ContextMenu.Trigger
 				onContextMenuCapture={onContextMenu}
 				onKeyDown={onKeyDown}
@@ -207,7 +229,7 @@ function Rows({
 					<ContextMenu.Popup>{items(pointed)}</ContextMenu.Popup>
 				</ContextMenu.Positioner>
 			</ContextMenu.Portal>
-			<Menu.Root handle={menu} onOpenChange={asSheet}>
+			<Menu.Root handle={menu} onOpenChange={onOpenChange}>
 				{({ payload }) => (
 					<Menu.Portal>
 						<Menu.Positioner align="start">

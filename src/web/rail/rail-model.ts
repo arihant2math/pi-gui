@@ -16,6 +16,8 @@ export interface RailSession {
 	key: string;
 	/** In Recent, the name of its project, which its place there does not say. */
 	project: string | undefined;
+	/** The folder of the project it stands in. */
+	cwd: string;
 	/** Its name, else its first message, on one line; `undefined` for a session with neither yet. */
 	name: string | undefined;
 	file: string;
@@ -60,6 +62,8 @@ export interface RailInput {
 	folds: Readonly<Record<string, boolean>>;
 	/** How many rows each project shows, by folder, where the person asked for more. */
 	shown: Readonly<Record<string, number>>;
+	/** The row the person is at (its menu, a rename), as it stood then: it stays there whatever pushes it out. */
+	held: RailSession | undefined;
 }
 
 /** How many of a project's sessions show at first. */
@@ -76,15 +80,17 @@ export const RECENT_COUNT = 5;
 
 /** The rail's projects, in order (see the file's head). */
 export function railProjects(input: RailInput): RailProject[] {
-	const byFolder = Map.groupBy(input.sessions, (session) => session.cwd);
+	const { held } = input;
+	const byFolder = Map.groupBy(input.sessions, (session) => (session.id === held?.key ? held.cwd : session.cwd));
 	const names = folderNames([...byFolder.keys()]);
 	const projects = [...byFolder].map(([cwd, sessions]) => {
 		const latest = Math.max(...sessions.map((session) => session.modifiedAt));
 		const all = ordered(sessions).map(({ session, depth }) => row(session, depth, input));
 		const holdsSelected = all.findIndex((each) => each.selected);
+		const holdsHeld = all.findIndex((each) => each.key === held?.key);
 		const folded = input.folds[cwd] ?? true;
-		// In an open project the selected session always shows: its page is reached without asking.
-		const limit = Math.max(input.shown[cwd] ?? FIRST_PAGE, holdsSelected + 1);
+		// In an open project the selected session always shows: its page is reached without asking. So does the held one.
+		const limit = Math.max(input.shown[cwd] ?? FIRST_PAGE, holdsSelected + 1, holdsHeld + 1);
 		const project: RailProject = {
 			cwd,
 			name: names.get(cwd) ?? cwd,
@@ -100,7 +106,7 @@ export function railProjects(input: RailInput): RailProject[] {
 
 /**
  * Recent, in a project's shape: the newest sessions of all, and every other one with a mark (working, waiting, unread,
- * failed), newest first. A fork stands by itself here.
+ * failed) or held, newest first. A fork stands by itself here.
  */
 export function railRecent(input: RailInput): RailProject {
 	const names = folderNames([...new Set(input.sessions.map((session) => session.cwd))]);
@@ -111,7 +117,7 @@ export function railRecent(input: RailInput): RailProject {
 			key: `${RECENT}:${session.id}`,
 			project: names.get(session.cwd) ?? session.cwd,
 		}))
-		.filter((each, at) => at < RECENT_COUNT || each.mark !== "idle");
+		.filter((each, at) => at < RECENT_COUNT || each.mark !== "idle" || each.key === input.held?.key);
 	const folded = input.folds[RECENT] ?? false;
 	return { cwd: RECENT, name: messages.recent, folded, rows: folded ? [] : rows, more: 0, mark: projectMark(rows) };
 }
@@ -138,6 +144,7 @@ export function row(session: SessionSummary, depth: number, input: RailInput): R
 		id: session.id,
 		key: session.id,
 		project: undefined,
+		cwd: session.cwd,
 		name: oneLine(session.name) ?? oneLine(session.firstMessage),
 		file: session.file,
 		at: session.modifiedAt,

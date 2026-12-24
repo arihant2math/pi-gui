@@ -34,6 +34,7 @@ function input(sessions: SessionSummary[], more: Partial<RailInput> = {}): RailI
 		selected: undefined,
 		folds: { "/code/a": false, "/code/b": false },
 		shown: {},
+		held: undefined,
 		...more,
 	};
 }
@@ -135,4 +136,27 @@ test("Recent holds the newest five of all projects, and any older one that is wo
 test("a folder is named by its last part, with enough of its parents to tell two apart", () => {
 	const names = folderNames(["/Users/ann/code/app", "/Users/ann/work/app", "/Users/ann/code/site", "/"]);
 	assert.deepEqual([...names.values()], ["code/app", "work/app", "site", "/"]);
+});
+
+test("the row the person is at stays where it stands when newer sessions push it out or its folder changes", () => {
+	const sessions = Array.from({ length: 6 }, (_, at) => session(`s${at}`, "/code/a", at + 1));
+	const ids = (rows: { id: string }[] | undefined) => rows?.map((row) => row.id);
+	const newer = [session("new", "/code/a", 0), ...sessions];
+
+	const recent = railRecent(input(sessions)).rows[4];
+	assert.equal(recent?.id, "s4");
+	assert.deepEqual(ids(railRecent(input(newer)).rows), ["new", "s0", "s1", "s2", "s3"]);
+	assert.deepEqual(ids(railRecent(input(newer, { held: recent })).rows), ["new", "s0", "s1", "s2", "s3", "s4"]);
+	assert.equal(railProjects(input(newer, { held: recent }))[0]?.rows.length, FIRST_PAGE);
+
+	const held = railProjects(input(sessions))[0]?.rows[4];
+	const moved = newer.map((each) => (each.id === "s4" ? { ...each, cwd: "/code/b" } : each));
+	for (const list of [newer, moved]) {
+		const projects = railProjects(input(list, { held }));
+		assert.deepEqual(
+			projects.map((project) => [project.cwd, ids(project.rows)]),
+			[["/code/a", ["new", "s0", "s1", "s2", "s3", "s4"]]],
+		);
+	}
+	assert.deepEqual(ids(railProjects(input(moved)).find((project) => project.cwd === "/code/b")?.rows), ["s4"]);
 });
