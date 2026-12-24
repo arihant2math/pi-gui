@@ -55,3 +55,31 @@ test("an answer's tokens per second are its own stream's, without the time its t
 		await host.stop();
 	}
 });
+
+test("a stopped answer's speed is what it streamed, not what its usage says", async () => {
+	const host = await startHost({ tokensPerSecond: 50, replies: [says(ANSWER)] });
+	try {
+		await host.request("session.prompt", { text: "Why is the build slow?" });
+		await host.until(
+			(event) => event.type === "state" && (event.patch.speed as Speed | undefined)?.live !== undefined,
+		);
+		await host.request("session.abort", {});
+		await host.agent("agent_settled");
+
+		const { entries, state } = await host.request("session.snapshot", {});
+		const answer = entries.at(-1);
+		assert.ok(answer?.type === "message" && answer.message.role === "assistant");
+		assert.equal(answer.message.stopReason, "aborted");
+		const [written] = answer.message.content;
+		assert.ok(written.type === "text");
+		const { last } = state.speed;
+		assert.ok(last, "the stopped answer was measured");
+		// The scripted model's usage is the whole reply's, however little of it was written.
+		assert.ok(last.outputTokens < answer.message.usage.output, `${last.outputTokens} tokens of a stopped answer`);
+		const words = written.text.match(/\w+/g)?.length ?? 0;
+		assert.ok(last.outputTokens >= words, `${last.outputTokens} tokens for ${words} words`);
+		assert.equal(last.tokensPerSecond, last.outputTokens / last.seconds);
+	} finally {
+		await host.stop();
+	}
+});

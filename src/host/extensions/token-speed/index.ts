@@ -79,8 +79,10 @@ const extension =
 			const { startedAt, firstTokenMs, tokens } = stream;
 			stream = undefined;
 			const seconds = (performance.now() - startedAt) / 1000;
-			// A stopped answer may have no usage: what was counted as it streamed stands in.
-			const outputTokens = message.usage.output || tokens;
+			// A stopped or failed answer's usage is not what it wrote: none, or the token or two Anthropic reports at its
+			// start. What was counted as it streamed stands in, as it does where a provider reports no usage at all.
+			const cutShort = message.stopReason === "aborted" || message.stopReason === "error";
+			const outputTokens = (!cutShort && message.usage.output) || tokens;
 			const measured = seconds * 1000 >= SHORTEST_STREAM && outputTokens > 0;
 			host.patchState({
 				speed: {
