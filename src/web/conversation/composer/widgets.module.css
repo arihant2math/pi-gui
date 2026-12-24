@@ -14,9 +14,16 @@
 	);
 }
 
-/* A widget's lines as its extension broke them; a long one wraps. Content text: it selects. */
+/*
+ * A widget's lines as its extension broke them; a long one wraps. It scrolls past the ten lines pi shows of one
+ * (`InteractiveMode.MAX_WIDGET_LINES`), so the message field stays in the window; the half line says there is more
+ * where no scrollbar does. Content text: it selects.
+ */
 .widget {
+	max-block-size: 10.5lh;
 	margin: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
