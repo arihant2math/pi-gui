@@ -19,7 +19,7 @@ import { findFiles, listFolders, openFile, recentFolders } from "./files.ts";
 import type { Hosts } from "./hosts.ts";
 import type { Logins } from "./logins.ts";
 import { listModels, listProviders, readModelDefaults, saveDefaultModel } from "./models.ts";
-import { readKeybindings } from "./pi-config.ts";
+import { makeKeybindings, readKeybindings } from "./pi-config.ts";
 import type { Ptys } from "./ptys.ts";
 import { listResources } from "./resources.ts";
 import type { SessionIndex } from "./session-index.ts";
@@ -223,7 +223,8 @@ export function handlers({
 		"fs.find": ({ cwd, query }) => findFiles(agentDir, text(cwd, "folder"), text(query, "query")),
 		"fs.recentFolders": () => recentFolders(index.list()),
 		"fs.open": async ({ path }) => {
-			await openFile(text(path, "file"));
+			await makeKeybindings(agentDir, text(path, "file"));
+			await openFile(path);
 			return null;
 		},
 

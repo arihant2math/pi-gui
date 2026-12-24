@@ -414,7 +414,10 @@ export interface ServerMethods {
 	"fs.find": { params: { cwd: string; query: string }; result: { path: string; folder: boolean }[] };
 	/** Folders the person worked in lately, newest first. */
 	"fs.recentFolders": { params: null; result: string[] };
-	/** Open a document, a `.json` or `.html` file, with the application this machine opens its kind with. */
+	/**
+	 * Open a document, a `.json` or `.html` file, with the application this machine opens its kind with. The person's
+	 * `keybindings.json` is made first if it isn't there.
+	 */
 	"fs.open": { params: { path: string }; result: null };
 
 	/** Start a shell on a pty, as one of `session`'s terminals when it names one. */

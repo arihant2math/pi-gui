@@ -1,7 +1,7 @@
 // pi's shared state through the server: settings, key bindings, the model catalog, a sign-in, a folder's resources.
 
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { type Client, type Harness, start } from "./harness.ts";
@@ -99,6 +99,27 @@ test("every page hears of a change to the key bindings' file, whichever way it w
 	rmSync(file);
 	await heard();
 	assert.deepEqual(await keys(), before);
+});
+
+test("opening the key bindings' file makes it where there is none, and leaves one that is there alone", async () => {
+	const opener = process.platform === "darwin" ? "open" : "xdg-open";
+	const program = join(server.agentDir, "..", "bin", opener);
+	writeFileSync(program, "#!/bin/sh\n");
+	chmodSync(program, 0o755);
+	const file = join(server.agentDir, "keybindings.json");
+	rmSync(file, { force: true });
+	await page.call("fs.open", { path: file });
+	assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), {});
+
+	const own = JSON.stringify({ "app.session.new": ["alt+y"] });
+	writeFileSync(file, own);
+	await page.call("fs.open", { path: file });
+	assert.equal(readFileSync(file, "utf8"), own);
+
+	const other = join(server.agentDir, "other.json");
+	await assert.rejects(page.call("fs.open", { path: other }), /doesn't exist/);
+	assert.equal(existsSync(other), false);
+	rmSync(file);
 });
 
 test("models and providers come from pi's catalog without a sign-in", async () => {
