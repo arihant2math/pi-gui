@@ -206,14 +206,18 @@ function ordered(sessions: readonly SessionSummary[]): { session: SessionSummary
  * folder ending the same way.
  */
 export function folderNames(folders: readonly string[]): Map<string, string> {
-	const parts = new Map(folders.map((folder) => [folder, folder.split("/").filter((part) => part !== "")]));
-	const names = new Map<string, string>();
-	for (const [folder, own] of parts) {
-		let depth = 1;
-		const tail = (of: readonly string[]) => of.slice(-depth).join("/");
-		while (depth < own.length && [...parts].some(([other, theirs]) => other !== folder && tail(theirs) === tail(own)))
-			depth += 1;
-		names.set(folder, own.length === 0 ? folder : tail(own));
+	// Each folder's tails, shortest first, are counted once over all folders. Comparing every folder with every other
+	// takes too long on each change of the rail for a person with hundreds of folders, a git worktree each.
+	const tails = new Map<string, string[]>();
+	const counts = new Map<string, number>();
+	for (const folder of new Set(folders)) {
+		const parts = folder.split("/").filter((part) => part !== "");
+		const own = parts.map((_, at) => parts.slice(-at - 1).join("/"));
+		tails.set(folder, own);
+		for (const tail of own) counts.set(tail, (counts.get(tail) ?? 0) + 1);
 	}
+	const names = new Map<string, string>();
+	for (const [folder, own] of tails)
+		names.set(folder, own.find((tail) => counts.get(tail) === 1) ?? own.at(-1) ?? folder);
 	return names;
 }

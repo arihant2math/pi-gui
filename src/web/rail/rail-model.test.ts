@@ -136,6 +136,9 @@ test("Recent holds the newest five of all projects, and any older one that is wo
 test("a folder is named by its last part, with enough of its parents to tell two apart", () => {
 	const names = folderNames(["/Users/ann/code/app", "/Users/ann/work/app", "/Users/ann/code/site", "/"]);
 	assert.deepEqual([...names.values()], ["code/app", "work/app", "site", "/"]);
+	// Parents that are the same too, a folder that is the whole end of another, and one named twice.
+	const deeper = folderNames(["/a/x/app", "/b/x/app", "/x/app", "/a/y", "/a/y"]);
+	assert.deepEqual([...deeper.values()], ["a/x/app", "b/x/app", "x/app", "y"]);
 });
 
 test("the row the person is at stays where it stands when newer sessions push it out or its folder changes", () => {
