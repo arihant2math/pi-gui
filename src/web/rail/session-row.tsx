@@ -14,6 +14,7 @@ import { Menu } from "../kit/overlays.ts";
 import { TimeAgo } from "../kit/time-ago.ts";
 import { messages } from "./messages.ts";
 import styles from "./rail.module.css";
+import { linksAround, passFocus } from "./rail-focus.ts";
 import type { RailSession } from "./rail-model.ts";
 import { RenameField } from "./rail-rename.tsx";
 import { orNotice, type SessionActions } from "./session-actions.ts";
@@ -95,7 +96,7 @@ export const SessionRow = memo(function SessionRow({
 	);
 });
 
-/** What a row's Delete… and Export… open at it. */
+/** What a row's Delete… and Export… open at it, and where its focus goes when the row does. */
 export function RowActPopovers({
 	row,
 	act,
@@ -111,32 +112,23 @@ export function RowActPopovers({
 	anchor: RefObject<HTMLDivElement | null>;
 }) {
 	const name = row.name ?? messages.untitled;
-	// Where the focus goes once this row was deleted; nothing while it wasn't.
-	const onward = useRef<HTMLElement[]>(undefined);
-	useLayoutEffect(
-		() => () => {
-			const links = onward.current;
-			if (links === undefined) return;
-			// After the commit that takes the row away, which leaves the focus it or its question held on nothing.
-			queueMicrotask(() => {
-				if (document.activeElement === document.body) links.find((link) => link.isConnected)?.focus();
-			});
-		},
-		[],
-	);
+	// The row may go with the focus in it (settled, deleted, pushed out of Recent), or as what its menu opened at it
+	// ends and lets it go. A rename says itself where its focus goes.
+	useLayoutEffect(() => {
+		const line = anchor.current;
+		return () => {
+			const asked = act === "delete" || act === "export";
+			if (!asked && !line?.contains(document.activeElement)) return;
+			const links = linksAround(line);
+			passFocus(() => (line?.isConnected ? [] : links));
+		};
+	}, [act, anchor]);
 	if (act === "delete")
 		return (
 			<ConfirmPopover
 				act={messages.deleteAct}
 				anchor={anchor.current}
-				onConfirm={() => {
-					// Read before the delete: the row may go before its answer comes.
-					onward.current = linksAround(anchor.current);
-					return actions.remove(row.id).catch((error: unknown) => {
-						onward.current = undefined;
-						throw error;
-					});
-				}}
+				onConfirm={() => actions.remove(row.id)}
 				onOpenChange={(open) => (open ? undefined : onActEnd())}
 				open
 				text={messages.deleteText}
@@ -153,15 +145,6 @@ export function RowActPopovers({
 			/>
 		);
 	return null;
-}
-
-/** The links the focus can go on to from the row at `line`, nearest first: the rows after it, those before it, New. */
-function linksAround(line: HTMLElement | null): HTMLElement[] {
-	const rail = line?.closest("[data-rail]");
-	if (line == null || rail == null) return [];
-	const links = [...rail.querySelectorAll<HTMLElement>("[data-rail-row] a[href], [data-rail-new]")];
-	const at = links.findIndex((link) => line.contains(link));
-	return [...links.slice(at + 1), ...links.slice(0, at).reverse()];
 }
 
 /** Settle, or its way back, beside a row's ⋯ on a desktop; a phone has it in the menu. Nothing where neither can be. */

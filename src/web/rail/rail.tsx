@@ -36,6 +36,7 @@ import { ActionRow, RowSheet } from "../settings/rows.tsx";
 import { messages } from "./messages.ts";
 import { ProjectView } from "./project-view.tsx";
 import styles from "./rail.module.css";
+import { linksAround, passFocus } from "./rail-focus.ts";
 import type { RailSession } from "./rail-model.ts";
 import { orNotice, type SessionActions, useSessionActions } from "./session-actions.ts";
 import type { RowAct, RowsShared } from "./session-row.tsx";
@@ -52,8 +53,18 @@ function RailOver({ rail, actions }: { rail: Rail; actions: SessionActions }) {
 	const keys = useCommandKeys(OpenMenu);
 	// A list of one project says where the next session belongs.
 	const folder = rail.kind === "threads" ? rail.threads.scope?.cwd : undefined;
+	const nav = useRef<HTMLElement>(null);
+	const retryButton = useRef<HTMLButtonElement>(null);
+	// Whether Retry had the focus as it was pressed: it goes while the list loads.
+	const retried = useRef(false);
+	useLayoutEffect(() => {
+		if (!retried.current || rail.kind === "loading") return;
+		retried.current = false;
+		const first = (what: string) => nav.current?.querySelector<HTMLElement>(what);
+		passFocus(() => [retryButton.current, first("[data-rail-row] a[href]"), first("[data-rail-new]")]);
+	}, [rail.kind]);
 	return (
-		<nav aria-label={messages.rail} className={styles.rail} data-rail="">
+		<nav aria-label={messages.rail} className={styles.rail} data-rail="" ref={nav}>
 			<Stack align="stretch" className={`${styles.controls} ${styles.actions}`}>
 				<ButtonLink
 					data-rail-new=""
@@ -78,7 +89,16 @@ function RailOver({ rail, actions }: { rail: Rail; actions: SessionActions }) {
 					<p className={styles.quiet} role="alert">
 						{messages.couldntLoad}
 					</p>
-					<Button className={styles.below} density="compact" hierarchy="secondary" onClick={rail.retry}>
+					<Button
+						className={styles.below}
+						density="compact"
+						hierarchy="secondary"
+						onClick={() => {
+							retried.current = document.activeElement === retryButton.current;
+							rail.retry();
+						}}
+						ref={retryButton}
+					>
 						{messages.retry}
 					</Button>
 				</div>
@@ -150,6 +170,8 @@ function Rows({
 	const pointedMenu = useRef<{ close: () => void; unmount: () => void }>(null);
 	// The row either menu is open for.
 	const [opened, setOpened] = useState<string>();
+	// The line of the row a menu last opened for, and the links around it: the row may be gone as the menu's popup goes.
+	const openedAt = useRef<{ line: Element | null | undefined; links: HTMLElement[] }>(undefined);
 	// The row whose menu a phone shows as its sheet.
 	const [sheet, setSheet] = useState<string>();
 	const [acting, setActing] = useState<{ row: string; act: RowAct }>();
@@ -175,7 +197,12 @@ function Rows({
 	};
 	// A phone has no room for a popup beside a row: either menu opens the row's sheet in its place.
 	const onOpenChange = (open: boolean, details: ContextMenuRootChangeEventDetails) => {
-		const key = open ? rowKey(details.trigger ?? details.event.target) : undefined;
+		const from = details.trigger ?? details.event.target;
+		const key = open ? rowKey(from) : undefined;
+		if (open) {
+			const line = (from as Element | null)?.closest?.("[data-rail-row]");
+			openedAt.current = { line, links: linksAround(line) };
+		}
 		if (!open || !narrow) return setOpened(key);
 		details.cancel();
 		setSheet(key);
@@ -198,7 +225,9 @@ function Rows({
 		keyedFrom.current = undefined;
 		// What an item started may hold the focus by now (the name's field): it stays there.
 		const at = document.activeElement;
-		if (at !== null && at !== document.body && at.closest("[role='menu']") === null) return false;
+		if (at !== null && at !== document.body && at.closest("[role='menu'], [data-row-sheet]") === null) return false;
+		const row = openedAt.current;
+		if (row?.line?.isConnected === false) return row.links.find((link) => link.isConnected) ?? true;
 		return from ?? true;
 	};
 	const itemsOf = (key: unknown) => {
@@ -226,7 +255,7 @@ function Rows({
 			</ContextMenu.Trigger>
 			<ContextMenu.Portal>
 				<ContextMenu.Positioner>
-					<ContextMenu.Popup>{items(pointed)}</ContextMenu.Popup>
+					<ContextMenu.Popup finalFocus={finalFocus}>{items(pointed)}</ContextMenu.Popup>
 				</ContextMenu.Positioner>
 			</ContextMenu.Portal>
 			<Menu.Root handle={menu} onOpenChange={onOpenChange}>
@@ -239,6 +268,7 @@ function Rows({
 				)}
 			</Menu.Root>
 			<RowSheet
+				finalFocus={finalFocus}
 				onOpenChange={(open) => (open ? undefined : setSheet(undefined))}
 				open={sheetRow !== undefined}
 				title={sheetRow?.name ?? messages.untitled}

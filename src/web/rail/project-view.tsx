@@ -7,7 +7,7 @@ import { AddIcon } from "@earendil-works/elanor-icons-react/add";
 import { HistoryIcon } from "@earendil-works/elanor-icons-react/history";
 import { KeyboardArrowDownIcon } from "@earendil-works/elanor-icons-react/keyboard-arrow-down";
 import { Button, ButtonLink } from "@earendil-works/elanor-react";
-import { type CSSProperties, memo } from "react";
+import { memo } from "react";
 import { hrefOf } from "../app/router.ts";
 import type { Menu } from "../kit/overlays.ts";
 import { messages } from "./messages.ts";
@@ -16,6 +16,7 @@ import { type RailProject, RECENT } from "./rail-model.ts";
 import type { SessionActions } from "./session-actions.ts";
 import { SessionMark } from "./session-mark.tsx";
 import { type RowAct, SessionRow } from "./session-row.tsx";
+import { ShowMore } from "./show-more.tsx";
 
 /** A project and its rows. `acting` is the row act in progress anywhere in the rail. */
 export const ProjectView = memo(function ProjectView({
@@ -89,18 +90,7 @@ export const ProjectView = memo(function ProjectView({
 							row={row}
 						/>
 					))}
-					{project.more === 0 ? null : (
-						<li style={{ "--rail-depth": 1 } as CSSProperties}>
-							<Button
-								className={styles.below}
-								density="compact"
-								hierarchy="tertiary"
-								onClick={() => showMore(cwd)}
-							>
-								{messages.showMore}
-							</Button>
-						</li>
-					)}
+					{project.more === 0 ? null : <ShowMore onClick={() => showMore(cwd)} />}
 				</ul>
 			)}
 		</li>

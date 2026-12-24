@@ -9,7 +9,7 @@ import { FolderIcon } from "@earendil-works/elanor-icons-react/folder";
 import { KeyboardArrowDownIcon } from "@earendil-works/elanor-icons-react/keyboard-arrow-down";
 import { MoreHorizIcon } from "@earendil-works/elanor-icons-react/more-horiz";
 import { Button, IconButton, SideNavigation } from "@earendil-works/elanor-react";
-import { type CSSProperties, memo, useRef } from "react";
+import { memo, useRef } from "react";
 import { hrefOf } from "../app/router.ts";
 import { Menu } from "../kit/overlays.ts";
 import { TimeAgo } from "../kit/time-ago.ts";
@@ -20,6 +20,7 @@ import { RenameField } from "./rail-rename.tsx";
 import type { SessionActions } from "./session-actions.ts";
 import { SessionMark } from "./session-mark.tsx";
 import { RowActPopovers, type RowsShared, SessionRow, SettleButton } from "./session-row.tsx";
+import { ShowMore } from "./show-more.tsx";
 import card from "./threads.module.css";
 import { SETTLED, type Threads } from "./threads-model.ts";
 
@@ -117,18 +118,7 @@ export function ThreadRows({
 							{rows.map((each) => (
 								<SessionRow key={each.key} {...row(each)} />
 							))}
-							{more === 0 ? null : (
-								<li style={{ "--rail-depth": 1 } as CSSProperties}>
-									<Button
-										className={styles.below}
-										density="compact"
-										hierarchy="tertiary"
-										onClick={() => showMore(SETTLED)}
-									>
-										{messages.showMore}
-									</Button>
-								</li>
-							)}
+							{more === 0 ? null : <ShowMore onClick={() => showMore(SETTLED)} />}
 						</ul>
 					)}
 				</li>

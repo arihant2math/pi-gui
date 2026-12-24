@@ -40,6 +40,7 @@ import {
 	Button,
 	Checkbox,
 	CopyButton,
+	type DrawerPopupProps,
 	IconButton,
 	Input,
 	Search,
@@ -510,6 +511,8 @@ export interface RowSheetProps {
 	onOpenChange: (open: boolean) => void;
 	/** The control that opens it, where it has one of its own. */
 	trigger?: ReactElement;
+	/** Where the focus goes as it closes, where that is not back to what opened it. */
+	finalFocus?: DrawerPopupProps["finalFocus"];
 	/** Its rows. */
 	children: ReactNode;
 }
@@ -518,14 +521,14 @@ export interface RowSheetProps {
  * A phone's small sheet from the bottom, sized to its rows under its title. Its popup is a modal command scope, as a
  * menu's.
  */
-export function RowSheet({ title, open, onOpenChange, trigger, children }: RowSheetProps) {
+export function RowSheet({ title, open, onOpenChange, trigger, finalFocus, children }: RowSheetProps) {
 	return (
 		<Drawer.Root onOpenChange={onOpenChange} open={open}>
 			{trigger === undefined ? null : <Drawer.Trigger render={trigger} />}
 			<Drawer.Portal>
 				<Drawer.Backdrop />
 				<Drawer.Viewport>
-					<Drawer.Popup className={styles.sheet} data-row-sheet="">
+					<Drawer.Popup className={styles.sheet} data-row-sheet="" finalFocus={finalFocus}>
 						<span aria-hidden className={styles.handle} />
 						<Drawer.Title className={styles.sheetTitle}>{title}</Drawer.Title>
 						<RowList>{children}</RowList>

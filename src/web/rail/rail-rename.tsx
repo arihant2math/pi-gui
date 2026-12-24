@@ -11,6 +11,7 @@ import { ErrorLine } from "../kit/error-line.tsx";
 import { errorText } from "../notices/notices.ts";
 import { messages } from "./messages.ts";
 import styles from "./rail.module.css";
+import { linksAround, passFocus } from "./rail-focus.ts";
 
 /** The field in the link's place: `name` is what the edit starts with, `rename` saves, `onEnd` leaves the edit. */
 export function RenameField({
@@ -34,11 +35,10 @@ export function RenameField({
 		field.current?.select();
 		const link = field.current?.closest("[data-rail-row]")?.querySelector<HTMLElement>("a[href]");
 		return () => {
-			// After the commit that takes the field away: the link shows again, and the focus is on nothing.
-			if (toRow.current)
-				queueMicrotask(() => {
-					if (document.activeElement === document.body) link?.focus();
-				});
+			if (!toRow.current) return;
+			// The link shows again once the field is gone, unless the row went too: the edit alone may have held it.
+			const links = [link, ...linksAround(link?.closest("[data-rail-row]"))];
+			passFocus(() => links);
 		};
 	}, []);
 	// Enter and the following blur can run in the same turn, before pending renders. Only a refusal reopens the edit.
