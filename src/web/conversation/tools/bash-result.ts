@@ -9,21 +9,32 @@ export interface BashResult {
 	/** How a failed command ended, in pi's words: "Command exited with code 1". */
 	readonly status: string | undefined;
 	readonly exitCode: number | undefined;
+	/** Whether pi kept only the output's end. */
+	readonly cut: boolean;
+	/** The file with the whole output, where pi's note of the kept lines names one. */
+	readonly fullOutputPath: string | undefined;
 }
 
 const STATUS =
 	/(?:^|\n\n)(Command (?:exited with code (\d+)|timed out after [^\n]*|aborted|terminated without an exit code))$/;
-const CUT_NOTE = /\n\n\[Showing [^\n]*\]$/;
+const CUT_NOTE =
+	/\n\n\[Showing (?:lines|last) [^\n]*?\. (?:Full output: ([^\n]+)|Could not save the full output: [^\n]*)\]$/;
 const NO_OUTPUT = "(no output)";
 
-/** The result in `text`; `failed`: a status may end it; `cut`: a note of the kept lines may end the output. */
+/**
+ * The result in `text`; `failed`: a status may end it; `cut`: the result's details say that pi kept only the output's
+ * end. A command that timed out or was aborted has no details, so before a status pi's note itself says so.
+ */
 export function bashResult(text: string, failed: boolean, cut: boolean): BashResult {
 	const ended = failed ? STATUS.exec(text) : null;
 	const written = ended === null ? text : text.slice(0, ended.index);
-	const output = cut ? written.replace(CUT_NOTE, "") : written;
+	const note = cut || ended !== null ? CUT_NOTE.exec(written) : null;
+	const output = note === null ? written : written.slice(0, note.index);
 	return {
 		output: output === NO_OUTPUT ? "" : output,
 		status: ended?.[1],
 		exitCode: ended?.[2] === undefined ? undefined : Number(ended[2]),
+		cut: cut || note !== null,
+		fullOutputPath: note?.[1],
 	};
 }

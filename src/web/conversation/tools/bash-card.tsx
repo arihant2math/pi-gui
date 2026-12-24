@@ -47,8 +47,8 @@ defineToolCard("bash", {
 /** bash's call as a terminal block, then how it ended where its failure's word says less, then its output's file. */
 function BashDetail({ call }: ToolCardCall) {
 	const command = stringArg(call, "command") ?? "";
-	const { output, status, exitCode } = resultOf(call);
-	const spilled = resultDetail(call, "fullOutputPath");
+	const { output, status, exitCode, cut, fullOutputPath } = resultOf(call);
+	const spilled = resultDetail(call, "fullOutputPath") ?? fullOutputPath;
 	return (
 		<>
 			<CodeBlock
@@ -64,9 +64,9 @@ function BashDetail({ call }: ToolCardCall) {
 			)}
 			{typeof spilled === "string" ? (
 				<Note>{messages.fullOutput(spilled)}</Note>
-			) : resultDetail(call, "truncation") === undefined ? null : (
+			) : cut ? (
 				<Note>{messages.outputStartCut}</Note>
-			)}
+			) : null}
 		</>
 	);
 }
