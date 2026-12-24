@@ -125,6 +125,10 @@ function Tab({
 				}}
 				onClick={() => onShow(pane)}
 				onMouseDown={keepFocus}
+				onMouseUp={(event) => {
+					// Chrome on Linux pastes the selected text on a middle button's release, into the field that kept the focus.
+					if (event.button === MIDDLE) event.preventDefault();
+				}}
 				onPointerDown={(event) => onDrag(pane, event)}
 				value={pane}
 			>
