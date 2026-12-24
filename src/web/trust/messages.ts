@@ -14,7 +14,7 @@ export const messages = {
 	command: "Trust this folder…",
 	chip: "Trust",
 	placeholder: "Trust this folder?",
-	saved: "Saved. It holds for sessions you open from now on.",
+	saved: "Saved. The folder's open sessions take it too, a working one once its run ends.",
 	trustHint: "Loads its own Pi settings, skills, prompts and MCP servers",
 	parentHint: "Also for the folders beside it",
 	distrustHint: "Loads none of them",
@@ -25,7 +25,7 @@ export const messages = {
 
 	row: "This folder",
 	rowHint:
-		"Its own Pi settings, skills, prompts and MCP servers load only while it's trusted. A change holds for sessions you open after it.",
+		"Its own Pi settings, skills, prompts and MCP servers load only while it's trusted. The folder's open sessions take a change too, a working one once its run ends.",
 	rowTrust: "Trusted",
 	rowDistrust: "Not trusted",
 	/** `folder` is the parent's own name: the pick's sheet on a phone has room for little more. */

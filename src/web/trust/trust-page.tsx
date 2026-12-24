@@ -1,5 +1,6 @@
 // "Trust this folder…": pi's `/trust` as a page of the command menu. It saves a decision for the folder, or for
-// every folder beside it, that holds for sessions opened from then on; the session it was asked in goes on as it is.
+// every folder beside it. Open sessions take it too, the one it was asked in among them: each host reloads with it, once
+// its run ends (`settleTrust` in host/host.ts).
 
 import { MenuResult } from "../commands/menu-parts.tsx";
 import type { MenuPage, MenuPageProps } from "../commands/menu-store.ts";
