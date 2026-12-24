@@ -141,6 +141,11 @@
 	--semantic-dimension-travel-press: 0;
 }
 
+/* The message as it was written: its line breaks, blank lines and indentation; a long line wraps. */
+.said {
+	white-space: pre-wrap;
+}
+
 .saidText,
 .saidTime,
 .answerTime {
