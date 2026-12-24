@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { CommandScope } from "../commands/scope.ts";
 import type { PanesById } from "./pane.ts";
 import styles from "./pane-hosts.module.css";
+import { keepPlaces, putBackPlaces, watchScrollers } from "./scroll-places.ts";
 import type { PaneId } from "./tree.ts";
 
 /** The attribute marking a pane's own element among a body's children. */
@@ -29,6 +30,7 @@ export function usePaneElements(mounted: readonly PaneId[]): (pane: PaneId) => H
 			element = document.createElement("div");
 			element.setAttribute(PANE_ELEMENT, "");
 			element.className = styles.pane;
+			watchScrollers(element);
 			elements.set(pane, element);
 		}
 		return element;
@@ -38,6 +40,13 @@ export function usePaneElements(mounted: readonly PaneId[]): (pane: PaneId) => H
 		for (const pane of elements.keys()) if (!still.has(pane)) elements.delete(pane);
 	});
 	return elementOf;
+}
+
+/** The panes' own elements in `body`. */
+function paneElementsIn(body: HTMLElement): HTMLElement[] {
+	return [...body.children].filter(
+		(child): child is HTMLElement => child instanceof HTMLElement && child.hasAttribute(PANE_ELEMENT),
+	);
 }
 
 /**
@@ -87,12 +96,25 @@ export function PaneBody({
 			const element = elementOf(pane);
 			elements.add(element);
 			element.hidden = pane !== shown;
-			if (element.parentElement !== own) own.prepend(element);
+			if (element.parentElement === own) continue;
+			if (element.isConnected) keepPlaces(element);
+			own.prepend(element);
+			putBackPlaces(element);
 		}
-		for (const child of [...own.children]) {
-			if (child.hasAttribute(PANE_ELEMENT) && !elements.has(child)) child.remove();
+		for (const child of paneElementsIn(own)) {
+			if (elements.has(child)) continue;
+			keepPlaces(child);
+			child.remove();
 		}
 	});
+	// A body that goes (its group now inside a split) takes its panes' elements out of the document with it: this
+	// cleanup runs just before.
+	useLayoutEffect(() => {
+		const own = body.current;
+		return () => {
+			if (own !== null) for (const child of paneElementsIn(own)) keepPlaces(child);
+		};
+	}, []);
 	useEffect(() => {
 		const own = body.current;
 		if (own === null) return;
