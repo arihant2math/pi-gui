@@ -2,12 +2,13 @@
 // leaves a branch behind (unless `branchSummary.skipPrompt`); then the move, with its summary being written and
 // cancellable; and a quiet line for how it ended when that isn't plain to see, until the conversation or the person
 // goes on. The Tree pane and a message's "Edit and resend" both go through it; what it holds shows under the entry it
-// is about. On a phone, where one pane shows at a time, a move ends in the conversation: the tree was the way there.
+// is about. On a phone, where one pane shows at a time, a move ends in the conversation: the tree was the way there,
+// and what is left to say is a notice.
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import type { SessionEntry } from "../../protocol/session.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
-import { errorText } from "../notices/notices.ts";
+import { errorText, notify } from "../notices/notices.ts";
 import { CONVERSATION, viewOf } from "../panes/session-layout.ts";
 import { useOpenSessions } from "../stores/open-sessions.ts";
 import { type Leaving, navigate } from "./acts.ts";
@@ -67,11 +68,13 @@ export function useLeaving(session: string, into: "offer" | "insert"): LeavingSt
 				const moved = await navigate(hold, entryId, leaving, into);
 				if (moved.kind === "stopped") say(entryId, messages.summaryCancelled);
 				else if (moved.kind === "refused") say(entryId, messages.navigationRefused);
-				else if (moved.offered === false) say(entryId, messages.draftKept);
+				// On a phone the row is about to be hidden, and a line under it with it.
+				else if (moved.offered === false && !narrow) say(entryId, messages.draftKept);
 				else setAside(undefined);
 				if (moved.kind === "moved" && narrow) {
 					const { kind, target } = viewOf(CONVERSATION);
 					hold.panes.open(kind, target);
+					if (moved.offered === false) notify("info", messages.draftKept);
 				}
 			} catch (error) {
 				say(entryId, errorText(error), true);
