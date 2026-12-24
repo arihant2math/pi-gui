@@ -16,6 +16,13 @@ test("every place is found, letter case ignored", () => {
 	assert.deepEqual(placesIn("Cart", " "), []);
 });
 
+test("a refused place doesn't hide one that starts inside it", () => {
+	assert.deepEqual(
+		placesIn("aaa", "aa", (start) => start > 0),
+		[[1, 3]],
+	);
+});
+
 test("a letter that is longer in lower case doesn't shift the places after it", () => {
 	const text = "🚚 İİ to İstanbul cart";
 	assert.deepEqual(found(text, "cart"), ["cart"]);
