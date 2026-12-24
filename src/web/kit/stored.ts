@@ -36,7 +36,6 @@ export function stored<T>(key: string, initial: T, parse: (raw: unknown) => T | 
 		}
 	};
 	const load = () => {
-		known = true;
 		value = initial;
 		try {
 			const raw = localStorage.getItem(key);
@@ -50,13 +49,21 @@ export function stored<T>(key: string, initial: T, parse: (raw: unknown) => T | 
 		load();
 		for (const changed of listeners) changed();
 	};
+	// Followed from the first use on, also while nothing on the page shows the value: what another tab changed
+	// meanwhile would be missed, and the old value shown again.
+	const follow = () => {
+		if (known) return;
+		known = true;
+		window.addEventListener("storage", onStorage);
+		load();
+	};
 	return {
 		read: () => {
-			if (!known) load();
+			follow();
 			return value;
 		},
 		write: (next) => {
-			known = true;
+			follow();
 			value = next;
 			if (pause === 0) save();
 			else if (due === undefined) {
@@ -66,11 +73,10 @@ export function stored<T>(key: string, initial: T, parse: (raw: unknown) => T | 
 			for (const changed of listeners) changed();
 		},
 		subscribe: (changed) => {
-			if (listeners.size === 0) window.addEventListener("storage", onStorage);
+			follow();
 			listeners.add(changed);
 			return () => {
 				listeners.delete(changed);
-				if (listeners.size === 0) window.removeEventListener("storage", onStorage);
 			};
 		},
 	};
