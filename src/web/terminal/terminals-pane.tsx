@@ -40,13 +40,16 @@ function TerminalsPane({ session }: PaneProps) {
 			pending: view.pending,
 			open: cwd === undefined ? undefined : () => void sized(cwd),
 			show: (id) => {
+				// The one that shows already isn't drawn anew: it takes the keys now.
+				if (id === view.shown) return void focusShown(body.current);
 				focusNext.current = true;
 				terminals.show(id);
 			},
+			focus: () => void focusShown(body.current),
 			close: terminals.close,
 			remove: terminals.remove,
 		};
-	}, [terminals, view.pending, cwd]);
+	}, [terminals, view.pending, view.shown, cwd]);
 	const again = (row: PtyInfo) => {
 		focusNext.current = true;
 		void terminals.open(row.cwd, cellsFor(body.current!)).then((opened) => {
@@ -171,6 +174,13 @@ function useAsked(session: string, open: (() => void) | undefined): void {
 	}, [session, asked, open]);
 }
 
+/** Gives the keys to the terminal that shows in `body`; whether one does. */
+function focusShown(body: HTMLElement | null): boolean {
+	const field = body?.querySelector<HTMLElement>(":scope > :not([hidden]) [data-terminal-input]");
+	field?.focus({ preventScroll: true });
+	return field != null;
+}
+
 /** Gives the keys to the terminal `shown` once it is drawn, after a person's act showed it (`wanted`). */
 function useFocusShown(
 	body: RefObject<HTMLElement | null>,
@@ -179,11 +189,7 @@ function useFocusShown(
 ): void {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: another terminal shown is what moves the focus.
 	useLayoutEffect(() => {
-		if (!wanted.current) return;
-		const field = body.current?.querySelector<HTMLElement>(":scope > :not([hidden]) [data-terminal-input]");
-		if (field == null) return;
-		wanted.current = false;
-		field.focus({ preventScroll: true });
+		if (wanted.current && focusShown(body.current)) wanted.current = false;
 	}, [body, wanted, shown]);
 }
 

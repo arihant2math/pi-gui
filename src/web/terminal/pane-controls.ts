@@ -10,6 +10,8 @@ export interface PaneControls {
 	/** Opens a terminal where the session works; none while that isn't known. */
 	readonly open: (() => void) | undefined;
 	readonly show: (id: string) => void;
+	/** Gives the keys to the terminal that shows. */
+	readonly focus: () => void;
 	/** Ends a terminal and takes it off the list; rejects when the server refuses. */
 	readonly close: (id: string) => Promise<void>;
 	/** Takes an ended terminal off the list. */

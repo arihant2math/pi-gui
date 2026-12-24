@@ -55,7 +55,18 @@ export const TerminalList = memo(function TerminalList({ controls, rows, shown }
 							className={styles.row}
 							data-terminals-ended={row.exited === undefined ? undefined : ""}
 							data-terminals-item={row.id}
-							onClick={() => controls.show(row.id)}
+							onClick={(event) => {
+								// What the × asks stands elsewhere on the page, yet React brings its clicks here too.
+								if (event.currentTarget.contains(event.target as Element)) controls.show(row.id);
+							}}
+							onKeyDown={(event) => {
+								// The tree leaves these two to the row, a div without a press of its own. Not those of what is
+								// in the row: its ×, and the question the × asks.
+								if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " "))
+									return;
+								event.preventDefault();
+								controls.show(row.id);
+							}}
 						>
 							<FileTree.ItemIcon className={styles.rowIcon}>
 								<TerminalMark row={row} />
@@ -102,7 +113,8 @@ function CloseButton({ controls, row }: { readonly controls: PaneControls; reado
 	return (
 		<ConfirmPopover
 			act={messages.closeAct}
-			onConfirm={() => controls.close(row.id)}
+			// The row goes, and its × with it: the keys go to the terminal that shows then.
+			onConfirm={() => controls.close(row.id).then(controls.focus)}
 			text={messages.closeText}
 			title={messages.closeTitle(row.number)}
 			trigger={
