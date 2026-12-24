@@ -14,6 +14,7 @@ import { ErrorLine } from "../kit/error-line.tsx";
 import { SessionPanes } from "../panes/session-panes.tsx";
 import { Requests } from "../requests/requests.tsx";
 import { useConversation, useOpenSession, useOpenSessions } from "../stores/open-sessions.ts";
+import { useSessionIndex } from "../stores/session-index.ts";
 import { messages } from "./messages.ts";
 import styles from "./session-screen.module.css";
 import { useStartupNotice } from "./startup-notice.ts";
@@ -56,20 +57,42 @@ export function SessionScreen({ session }: { session: string }) {
 	return (
 		<ScopeContext value={scope}>
 			<div className={styles.session} data-session={session} ref={ref}>
-				{open.status === "stopped" && open.error !== undefined ? (
-					<Notice.Root className={styles.stopped} semantic="negative">
-						<Notice.Icon />
-						<Notice.Trigger>{messages.sessionStopped}</Notice.Trigger>
-						<Notice.Actions>
-							<Notice.Action onClick={() => store.reopen(session)}>{messages.startAgain}</Notice.Action>
-						</Notice.Actions>
-						<Notice.Detail>{open.error}</Notice.Detail>
-					</Notice.Root>
-				) : null}
+				{open.status === "stopped" ? <Stopped error={open.error} session={session} /> : null}
 				<SessionPanes conversation={conversation} session={session} />
 				<Requests requests={open.requests} session={session} />
 			</div>
 		</ScopeContext>
+	);
+}
+
+/**
+ * Says that the session's host is gone and offers to start it again: it fell over (`error`), or was closed on purpose,
+ * as from another window. A closed one that the list no longer has was deleted, or never had a file: nothing to start.
+ */
+function Stopped({ session, error }: { session: string; error: string | undefined }) {
+	const store = useOpenSessions();
+	const index = useSessionIndex();
+	const startAgain = (
+		<Notice.Actions>
+			<Notice.Action onClick={() => store.reopen(session)}>{messages.startAgain}</Notice.Action>
+		</Notice.Actions>
+	);
+	if (error !== undefined)
+		return (
+			<Notice.Root className={styles.stopped} semantic="negative">
+				<Notice.Icon />
+				<Notice.Trigger>{messages.sessionStopped}</Notice.Trigger>
+				{startAgain}
+				<Notice.Detail>{error}</Notice.Detail>
+			</Notice.Root>
+		);
+	const gone = index.kind === "ready" && !index.sessions.some((each) => each.id === session);
+	return (
+		<Notice.Root className={styles.stopped} semantic="information">
+			<Notice.Icon />
+			<Notice.Title>{gone ? messages.sessionGone : messages.sessionClosed}</Notice.Title>
+			{gone ? null : startAgain}
+		</Notice.Root>
 	);
 }
 

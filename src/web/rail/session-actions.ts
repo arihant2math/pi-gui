@@ -54,7 +54,15 @@ export function useSessionActions(): SessionActions {
 				await server.call("sessions.settle", { session, settled });
 			},
 			remove: async (session) => {
-				await server.call("sessions.delete", { session });
+				// Followed no longer, so that its end is not told on a screen that is about to go; a refused delete ended it
+				// too, and a session still showing is opened again. Offline, this fails first: nothing ended.
+				await server.call("sessions.close", { session });
+				try {
+					await server.call("sessions.delete", { session });
+				} catch (error) {
+					if (open.read(session) !== undefined) open.reopen(session);
+					throw error;
+				}
 				const { route } = router.place();
 				if (route.screen === "session" && route.session === session) router.go(hrefOf({ screen: "start" }));
 			},

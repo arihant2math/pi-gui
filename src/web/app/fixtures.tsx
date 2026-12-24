@@ -63,6 +63,11 @@ frame("session, a request waits", {}, (server) =>
 frame("session, its host stopped", {}, (server) =>
 	server.push("session.closed", { error: "The session's process ended (exit code 1)." }, ID),
 );
+frame("session, closed in another window", {}, (server) => server.push("session.closed", { error: undefined }, ID));
+frame("session, deleted in another window", {}, (server) => {
+	server.push("session.closed", { error: undefined }, ID);
+	server.push("sessions.changed", { upserts: [], removed: [ID] });
+});
 frame("session, a notice", {}, (server) =>
 	server.push(
 		"session.event",

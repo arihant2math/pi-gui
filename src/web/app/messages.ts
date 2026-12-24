@@ -34,5 +34,7 @@ export const messages = {
 	retry: "Retry",
 	loadingSession: "Loading the session…",
 	sessionStopped: "The session stopped unexpectedly",
+	sessionClosed: "This session was closed",
+	sessionGone: "This session isn't here any more",
 	startAgain: "Start again",
 };
