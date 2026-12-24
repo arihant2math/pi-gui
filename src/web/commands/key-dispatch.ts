@@ -4,7 +4,8 @@
 // field: a plain key, and on an Apple device Option with a key that types a character (Option+/ is "÷"). Nor do the
 // field's own editing keys where Control is their modifier: Ctrl+X cuts there, though pi has it copy the answer. A
 // two-step key waits for its second press, and says so in a hint at the window's foot; that second press is taken
-// before any widget sees it (the person began a key, so an arrow that ends it is not the tab list's).
+// before any widget sees it (the person began a key, so an arrow that ends it is not the tab list's), and so is an
+// Escape that gives the key up (it is not the composer's, which would stop the run).
 
 import { createElement, type ReactNode, useEffect, useSyncExternalStore } from "react";
 import { messages as noticeMessages } from "../notices/messages.ts";
@@ -39,7 +40,7 @@ export function runCommand(command: Command, handler: CommandHandler): void {
 	}
 }
 
-/** The second press of a two-step key, on the way down to its target: runs the command it completes. */
+/** The second press of a two-step key, on the way down to its target: runs the command it completes; Escape ends the wait. */
 function onSecondStep(event: KeyboardEvent): void {
 	const waited = pending;
 	if (waited === undefined || isImeKey(event) || isModifierKey(event.key)) return;
@@ -50,12 +51,17 @@ function onSecondStep(event: KeyboardEvent): void {
 		if (!stepMatches(step, pressed, appleDevice())) continue;
 		const handler = handlerOf(command, chain);
 		if (handler === undefined) continue;
-		event.preventDefault();
-		// The one place a key is kept from its target: it belongs to the key the person began.
-		event.stopPropagation();
+		keepFromTarget(event);
 		runCommand(command, handler);
 		return;
 	}
+	if (event.key === "Escape") keepFromTarget(event);
+}
+
+/** The one place a key is kept from its target: it belongs to the key the person began. */
+function keepFromTarget(event: KeyboardEvent): void {
+	event.preventDefault();
+	event.stopPropagation();
 }
 
 function onKeyDown(event: KeyboardEvent): void {
