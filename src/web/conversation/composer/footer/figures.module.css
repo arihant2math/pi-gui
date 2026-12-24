@@ -138,6 +138,15 @@
 	}
 }
 
+/* Bigger text on a phone, where the footer wraps (`footer.module.css`): the figures wrap too rather than be cut. */
+@container (inline-size < 16rem) {
+	.figures {
+		flex: 0 1 auto;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+	}
+}
+
 /*
  * A figure in detail: its parts' colours, the same in its bar and its rows (and for the same kind in each). At least
  * five 48 px targets wide, so a short title still gives its bar some length.

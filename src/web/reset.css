@@ -1,5 +1,5 @@
 /*
- * From Pi Roam's src/web/reset.css, unchanged.
+ * From Pi Roam's src/web/reset.css; the page's narrowest width is in pixels.
  *
  * The page's reset: box sizing, the canvas and the text in the brand's tokens, the root filling the window, and what
  * can be selected. Base UI's scrollbar hiding, whose inline `<style>` page.tsx turns off for the CSP, is Elanor's own
@@ -21,8 +21,10 @@ body {
 	overscroll-behavior-y: none;
 }
 
+/* In pixels: the text size is the root's font size (app/text-size.tsx), and a floor in rem grows with it past a phone's
+ * window. */
 html {
-	min-width: 20rem;
+	min-width: 320px;
 	height: 100%;
 	-webkit-text-size-adjust: 100%;
 	text-size-adjust: 100%;

@@ -1,6 +1,7 @@
 /*
  * The session composer's footer row (`footer.tsx`), after Pi Roam's plugins/transcript/composer-footer.module.css.
- * One line at every width: the model's name gives way, cut short, before anything wraps. Elanor's tokens only.
+ * One line, the model's name giving way, cut short, before anything wraps, down to a phone's width at the page's own
+ * text size; only bigger text on a phone wraps it (below). Elanor's tokens only.
  */
 
 /* Elanor's footer wraps above its narrow size, by its items' whole widths: nothing in it would ever be cut short. */
@@ -27,4 +28,19 @@
  */
 .details {
 	display: contents;
+}
+
+/*
+ * Bigger text on a phone (the text size scales the rem): the figures alone take most of the line, and the pickers would
+ * shrink to nothing. The row wraps, as Elanor's own does in a wide composer, and so do the figures where even they
+ * don't fit one line (`figures.module.css`).
+ */
+@container (inline-size < 16rem) {
+	[data-composer-footer]:has(> .details) {
+		flex-wrap: wrap;
+	}
+
+	.details {
+		flex-shrink: 1;
+	}
 }
