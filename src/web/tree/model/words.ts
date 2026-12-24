@@ -8,6 +8,7 @@ import type { SessionEntry } from "../../../protocol/session.ts";
 import { branchSummaryText, imagesOf, saidOf, skillOf, textOf } from "../../conversation/model/content.ts";
 import { plainText } from "../../conversation/model/plain-text.ts";
 import type { Call } from "../../conversation/model/rows.ts";
+import { REPORT_TYPE, reportWords } from "../../kernel/report-words.ts";
 import { messages as modelMessages } from "../../models/messages.ts";
 import { messages } from "../messages.ts";
 import type { SessionTree } from "./nodes.ts";
@@ -56,11 +57,10 @@ function words(kind: EntryKind, text: string, lead?: string): EntryWords {
 	return { kind, lead, text, failed: false, call: undefined, model: undefined };
 }
 
-/** What a message of a known type is, said before its text. One of another type has no such words: never its id. */
-const MESSAGE_KINDS: Readonly<Record<string, string>> = {
-	"codemode-task": messages.backgroundTask,
-	"task-report": messages.backgroundTask,
-};
+/** An extension's message: its text, or for a background task's report what the transcript's marker says of it. */
+function extensionWords(type: string, content: string | (TextContent | ImageContent)[], details: unknown): EntryWords {
+	return words("extension", type === REPORT_TYPE ? reportWords(details).join(" ") : oneLine(textOf(content)));
+}
 
 /** The file lists pi ends a summary with, between tags of its own. */
 const FILE_LISTS = /<(read-files|modified-files)>[\s\S]*?<\/\1>/g;
@@ -127,7 +127,7 @@ function wordsOf(entry: SessionEntry, tree: SessionTree): EntryWords {
 				case "bashExecution":
 					return words("command", oneLine(message.command));
 				case "custom":
-					return words("extension", oneLine(textOf(message.content)), MESSAGE_KINDS[message.customType]);
+					return extensionWords(message.customType, message.content, message.details);
 				case "system":
 					return words("state", messages.systemPrompt);
 				default:
@@ -135,7 +135,7 @@ function wordsOf(entry: SessionEntry, tree: SessionTree): EntryWords {
 			}
 		}
 		case "custom_message":
-			return words("extension", oneLine(textOf(entry.content)), MESSAGE_KINDS[entry.customType]);
+			return extensionWords(entry.customType, entry.content, entry.details);
 		case "compaction":
 			return words("compaction", messages.compacted(entry.tokensBefore));
 		case "branch_summary":

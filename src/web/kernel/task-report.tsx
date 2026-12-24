@@ -10,36 +10,13 @@ import { memo } from "react";
 import { CodeBlock, defineMessageCard, type RowOf, useConversationPlace } from "../conversation/index.ts";
 import { Pictures } from "../conversation/transcript/pictures.tsx";
 import rows from "../conversation/transcript/rows/rows.module.css";
-import { messages, type TaskEnd } from "./messages.ts";
+import { messages } from "./messages.ts";
+import { REPORT_TYPE, reportWords } from "./report-words.ts";
 import styles from "./task-report.module.css";
-
-/** The tasks a report is about, as codemode's message carries them. */
-interface Reported {
-	name: string;
-	status: TaskEnd;
-	durationMs: number;
-}
-
-function reportedTasks(details: unknown): Reported[] {
-	const tasks = (details as { tasks?: Reported[] } | undefined)?.tasks;
-	return Array.isArray(tasks) ? tasks : [];
-}
-
-/**
- * What the marker says of `tasks`, and of a single one how it ended, which stays whole where its name is cut short;
- * without any, the message is the note about the tree.
- */
-function words(tasks: Reported[]): [what: string, how?: string] {
-	if (tasks.length === 0) return [messages.keptState];
-	if (tasks.length > 1) return [messages.endedSeveral(tasks.length)];
-	const [{ name, status, durationMs }] = tasks;
-	return [messages.endedTask(name), messages.endedHow(status, durationMs / 1000)];
-}
 
 const TaskReport = memo(function TaskReport({ row }: { readonly row: RowOf<"custom"> }) {
 	const { session } = useConversationPlace();
-	const tasks = reportedTasks(row.details);
-	const said = words(tasks);
+	const said = reportWords(row.details);
 	const [what, how] = said;
 	return (
 		<Collapsible.Root data-kernel-report="">
@@ -68,4 +45,4 @@ const TaskReport = memo(function TaskReport({ row }: { readonly row: RowOf<"cust
 	);
 });
 
-defineMessageCard("codemode-task", TaskReport);
+defineMessageCard(REPORT_TYPE, TaskReport);

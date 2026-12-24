@@ -173,9 +173,10 @@ export function inflate(bones: readonly Bone[]): SessionEntry[] {
 				return {
 					...base,
 					type: "custom_message",
-					customType: "task-report",
-					content: "A background task ended: the staging copy is restored.",
+					customType: "codemode-task",
+					content: "Background task `restore` finished after 41.3 seconds.\nValue:\nthe staging copy is restored",
 					display: true,
+					details: { tasks: [{ name: "restore", status: "ok", durationMs: 41_300 }] },
 				};
 			case "b":
 				return {

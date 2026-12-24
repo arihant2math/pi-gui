@@ -280,6 +280,29 @@ test("selecting: a message of the person's sends the leaf to its parent, anythin
 	assert.equal(isForkPoint(of("a2")), false);
 });
 
+test("a background task's report says once which task and how it ended; the search and Copy take all it told", () => {
+	const told = "Background task `ticker` failed after 20.7 seconds.\nError:\nno such table";
+	const task = (name: string) => ({ name, status: "error", durationMs: 20_700 });
+	const report = (id: string, details?: object) =>
+		entry(id, null, { type: "custom_message", customType: "codemode-task", content: told, display: true, details });
+	const entries = [
+		report("one", { tasks: [task("ticker")] }),
+		report("two", { tasks: [task("ticker"), task("build")] }),
+		report("note"),
+	];
+	const tree = treeOf(entries);
+	assert.deepEqual(
+		entries.map((each) => entryWords(each, tree)).map(({ lead, text }) => [lead, text]),
+		[
+			[undefined, "Background task ticker failed · 20.7s"],
+			[undefined, "2 background tasks ended"],
+			[undefined, "The kernel kept its state"],
+		],
+	);
+	assert.equal(treeRows(tree, null, view("default", "no such table")).rows.length, 3);
+	assert.equal(copyText(entries[0] as SessionEntry), told);
+});
+
 test("a row's words and what Copy takes: a tool's result is its call, an answer without text says how it ended", () => {
 	const entries = [
 		you("u1", null, "first\n\twith a second line"),

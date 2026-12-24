@@ -27,7 +27,6 @@ export const messages = {
 	switchedTo: (model: string) => `Switched to ${model}`,
 	thinkingLevel: (level: string) => `Thinking level: ${level}`,
 	savedState: "Saved state",
-	backgroundTask: "Background task",
 	otherEntry: "Other entry",
 	contextOmitted: "Left an entry out of the context",
 	contextReplaced: "Replaced an entry in the context",
