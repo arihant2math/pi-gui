@@ -3,11 +3,12 @@
 //
 // The page's notices: each an Elanor `Notice` in a column at the bottom of the window, above the page. One closes
 // with its × or on its own after a while, though not under the pointer, with the focus in it, or with its detail
-// open; a few at most stay, the newest last.
+// open; a few at most stay, the newest last. While a request waits, the column stands above its card.
 
 import { Notice } from "@earendil-works/elanor-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { holdRootSize } from "../kit/index.ts";
 import { messages } from "./messages.ts";
 import styles from "./notice-column.module.css";
 import { dismissNotice, errorText, type NoticeAction, type NoticeItem, notify, useNotices } from "./notices.ts";
@@ -22,13 +23,19 @@ export function NoticeColumn() {
 	const notices = useNotices();
 	if (notices.length === 0) return null;
 	return createPortal(
-		<div className={styles.notices} data-notices="">
+		<div className={styles.notices} data-notices="" ref={holdSize}>
 			{notices.map((notice) => (
 				<NoticeView key={notice.id} notice={notice} />
 			))}
 		</div>,
 		document.body,
 	);
+}
+
+/** `--notices-block-size` is the column's height while it shows: the room a waiting request's card leaves it. */
+function holdSize(column: HTMLElement | null): (() => void) | undefined {
+	if (column === null) return;
+	return holdRootSize("--notices-block-size", column, () => column.offsetHeight);
 }
 
 function NoticeView({ notice }: { notice: NoticeItem }) {

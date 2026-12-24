@@ -1,11 +1,13 @@
 // The requests' fixtures: each kind of request waiting over a stand-in session, several waiting at once, one that
-// closes soon, and an answer the server refuses. An answer sent takes its request away, as the host's does.
+// closes soon, one with notices above it, and an answer the server refuses. An answer sent takes its request away, as
+// the host's does.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { UiRequest } from "../../protocol/session.ts";
 import { fails } from "../fixtures/fake-server.ts";
 import { defineFixture } from "../fixtures/fixtures.ts";
 import { FixtureWorld } from "../fixtures/world.tsx";
+import { notify } from "../notices/notices.ts";
 import type { PendingRequest } from "../stores/open-sessions.ts";
 import styles from "./fixtures.module.css";
 import { Requests } from "./requests.tsx";
@@ -154,6 +156,15 @@ function Session({ waiting, refusal }: { waiting: readonly UiRequest[]; refusal?
 	);
 }
 
+/** What an extension says before it asks. */
+function Said() {
+	useEffect(() => {
+		notify("info", "Checked 214 files under build/");
+		notify("warning", "3 of them are not ignored by git");
+	}, []);
+	return null;
+}
+
 defineFixture({ id: "requests/select", render: () => <Session waiting={[MERGE]} /> });
 defineFixture({ id: "requests/trust", render: () => <Session waiting={[TRUST]} /> });
 defineFixture({ id: "requests/select many options", render: () => <Session waiting={[BRANCH]} /> });
@@ -166,6 +177,15 @@ defineFixture({ id: "requests/stacked", render: () => <Session waiting={[REMOVE,
 defineFixture({
 	id: "requests/timeout",
 	render: () => <Session waiting={[{ ...REMOVE, timeoutAt: Date.now() + 25_000 }]} />,
+});
+defineFixture({
+	id: "requests/notices",
+	render: () => (
+		<>
+			<Session waiting={[REMOVE, MIGRATION]} />
+			<Said />
+		</>
+	),
 });
 defineFixture({
 	id: "requests/failed answer",

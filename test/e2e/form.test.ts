@@ -1,5 +1,5 @@
-// A form of questions in Chrome, on the built page's fixture: the arrow keys in the field under "Other" are the
-// field's, and those on the options choose among them.
+// Waiting requests in Chrome, on the built page's fixtures. In a form of questions the arrow keys in the field under
+// "Other" are the field's, and those on the options choose among them. Notices stand clear of a request's card.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -63,4 +63,23 @@ test("arrow keys in the field under Other leave the choice, and on the options t
 	await page.keyboard.press("ArrowUp");
 	assert.equal(await page.getByRole("radio", { name: "Production" }).getAttribute("aria-checked"), "true");
 	await field.waitFor({ state: "detached" });
+});
+
+test("notices stand above a waiting request's card, and a tall card leaves them room", async () => {
+	await page.setViewportSize({ width: 400, height: 500 });
+	await page.goto(new URL("/fixtures.html?show=requests%2Fnotices", server.url).href);
+	/** Waits until the notices end above the card, both inside the window. */
+	const clear = () =>
+		page.waitForFunction(() => {
+			const notices = document.querySelector("[data-notices]")?.getBoundingClientRect();
+			const card = document.querySelector("[data-request-card]")?.getBoundingClientRect();
+			if (notices === undefined || card === undefined) return false;
+			return notices.top >= 0 && notices.bottom <= card.top && card.bottom <= innerHeight;
+		});
+	await clear();
+	// Under the pointer a notice stays, so the next card finds both.
+	await page.locator("[data-notice]").first().hover();
+	await page.keyboard.press("Escape");
+	await page.locator("[data-request-card=form]").waitFor();
+	await clear();
 });

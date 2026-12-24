@@ -12,6 +12,7 @@ import { Heading } from "@earendil-works/elanor-react";
 import { type ReactNode, useId, useState } from "react";
 import type { UiRequest } from "../../protocol/session.ts";
 import { isImeKey } from "../commands/key-events.ts";
+import { holdRootSize } from "../kit/index.ts";
 import { TrustRequest } from "../trust/trust-request.tsx";
 import { type Answering, CANCELLED } from "./answering.ts";
 import { ConfirmRequest } from "./confirm-request.tsx";
@@ -48,7 +49,7 @@ export function RequestCard({ request, count, ...answering }: Answering & { requ
 				if (answering.sending === undefined) answering.onAnswer(CANCELLED);
 			}}
 			onMouseDownCapture={(event) => clicks.pressed(event)}
-			ref={takeFocus}
+			ref={appear}
 			role="dialog"
 			tabIndex={-1}
 		>
@@ -75,9 +76,18 @@ export function RequestCard({ request, count, ...answering }: Answering & { requ
 	);
 }
 
-/** Moves the focus into a card as it appears: to the field its kind marks, else to the card. A tall card stays at its top. */
-function takeFocus(card: HTMLElement | null): void {
-	(card?.querySelector<HTMLElement>("[data-request-focus]") ?? card)?.focus({ preventScroll: true });
+/**
+ * Moves the focus into a card as it appears: to the field its kind marks, else to the card. A tall card stays at its top.
+ * While it shows, `--request-block-size` is what it takes of the window's bottom, which the notices stand clear of.
+ */
+function appear(card: HTMLElement | null): (() => void) | undefined {
+	if (card === null) return;
+	(card.querySelector<HTMLElement>("[data-request-focus]") ?? card).focus({ preventScroll: true });
+	return holdRootSize(
+		"--request-block-size",
+		card,
+		() => document.documentElement.clientHeight - card.getBoundingClientRect().top,
+	);
 }
 
 /** The part of the card a request's kind draws: its fields and its buttons. */

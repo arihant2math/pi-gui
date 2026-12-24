@@ -1,7 +1,10 @@
 /* The sheet of a waiting request (sheet.tsx): a dimmed layer over the session's area, the card at its bottom centre
- * with room around it; on a phone the card lies along the bottom edge. Elanor's tokens only. */
+ * with room around it; on a phone the card lies along the bottom edge. The notices stand above the card
+ * (notices/notice-column.module.css): a tall one leaves them their room. Elanor's tokens only. */
 
 .layer {
+	--notices-room: calc(var(--notices-block-size, 0px) + 2 * var(--semantic-dimension-space-gap-small));
+
 	position: absolute;
 	inset: 0;
 	z-index: var(--semantic-number-layer-floating);
@@ -10,13 +13,14 @@
 	align-items: center;
 	justify-content: flex-end;
 	padding: var(--semantic-dimension-space-padding-medium);
+	padding-block-start: max(var(--semantic-dimension-space-padding-medium), var(--notices-room));
 	background: var(--semantic-color-background-backdrop);
 }
 
 @media (width < 48rem) {
 	.layer {
 		padding: 0;
-		padding-block-start: var(--semantic-dimension-space-padding-xx-large);
+		padding-block-start: max(var(--semantic-dimension-space-padding-xx-large), var(--notices-room));
 	}
 }
 

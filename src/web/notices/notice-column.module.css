@@ -2,7 +2,8 @@
  * From Pi Roam (apps/roam/plugins/commands/failure-notices.module.css); a notice's words and detail keep their lines.
  *
  * The page's notices (notice-column.tsx): a column at the bottom of the window, above the page and its sheets, as wide as
- * a notice reads well; the whole width on a phone, clear of the window's bottom inset. Elanor's tokens only.
+ * a notice reads well; the whole width on a phone, clear of the window's bottom inset and of the card of a waiting
+ * request (requests/request-card.tsx), which it stands above. Elanor's tokens only.
  */
 
 .notices {
@@ -10,7 +11,8 @@
 	inset-inline: 0;
 	inset-block-end: max(
 		var(--semantic-dimension-space-padding-large),
-		var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+		var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)),
+		calc(var(--request-block-size, 0px) + var(--semantic-dimension-space-gap-small))
 	);
 	z-index: var(--semantic-number-layer-overlay);
 	display: flex;
@@ -34,6 +36,11 @@
 	max-block-size: 12lh;
 	overflow-y: auto;
 	white-space: pre-wrap;
+}
+
+/* Fewer lines while a request waits: its card needs the room. */
+:root:has([data-request-card]) :is(.title, .detail) {
+	max-block-size: 3lh;
 }
 
 /* To select and copy. */
