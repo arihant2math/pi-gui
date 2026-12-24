@@ -42,8 +42,11 @@ export interface SessionSnapshot {
 	streamingArgs?: Record<number, string>;
 	/** The tool calls running right now, in the order they began. */
 	toolCalls: RunningToolCall[];
-	/** The person's `!` command that runs, or ended and is not yet an entry. Only the main conversation has one. */
-	bash?: RunningCommand;
+	/**
+	 * The person's `!` commands that are not yet entries, in the order they began: those that ended during a run, which
+	 * become entries after it, then the one that runs. Only the main conversation has them.
+	 */
+	bash?: RunningCommand[];
 	/** What the host waits for the person to decide, oldest first. */
 	requests: UiRequest[];
 	/** Events at or below this number are already in the snapshot. */

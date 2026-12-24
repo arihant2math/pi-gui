@@ -213,7 +213,7 @@ test("a `!` command's output gathers until its message is an entry", () => {
 			{ type: "bash_execution_update", delta: "b\n" },
 		),
 	]);
-	assert.deepEqual([running.bashCommand, running.bashOutput], ["ls", "a\nb\n"]);
+	assert.deepEqual(running.bash, [{ command: "ls", output: "a\nb\n" }]);
 	const done = apply(
 		running,
 		agentEvents(4, {
@@ -235,15 +235,52 @@ test("a `!` command's output gathers until its message is an entry", () => {
 			},
 		}),
 	);
-	assert.deepEqual([done.bashCommand, done.bashOutput], [undefined, undefined]);
+	assert.deepEqual(done.bash, []);
+});
+
+test("`!` commands that have ended stay until their messages are entries, before a run too", () => {
+	const start = createConversation(snapshotOf([]));
+	// pi puts them aside from the moment it prepares a run: here it compacts first.
+	const bash = (seq: number, command: string | undefined): SessionEvent => ({
+		conversation: "main",
+		seq,
+		type: "state",
+		patch: { activity: { ...start.session.activity, compacting: "threshold", bash: command } },
+		cleared: [],
+	});
+	const wrote = (seq: number, delta: string) => agentEvents(seq, { type: "bash_execution_update", delta });
+	const [one, two] = [
+		{ command: "one", output: "1\n" },
+		{ command: "two", output: "2\n" },
+	];
+	const both = apply(start, [
+		bash(1, "one"),
+		...wrote(2, "1\n"),
+		bash(3, undefined),
+		bash(4, "two"),
+		...wrote(5, "2\n"),
+	]);
+	assert.deepEqual(both.bash, [one, two]);
+
+	const [entry] = chain({
+		role: "bashExecution",
+		command: "one",
+		output: "1\n",
+		exitCode: 0,
+		cancelled: false,
+		truncated: false,
+		timestamp: 1,
+	});
+	const over = apply(both, agentEvents(6, { type: "entry_appended", entry: entry! }));
+	assert.deepEqual(over.bash, [two], "the one that still runs stays");
 });
 
 test("a `!` command in the snapshot stands with its output, and goes on", () => {
-	const snapshot = snapshotOf([], { bash: { command: "make", output: "a\n" } });
+	const snapshot = snapshotOf([], { bash: [{ command: "make", output: "a\n" }] });
 	snapshot.state.activity.bash = "make";
 	const start = createConversation(snapshot);
 	const running = apply(start, agentEvents(1, { type: "bash_execution_update", delta: "b\n" }));
-	assert.deepEqual([running.bashCommand, running.bashOutput], ["make", "a\nb\n"]);
+	assert.deepEqual(running.bash, [{ command: "make", output: "a\nb\n" }]);
 });
 
 test("without its host the calls that ran are stopped with what they gave, those that ended stay", () => {

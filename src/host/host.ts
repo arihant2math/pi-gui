@@ -98,8 +98,8 @@ export class Host implements HostContext {
 	/** The tool calls running now, by call id. */
 	private readonly toolCalls = new Map<string, RunningToolCall>();
 	private readonly writtenArgs = new WrittenArgs();
-	/** The person's last `!` command: a snapshot carries it until its entry does. */
-	private bash: RunningCommand | undefined;
+	/** The person's `!` commands, oldest first: a snapshot carries each until its entry does. */
+	private bash: RunningCommand[] = [];
 	private readonly handlers: Partial<SessionHandlers>;
 	private started: AgentSessionRuntime | undefined;
 	private ready = false;
@@ -199,6 +199,7 @@ export class Host implements HostContext {
 		this.held.clear();
 		this.toolCalls.clear();
 		this.writtenArgs.clear();
+		this.bash = [];
 		followTheme(session);
 		applyHttpSettings(session.settingsManager);
 		// Subscribed first, so that what extensions do as the session starts reaches the page.
@@ -244,7 +245,7 @@ export class Host implements HostContext {
 			...readSettings(session),
 			scopedModels: readScope(session),
 			// A `!` command goes on through a reload.
-			activity: { ...AT_REST, bash: session.isBashRunning ? this.bash?.command : undefined },
+			activity: { ...AT_REST, bash: session.isBashRunning ? this.bash.at(-1)?.command : undefined },
 			queue: this.queue(),
 			stats: session.getSessionStats(),
 			tools: readTools(session),
@@ -397,9 +398,17 @@ export class Host implements HostContext {
 	}
 
 	/** The person's `!` command `command` starts. */
-	startBash(command: string): void {
-		this.bash = { command, output: "" };
+	startBash(command: string): RunningCommand {
+		const running = { command, output: "" };
+		this.bash.push(running);
 		this.setActivity({ bash: command });
+		return running;
+	}
+
+	/** `command` failed to run: it never becomes an entry, so the page is told that nothing waits for one. */
+	dropBash(command: RunningCommand): void {
+		this.bash = this.bash.filter((each) => each !== command);
+		this.pushSnapshot();
 	}
 
 	/** Add lines for the person to read; one that is already there is not repeated. */
@@ -476,7 +485,7 @@ export class Host implements HostContext {
 			streamingArgs: this.writtenArgs.read(),
 			toolCalls: [...this.toolCalls.values()],
 			// One that ends during a run becomes an entry only after it.
-			bash: session.isBashRunning || session.hasPendingBashMessages ? this.bash : undefined,
+			bash: this.bash,
 			requests: this.requests.list(),
 			seq: this.seq,
 			live: true,
@@ -622,10 +631,12 @@ export class Host implements HostContext {
 			case "tool_execution_end":
 				this.toolCalls.delete(event.toolCallId);
 				break;
-			case "bash_execution_update":
+			case "bash_execution_update": {
+				const command = this.bash.at(-1);
 				// Of a command that writes on and on only the end is kept, as in its entry.
-				if (this.bash) this.bash.output = (this.bash.output + event.delta).slice(-DEFAULT_MAX_BYTES);
+				if (command) command.output = (command.output + event.delta).slice(-DEFAULT_MAX_BYTES);
 				break;
+			}
 			case "queue_update":
 				this.patchState({ queue: this.queue() });
 				break;
@@ -681,6 +692,11 @@ export class Host implements HostContext {
 		if (count !== this.announced) {
 			for (const entry of manager.getEntries().slice(this.announced)) {
 				this.emit({ type: "agent", event: { type: "entry_appended", entry: toWireEntry(entry) } });
+				if (entry.type === "message" && entry.message.role === "bashExecution") {
+					const { command } = entry.message;
+					const at = this.bash.findIndex((each) => each.command === command);
+					if (at >= 0) this.bash.splice(at, 1);
+				}
 			}
 			this.announced = count;
 			this.written ||= session.sessionFile !== undefined && existsSync(session.sessionFile);

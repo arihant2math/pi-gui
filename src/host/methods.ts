@@ -102,11 +102,14 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 				session.recordBashResult(command, hook.result, { excludeFromContext });
 				return { exitCode: hook.result.exitCode, cancelled: hook.result.cancelled };
 			}
-			host.startBash(command);
+			const running = host.startBash(command);
 			try {
 				const options = { excludeFromContext, operations: hook?.operations };
 				const { exitCode, cancelled } = await session.executeBash(command, undefined, options);
 				return { exitCode, cancelled };
+			} catch (error) {
+				host.dropBash(running);
+				throw error;
 			} finally {
 				host.setActivity({ bash: undefined });
 			}

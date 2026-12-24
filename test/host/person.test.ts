@@ -1,12 +1,14 @@
 // What the person does besides writing to the model: a `!` command, and answering a question an extension asks.
 
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { ProjectTrustStore } from "@earendil-works/pi-coding-agent";
 import type { StyledText } from "../../src/protocol/session.ts";
-import { installExtension, PACKAGES, startHost, type TestHost } from "./harness.ts";
+import { applyEvent } from "../../src/web/conversation/model/events.ts";
+import { createConversation } from "../../src/web/conversation/model/state.ts";
+import { installExtension, PACKAGES, says, startHost, type TestHost } from "./harness.ts";
 
 test("a ! command streams its output and joins the transcript", async () => {
 	const host = await startHost();
@@ -40,16 +42,110 @@ test("a snapshot carries the ! command that runs, with its output so far, until 
 		const command = "echo out; sleep 30";
 		const ended = host.request("session.bash", { command, excludeFromContext: false });
 		await host.until((event) => event.type === "state" && event.patch.activity?.bash === command);
-		assert.equal((await host.request("session.snapshot", {})).bash?.command, command);
+		assert.equal((await host.request("session.snapshot", {})).bash?.[0]?.command, command);
 		await host.agent("bash_execution_update");
-		assert.deepEqual((await host.request("session.snapshot", {})).bash, { command, output: "out\n" });
+		assert.deepEqual((await host.request("session.snapshot", {})).bash, [{ command, output: "out\n" }]);
 
 		await host.request("session.abortBash", {});
 		assert.equal((await ended).cancelled, true);
 		const { bash, entries } = await host.request("session.snapshot", {});
-		assert.equal(bash, undefined);
+		assert.deepEqual(bash, []);
 		const last = entries.at(-1);
 		assert.ok(last?.type === "message" && last.message.role === "bashExecution");
+	} finally {
+		await host.stop();
+	}
+});
+
+test("a snapshot carries every ! command that ended during a run, and one still running after it", async () => {
+	const host = await startHost({ replies: [says("word ".repeat(200))], tokensPerSecond: 20 });
+	try {
+		const bash = (command: string) => host.request("session.bash", { command, excludeFromContext: false });
+		const pending = async () => (await host.request("session.snapshot", {})).bash;
+		await host.request("session.prompt", { text: "Talk" });
+		await host.agent("message_update");
+		await bash("echo one");
+		await bash("echo two");
+		const ended = bash("echo three; sleep 30");
+		await host.until((event) => event.type === "state" && event.patch.activity?.bash === "echo three; sleep 30");
+		await host.agent("bash_execution_update");
+		const three = { command: "echo three; sleep 30", output: "three\n" };
+		assert.deepEqual(await pending(), [
+			{ command: "echo one", output: "one\n" },
+			{ command: "echo two", output: "two\n" },
+			three,
+		]);
+
+		await host.request("session.abort", {});
+		await host.agent("agent_settled");
+		assert.deepEqual(await pending(), [three]);
+		await host.request("session.abortBash", {});
+		await ended;
+		assert.deepEqual(await pending(), []);
+	} finally {
+		await host.stop();
+	}
+});
+
+test("a page keeps the ! commands that end while the context is compacted before a run, as the host does", async () => {
+	const host = await startHost({
+		// The compaction's summary is one of them: it is written for longer than the commands take.
+		replies: [says("word ".repeat(1000)), says("word ".repeat(1000)), says("Done.")],
+		tokensPerSecond: 50,
+		prepare: ({ agentDir }) =>
+			writeFileSync(
+				join(agentDir, "settings.json"),
+				// So much is held back that the first message already fills the context.
+				JSON.stringify({ compaction: { enabled: true, reserveTokens: 127_500, keepRecentTokens: 20 } }),
+			),
+	});
+	try {
+		await host.request("session.prompt", { text: "Talk ".repeat(500) });
+		// The answer has to be longer than what a compaction keeps, or there is nothing to compact.
+		let written = 0;
+		await host.until((event) => {
+			if (event.type !== "agent" || event.event.type !== "message_update") return false;
+			const delta = event.event.assistantMessageEvent;
+			if (delta.type === "text_delta") written += delta.delta.length;
+			return written > 200;
+		});
+		// No compaction follows an answer that was stopped: it comes before the next message's run.
+		await host.request("session.abort", {});
+		await host.agent("agent_settled");
+		const before = await host.request("session.snapshot", {});
+		const run = host.request("session.prompt", { text: "Again" });
+		await host.agent("compaction_start");
+		for (const command of ["echo one", "echo two"]) {
+			await host.request("session.bash", { command, excludeFromContext: false });
+		}
+		const { bash, state } = await host.request("session.snapshot", {});
+		assert.deepEqual([state.activity.compacting, state.activity.running], ["threshold", false]);
+		assert.deepEqual(bash, [
+			{ command: "echo one", output: "one\n" },
+			{ command: "echo two", output: "two\n" },
+		]);
+		assert.deepEqual(host.events.reduce(applyEvent, createConversation(before)).bash, bash);
+
+		await host.request("session.abortWork", { what: "compaction" });
+		await run.catch(() => {});
+	} finally {
+		await host.stop();
+	}
+});
+
+test("a ! command that fails to run is not left waiting, in the host or in a page", async () => {
+	const host = await startHost();
+	try {
+		const before = await host.request("session.snapshot", {});
+		rmSync(host.cwd, { recursive: true });
+		await assert.rejects(
+			host.request("session.bash", { command: "ls", excludeFromContext: false }),
+			/does not exist/,
+		);
+		const { bash, state } = await host.request("session.snapshot", {});
+		assert.deepEqual([bash, state.activity.bash], [[], undefined]);
+		const page = host.events.reduce(applyEvent, createConversation(before));
+		assert.deepEqual([page.bash, page.session.activity.bash], [[], undefined]);
 	} finally {
 		await host.stop();
 	}

@@ -482,6 +482,20 @@ test("messages of other kinds: a custom one only when displayed, the person's ba
 	assert.deepEqual(rows[3]?.kind === "bash" && [rows[3].command, rows[3].exitCode, rows[3].excluded], ["ls", 1, true]);
 });
 
+test("the person's commands that are not entries yet stand one under the other, the last one running", () => {
+	const snapshot = running(snapshotOf([], { bash: ["ls", "ls", "make"].map((command) => ({ command, output: "" })) }));
+	snapshot.state.activity.bash = "make";
+	const rows = rowsOf(createConversation(snapshot)).filter((row) => row.kind === "bash");
+	assert.deepEqual(
+		rows.map((row) => [row.key, row.command, row.running]),
+		[
+			["b:live:ls", "ls", false],
+			["b:live:ls~2", "ls", false],
+			["b:live:make", "make", true],
+		],
+	);
+});
+
 test("an unchanged row is the same object in the next pass", () => {
 	const kept = new KeptValues();
 	const start = createConversation(running(snapshotOf(TURN)));

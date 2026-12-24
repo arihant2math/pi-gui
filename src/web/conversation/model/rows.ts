@@ -352,14 +352,15 @@ class Pass {
 			const of = compacting === undefined ? "answer" : "summary";
 			this.#push("retry", [retry, of], (key) => ({ kind: "retry", key, retry, of }));
 		}
-		const output = state.bashOutput;
-		if (output !== undefined) {
-			this.#push("b:live", [output, state.bashCommand, activity.bash], (key) => ({
+		for (const [index, { command, output }] of state.bash.entries()) {
+			const running = activity.bash !== undefined && index === state.bash.length - 1;
+			// Keyed by the command, not its place, which changes as those before it become entries.
+			this.#push(`b:live:${command}`, [command, output, running], (key) => ({
 				kind: "bash",
 				key,
-				command: state.bashCommand,
+				command,
 				output,
-				running: activity.bash !== undefined,
+				running,
 				exitCode: undefined,
 				cancelled: false,
 				fullOutputPath: undefined,

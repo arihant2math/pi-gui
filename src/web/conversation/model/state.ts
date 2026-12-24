@@ -6,6 +6,7 @@ import type { AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type {
 	ConversationId,
+	RunningCommand,
 	SessionEntry,
 	SessionSnapshot,
 	SessionState,
@@ -54,10 +55,8 @@ export interface ConversationState {
 	readonly streamingArgs: readonly (string | undefined)[];
 	/** Tool executions running at the snapshot or seen since, by call id. */
 	readonly runs: ReadonlyMap<string, ToolRun>;
-	/** What the person's `!` command has written so far; `undefined` when none runs or its message is in the entries. */
-	readonly bashOutput: string | undefined;
-	/** That command. */
-	readonly bashCommand: string | undefined;
+	/** The person's `!` commands whose messages are not in the entries yet, oldest first; only the last can still run. */
+	readonly bash: readonly RunningCommand[];
 	/** Why the last compaction failed, and the entry it came after, until the next one: a run may start right after it. */
 	readonly failure: { readonly message: string; readonly after: string | null } | undefined;
 	/** The compaction the person stopped last, by what had started it, until the next run or compaction. */
@@ -95,8 +94,7 @@ export function createConversation(snapshot: SessionSnapshot): ConversationState
 				},
 			]),
 		),
-		bashOutput: snapshot.bash?.output,
-		bashCommand: snapshot.bash?.command,
+		bash: snapshot.bash ?? [],
 		failure: undefined,
 		cancelled: undefined,
 		requests: snapshot.requests,

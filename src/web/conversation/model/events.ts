@@ -87,8 +87,8 @@ function withSession(
 	const session: SessionState = { ...state.session, ...patch, ...gone };
 	// A `!` command that starts has written nothing yet.
 	const command = session.activity.bash;
-	const started = command !== undefined && state.session.activity.bash === undefined;
-	return started ? { ...state, session, bashOutput: "", bashCommand: command } : { ...state, session };
+	if (command === undefined || state.session.activity.bash !== undefined) return { ...state, session };
+	return { ...state, session, bash: [...state.bash, { command, output: "" }] };
 }
 
 function withActivity(state: ConversationState, patch: Partial<Activity>): ConversationState {
@@ -160,8 +160,11 @@ function applyAgentEvent(state: ConversationState, event: WireAgentEvent): Conve
 			return { ...state, session: { ...state.session, name: event.name } };
 		case "thinking_level_changed":
 			return { ...state, session: { ...state.session, thinkingLevel: event.level } };
-		case "bash_execution_update":
-			return { ...state, bashOutput: (state.bashOutput ?? "") + event.delta };
+		case "bash_execution_update": {
+			const last = state.bash.at(-1);
+			if (last === undefined) return state;
+			return { ...state, bash: state.bash.with(-1, { ...last, output: last.output + event.delta }) };
+		}
 		default:
 			return state;
 	}
@@ -176,15 +179,15 @@ function appendEntry(state: ConversationState, entry: SessionEntry): Conversatio
 	const at = state.entries.findIndex((each) => each.id === entry.id);
 	if (at >= 0) return { ...state, entries: state.entries.with(at, entry) };
 	const message = entry.type === "message" ? entry.message : undefined;
-	const ran = message?.role === "bashExecution";
+	const ran =
+		message?.role === "bashExecution" ? state.bash.findIndex((each) => each.command === message.command) : -1;
 	const written = message?.role === "assistant" && message.timestamp === state.streaming?.timestamp;
 	return {
 		...state,
 		entries: [...state.entries, entry],
 		leafId: entry.id,
 		streaming: written ? undefined : state.streaming,
-		bashOutput: ran ? undefined : state.bashOutput,
-		bashCommand: ran ? undefined : state.bashCommand,
+		bash: ran < 0 ? state.bash : state.bash.toSpliced(ran, 1),
 	};
 }
 
