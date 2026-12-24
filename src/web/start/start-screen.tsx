@@ -4,7 +4,7 @@
 // unless the person went elsewhere meanwhile.
 
 import { Button, Heading } from "@earendil-works/elanor-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ImageInput } from "../../protocol/methods.ts";
 import { hrefOf, useRouter } from "../app/router.ts";
 import { useCommand } from "../commands/commands.ts";
@@ -34,6 +34,12 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 	const screen = useRef<HTMLDivElement>(null);
 	useCommand(ChangeFolder, () => openMenu(folderPage));
 	const cwd = start.kind === "ready" ? start.cwd : undefined;
+	const chosen = useRef(cwd);
+	useLayoutEffect(() => {
+		chosen.current = cwd;
+		// A refusal is about the folder it was said for: it goes once another is chosen.
+		setRefused(undefined);
+	}, [cwd]);
 	const send = async (text: string, images: ImageInput[]) => {
 		if (cwd === undefined) return false;
 		setRefused(undefined);
@@ -56,8 +62,9 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 			return true;
 		} catch (error) {
 			const why = messages.couldntStart(errorText(error));
-			// Starting takes seconds: who left this screen meanwhile would not see its line.
-			if (screen.current === null) notify("error", why);
+			// Starting takes seconds: who left this screen meanwhile would not see its line, and under another folder it
+			// would read as that one's.
+			if (screen.current === null || chosen.current !== cwd) notify("error", why);
 			else setRefused(why);
 			return false;
 		}
