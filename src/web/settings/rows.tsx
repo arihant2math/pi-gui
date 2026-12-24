@@ -533,8 +533,14 @@ export function InputRow({
 	const [draft, setDraft] = useState<string>();
 	const commit = async () => {
 		if (draft === undefined) return;
+		if (draft === value) {
+			// Typed back to the saved text: the edit is gone, and a refusal was about it.
+			setDraft(undefined);
+			save.forget();
+			return;
+		}
 		// Typed on while the write was out: that edit is still in hand.
-		if (draft === value || (await save.write(draft))) setDraft((now) => (now === draft ? undefined : now));
+		if (await save.write(draft)) setDraft((now) => (now === draft ? undefined : now));
 	};
 	return (
 		<Item as="div" Icon={undefined} refused={save.refused}>
