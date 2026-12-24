@@ -16,7 +16,8 @@ export interface SideChat {
 	 * of another mode, or when `fresh`.
 	 */
 	ask(mode: SideMode, question: string, fresh?: boolean): Promise<void>;
-	startOver(): Promise<unknown>;
+	/** Empty the thread; the pane's composer takes the keys for the next question. */
+	startOver(): Promise<void>;
 	/** Start over and close the pane. */
 	clear(): Promise<void>;
 	/** Hand the thread, or a summary of it, to the main conversation, and close the pane. */
@@ -68,7 +69,11 @@ export function useSideChat(session: string): SideChat {
 				if (fresh || now !== mode) await reset(mode);
 				if (question !== "") await server.call("session.prompt", { session, conversation: "side", text: question });
 			},
-			startOver: () => reset("contextual"),
+			startOver: async () => {
+				await reset("contextual");
+				// Start over… leaves with the thread, so its question has nothing to give the focus back to.
+				setFocusAsked(session, true);
+			},
 			clear: async () => {
 				await reset("contextual");
 				panes.close("side");
