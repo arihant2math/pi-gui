@@ -215,7 +215,7 @@ export interface SessionMethods {
 	};
 	/** Go to the next or the previous model of the cycle. `changed` is false where there is no other; `scoped`: the cycle is a chosen list. */
 	"session.cycleModel": {
-		params: { session: string; direction: "forward" | "backward" };
+		params: { session: string; conversation?: ConversationId; direction: "forward" | "backward" };
 		result: { changed: boolean; scoped: boolean };
 	};
 	"session.setThinkingLevel": {

@@ -155,7 +155,8 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			return null;
 		},
 
-		"session.cycleModel": async ({ direction }) => {
+		"session.cycleModel": async ({ conversation = "main", direction }) => {
+			if (conversation !== "main") return beside(conversation, "cycleModel").cycleModel(direction);
 			const cycled = await host.session.cycleModel(direction);
 			host.patchState(readModel(host.session));
 			return { changed: cycled !== undefined, scoped: cycled?.isScoped ?? host.session.scopedModels.length > 0 };

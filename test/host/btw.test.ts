@@ -202,6 +202,43 @@ test("questions wait their turn, and a model of the side chat's own answers them
 	}
 });
 
+test("cycling the side chat's model leaves the main conversation's alone, and brings the level pinned for a model", async () => {
+	const host = await startHost({
+		prepare: ({ agentDir }) =>
+			writeFileSync(
+				join(agentDir, "settings.json"),
+				JSON.stringify({ enabledModels: ["faux/faux-1:high", "faux/faux-2"] }),
+			),
+	});
+	try {
+		const model = async (conversation: "main" | "side") => {
+			const { state } = await host.request("session.snapshot", { conversation });
+			return [state.model?.id, state.thinkingLevel];
+		};
+		const cycle = (direction: "forward" | "backward") =>
+			host.request("session.cycleModel", { conversation: "side", direction });
+		await host.request("session.setThinkingLevel", { level: "low", persist: false });
+
+		assert.deepEqual(await cycle("forward"), { changed: true, scoped: true });
+		assert.deepEqual(await model("side"), ["faux-2", "off"]);
+		await cycle("forward");
+		assert.deepEqual(await model("side"), ["faux-1", "high"], "after the last comes the first");
+		await cycle("backward");
+		assert.deepEqual(await model("side"), ["faux-2", "off"], "before the first comes the last");
+		await cycle("backward");
+		assert.deepEqual(await model("side"), ["faux-1", "high"]);
+		assert.deepEqual(await model("main"), ["faux-1", "low"]);
+
+		await host.request("session.setScopedModels", { models: [{ provider: "faux", id: "faux-1" }] });
+		assert.deepEqual(await cycle("forward"), { changed: false, scoped: true });
+		await host.request("session.setScopedModels", { models: [] });
+		assert.deepEqual(await cycle("forward"), { changed: true, scoped: false });
+		assert.deepEqual([(await model("side"))[0], (await model("main"))[0]], ["faux-2", "faux-1"]);
+	} finally {
+		await host.stop();
+	}
+});
+
 test("stopping an answer gives the waiting questions back and records nothing", async () => {
 	const host = await startHost({ tokensPerSecond: 50, replies: [says(LONG), says("Never said.")] });
 	try {

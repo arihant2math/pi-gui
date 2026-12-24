@@ -58,6 +58,8 @@ export interface ConversationSource {
 	abortWork?(what: Params<"session.abortWork">["what"]): void;
 	/** Change its model (`session.setModel`). */
 	setModel?(provider: string, id: string, persist: boolean): Promise<void>;
+	/** Go to the next or the previous model (`session.cycleModel`). */
+	cycleModel?(direction: Params<"session.cycleModel">["direction"]): Promise<Result<"session.cycleModel">>;
 	/** Change its thinking level (`session.setThinkingLevel`). */
 	setThinkingLevel?(level: Params<"session.setThinkingLevel">["level"], persist: boolean): void | Promise<void>;
 	/** The image one of its entries names by `blob` (`session.blob`). */

@@ -124,6 +124,7 @@ export class SideChat {
 			clearQueue: () => ({ steering: [], followUp: this.takeWaiting() }),
 			removeQueued: (_kind, index, text) => this.removeWaiting(index, text),
 			setModel: (provider, id) => this.setModel(provider, id),
+			cycleModel: (direction) => this.cycleModel(direction),
 			setThinkingLevel: (level) => this.setThinkingLevel(level),
 		});
 	}
@@ -462,6 +463,28 @@ export class SideChat {
 			: { action: "set", timestamp: Date.now(), provider, id, api: model.api };
 		main.sessionManager.appendCustomEntry(MODEL_OVERRIDE, data);
 		this.sync();
+	}
+
+	/** Go to the next or the previous of the models the main conversation cycles through, from the side chat's own. */
+	private async cycleModel(
+		direction: "forward" | "backward",
+	): Promise<SessionMethods["session.cycleModel"]["result"]> {
+		const { modelRuntime, scopedModels } = this.host.session;
+		const available = modelRuntime.getAvailableSnapshot();
+		const same = (a: Model<Api>, b: Model<Api> | undefined) => a.provider === b?.provider && a.id === b.id;
+		const scoped = scopedModels.length > 0;
+		const cycle: readonly { model: Model<Api>; thinkingLevel?: ThinkingLevel }[] = scoped
+			? scopedModels.filter(({ model }) => available.some((each) => same(each, model)))
+			: available.map((model) => ({ model }));
+		const current = this.settings().model;
+		const at = cycle.findIndex(({ model }) => same(model, current));
+		// From a model that is not among them it goes to the first or the last, as in pi.
+		const next = direction === "forward" ? cycle[(at + 1) % cycle.length] : cycle.at(at > 0 ? at - 1 : -1);
+		if (!next || same(next.model, current)) return { changed: false, scoped };
+		await this.setModel(next.model.provider, next.model.id);
+		// The level pinned for a chosen model comes with it.
+		if (next.thinkingLevel) this.setThinkingLevel(next.thinkingLevel);
+		return { changed: true, scoped };
 	}
 
 	/** Give the side chat a thinking level of its own; the main conversation's level makes it follow that one again. */
