@@ -257,7 +257,14 @@ function statsOf(entries: readonly SessionEntry[], sessionId: string, file: stri
 
 /** An activity with `patch` set and the rest at rest. */
 export function activity(patch: Partial<Activity>): Activity {
-	return { running: false, compacting: undefined, summarizingBranch: false, retry: undefined, bash: false, ...patch };
+	return {
+		running: false,
+		compacting: undefined,
+		summarizingBranch: false,
+		retry: undefined,
+		bash: undefined,
+		...patch,
+	};
 }
 
 function restingState(stats: SessionStats): SessionState {

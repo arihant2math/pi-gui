@@ -2,7 +2,7 @@
 // line what came of it: its exit code when not 0, that it was canceled, that the model doesn't get it.
 
 import { Button } from "@earendil-works/elanor-react";
-import { createContext, memo, use } from "react";
+import { memo } from "react";
 import { useServer } from "../../../transport/server.ts";
 import { useConversationPlace } from "../../conversation-place.ts";
 import type { RowOf } from "../../model/rows.ts";
@@ -11,15 +11,11 @@ import { messages } from "../messages.ts";
 import { WorkingMark } from "../working-mark.tsx";
 import styles from "./rows.module.css";
 
-/** The command this page started, while it runs: its events carry only its output, and only a snapshot names it. */
-export const OwnCommandContext = createContext<string | undefined>(undefined);
-
 /** A command of the person's, running or over. */
 export const BashRow = memo(function BashRow({ row }: { readonly row: RowOf<"bash"> }) {
 	const server = useServer();
 	const { session, conversation } = useConversationPlace();
-	const own = use(OwnCommandContext);
-	const command = row.command ?? (row.running ? own : undefined);
+	const { command } = row;
 	const failed = row.exitCode !== undefined && row.exitCode !== 0;
 	const notes = [
 		row.cancelled ? messages.cancelled : undefined,

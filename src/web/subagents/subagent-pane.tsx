@@ -88,7 +88,7 @@ function Ready(props: {
 					data-subagent-pane={path}
 					data-subagent-status={agent?.status}
 				>
-					<Transcript ownCommand={undefined} state={state} />
+					<Transcript state={state} />
 					<InColumn>
 						<div className={styles.foot}>
 							{agent?.status === "running" ? <Stop path={path} session={session} /> : null}

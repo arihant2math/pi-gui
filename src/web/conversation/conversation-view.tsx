@@ -1,7 +1,6 @@
-// The conversation pane: the transcript over the composer, the whole of it a drop zone for pictures. What the two
-// share that belongs to this page alone lives here: the `!` command this page started.
+// The conversation pane: the transcript over the composer, the whole of it a drop zone for pictures.
 
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 import type { ConversationId } from "../../protocol/session.ts";
 import { SubagentsBar } from "../subagents/subagents-bar.tsx";
 import { SessionComposer } from "./composer/session-composer.tsx";
@@ -33,7 +32,6 @@ export function ConversationView(props: ConversationViewProps): ReactNode {
 function View({ session, conversation, state, placeholder }: ConversationViewProps) {
 	const composer = useRef<ComposerHandle>(null);
 	const emptyEscape = useRef<(() => void) | null>(null);
-	const [ownCommand, setOwnCommand] = useState<string>();
 	const { cwd } = state;
 	const place = useMemo<ConversationPlace>(
 		() => ({ session, conversation, cwd, composer, emptyEscape }),
@@ -44,7 +42,7 @@ function View({ session, conversation, state, placeholder }: ConversationViewPro
 			<PictureViewer>
 				<AttachDrop to={composer}>
 					<section className={styles.view} aria-label={messages.conversation}>
-						<Transcript state={state} ownCommand={ownCommand} />
+						<Transcript state={state} />
 						<TranscriptDock>
 							{conversation === "main" ? <SubagentsBar session={session} state={state.session} /> : null}
 							<SessionComposer
@@ -52,7 +50,6 @@ function View({ session, conversation, state, placeholder }: ConversationViewPro
 								session={session}
 								conversation={conversation}
 								state={state}
-								onBashCommand={setOwnCommand}
 								placeholder={placeholder}
 							/>
 						</TranscriptDock>

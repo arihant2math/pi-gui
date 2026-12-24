@@ -53,7 +53,7 @@ export interface ConversationState {
 	readonly runs: ReadonlyMap<string, ToolRun>;
 	/** What the person's `!` command has written so far; `undefined` when none runs or its message is in the entries. */
 	readonly bashOutput: string | undefined;
-	/** That command, when a snapshot told it: the events of one that starts don't. */
+	/** That command. */
 	readonly bashCommand: string | undefined;
 	/** Why the last compaction failed, until the next run or compaction. */
 	readonly failure: string | undefined;

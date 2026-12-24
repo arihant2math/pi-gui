@@ -64,7 +64,7 @@ const AT_REST: Activity = {
 	compacting: undefined,
 	summarizingBranch: false,
 	retry: undefined,
-	bash: false,
+	bash: undefined,
 };
 
 /** The id of the request being answered, for what happens on its behalf. */
@@ -389,7 +389,7 @@ export class Host implements HostContext {
 	/** The person's `!` command `command` starts. */
 	startBash(command: string): void {
 		this.bash = { command, output: "" };
-		this.setActivity({ bash: true });
+		this.setActivity({ bash: command });
 	}
 
 	/** Add lines for the person to read; one that is already there is not repeated. */

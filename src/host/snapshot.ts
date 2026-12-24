@@ -145,7 +145,7 @@ export function emptyState(): SessionState {
 		thinkingLevel: "off",
 		thinkingLevels: [],
 		scopedModels: [],
-		activity: { running: false, compacting: undefined, summarizingBranch: false, retry: undefined, bash: false },
+		activity: { running: false, compacting: undefined, summarizingBranch: false, retry: undefined, bash: undefined },
 		queue: { steering: [], followUp: [] },
 		autoCompaction: true,
 		stats: statsOf([], "", undefined),

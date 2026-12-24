@@ -15,7 +15,6 @@ import { PlainList } from "./list/plain-list.tsx";
 import { messages } from "./messages.ts";
 import { useNoticeChoice } from "./notice-choice.ts";
 import { openedTexts, Reveals } from "./reveals.ts";
-import { OwnCommandContext } from "./rows/bash-row.tsx";
 import { renderRow } from "./rows/row-view.tsx";
 import styles from "./transcript.module.css";
 import { RevealsContext } from "./transcript-context.ts";
@@ -25,9 +24,8 @@ const noAlias = () => undefined;
 const notCommitted = () => false;
 const nothing = () => {};
 
-/** The transcript of `state`; `ownCommand` is the `!` command this page started, while it runs. */
-export function Transcript(props: { readonly state: ConversationState; readonly ownCommand: string | undefined }) {
-	const { state, ownCommand } = props;
+/** The transcript of `state`. */
+export function Transcript({ state }: { readonly state: ConversationState }) {
 	const { session, conversation, cwd } = useConversationPlace();
 	const detail = useDetail();
 	const [kept] = useState(() => new KeptValues());
@@ -51,25 +49,23 @@ export function Transcript(props: { readonly state: ConversationState; readonly 
 	const { activity } = state.session;
 	return (
 		<RevealsContext value={reveals}>
-			<OwnCommandContext value={ownCommand}>
-				<div className={styles.transcript}>
-					<PlainList
-						rows={rows}
-						renderRow={renderRow}
-						anchorOf={anchorOf}
-						anchorAliasOf={noAlias}
-						restoreAnchor={notCommitted}
-						deferEarlier={false}
-						earlier={false}
-						growing={activity.running || activity.bash}
-						onEarlier={nothing}
-						reveal={find.reveal}
-						scrollerRef={setScroller}
-						toEndLabel={messages.toEnd}
-					/>
-					{find.bar === undefined ? null : <FindBar {...find.bar} />}
-				</div>
-			</OwnCommandContext>
+			<div className={styles.transcript}>
+				<PlainList
+					rows={rows}
+					renderRow={renderRow}
+					anchorOf={anchorOf}
+					anchorAliasOf={noAlias}
+					restoreAnchor={notCommitted}
+					deferEarlier={false}
+					earlier={false}
+					growing={activity.running || activity.bash !== undefined}
+					onEarlier={nothing}
+					reveal={find.reveal}
+					scrollerRef={setScroller}
+					toEndLabel={messages.toEnd}
+				/>
+				{find.bar === undefined ? null : <FindBar {...find.bar} />}
+			</div>
 		</RevealsContext>
 	);
 }

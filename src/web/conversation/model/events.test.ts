@@ -186,7 +186,7 @@ test("a `!` command's output gathers until its message is an entry", () => {
 			conversation: "main",
 			seq: 1,
 			type: "state",
-			patch: { activity: { ...start.session.activity, bash: true } },
+			patch: { activity: { ...start.session.activity, bash: "ls" } },
 			cleared: [],
 		},
 		...agentEvents(
@@ -195,7 +195,7 @@ test("a `!` command's output gathers until its message is an entry", () => {
 			{ type: "bash_execution_update", delta: "b\n" },
 		),
 	]);
-	assert.equal(running.bashOutput, "a\nb\n");
+	assert.deepEqual([running.bashCommand, running.bashOutput], ["ls", "a\nb\n"]);
 	const done = apply(
 		running,
 		agentEvents(4, {
@@ -217,12 +217,12 @@ test("a `!` command's output gathers until its message is an entry", () => {
 			},
 		}),
 	);
-	assert.equal(done.bashOutput, undefined);
+	assert.deepEqual([done.bashCommand, done.bashOutput], [undefined, undefined]);
 });
 
 test("a `!` command in the snapshot stands with its output, and goes on", () => {
 	const snapshot = snapshotOf([], { bash: { command: "make", output: "a\n" } });
-	snapshot.state.activity.bash = true;
+	snapshot.state.activity.bash = "make";
 	const start = createConversation(snapshot);
 	const running = apply(start, agentEvents(1, { type: "bash_execution_update", delta: "b\n" }));
 	assert.deepEqual([running.bashCommand, running.bashOutput], ["make", "a\nb\n"]);

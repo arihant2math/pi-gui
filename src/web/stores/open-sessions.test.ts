@@ -104,7 +104,7 @@ test("a session is marked as working while the person's own command runs, as the
 	const store = openSessions(server);
 	store.follow(SESSION);
 	await answer("sessions.open", MAIN);
-	const [starts, ends] = events(MAIN, { activity: activity({ bash: true }) }, { activity: activity({}) });
+	const [starts, ends] = events(MAIN, { activity: activity({ bash: "make" }) }, { activity: activity({}) });
 	push(starts!);
 	assert.equal(store.statuses().get(SESSION)?.status, "working");
 	push(ends!);

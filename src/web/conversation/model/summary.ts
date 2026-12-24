@@ -32,7 +32,7 @@ export function conversationSummary(state: ConversationState): { title: string; 
 		activity.compacting !== undefined ||
 		activity.summarizingBranch ||
 		activity.retry !== undefined ||
-		activity.bash;
+		activity.bash !== undefined;
 	if (working) return { title, status: "working" };
 	const last = branchOf(state.entries, state.leafId).findLast((entry) => entry.type === "message");
 	const failed =

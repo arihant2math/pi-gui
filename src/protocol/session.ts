@@ -80,8 +80,8 @@ export interface Activity {
 	compacting: "manual" | "threshold" | "overflow" | undefined;
 	summarizingBranch: boolean;
 	retry: { attempt: number; maxAttempts: number; until: number; error: string } | undefined;
-	/** A `!` command of the person's is running. */
-	bash: boolean;
+	/** The person's `!` command that is running. */
+	bash: string | undefined;
 }
 
 /** A command the composer offers after `/` besides the built-in ones. */

@@ -29,7 +29,7 @@ export function restingState(): SessionState {
 		thinkingLevel: "off",
 		thinkingLevels: ["off"],
 		scopedModels: [],
-		activity: { running: false, compacting: undefined, summarizingBranch: false, retry: undefined, bash: false },
+		activity: { running: false, compacting: undefined, summarizingBranch: false, retry: undefined, bash: undefined },
 		queue: { steering: [], followUp: [] },
 		autoCompaction: true,
 		stats: {

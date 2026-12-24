@@ -330,7 +330,7 @@ class Pass {
 				key,
 				command: state.bashCommand,
 				output,
-				running: activity.bash,
+				running: activity.bash !== undefined,
 				exitCode: undefined,
 				cancelled: false,
 				fullOutputPath: undefined,

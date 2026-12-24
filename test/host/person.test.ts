@@ -20,7 +20,7 @@ test("a ! command streams its output and joins the transcript", async () => {
 		const running = host.events.flatMap((event) =>
 			event.type === "state" && event.patch.activity ? [event.patch.activity.bash] : [],
 		);
-		assert.deepEqual(running, [true, false]);
+		assert.deepEqual(running, ["echo out; exit 3", undefined]);
 
 		const { entries } = await host.request("session.snapshot", {});
 		const last = entries.at(-1);
@@ -39,7 +39,7 @@ test("a snapshot carries the ! command that runs, with its output so far, until 
 	try {
 		const command = "echo out; sleep 30";
 		const ended = host.request("session.bash", { command, excludeFromContext: false });
-		await host.until((event) => event.type === "state" && event.patch.activity?.bash === true);
+		await host.until((event) => event.type === "state" && event.patch.activity?.bash === command);
 		assert.equal((await host.request("session.snapshot", {})).bash?.command, command);
 		await host.agent("bash_execution_update");
 		assert.deepEqual((await host.request("session.snapshot", {})).bash, { command, output: "out\n" });

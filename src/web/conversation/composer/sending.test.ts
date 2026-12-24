@@ -55,9 +55,9 @@ test("a message sent while pi compacts or summarizes goes to the host, to wait t
 test("Stop stops a retry's wait and a compaction before the run, the person's command last", () => {
 	const retry = { attempt: 1, maxAttempts: 3, until: 0, error: "overloaded" };
 	assert.equal(stoppingOf(idle), undefined);
-	assert.equal(stoppingOf({ ...running, bash: true }), "run");
+	assert.equal(stoppingOf({ ...running, bash: "make" }), "run");
 	assert.equal(stoppingOf({ ...running, retry }), "retry");
 	assert.equal(stoppingOf({ ...running, compacting: "threshold" }), "compaction");
 	assert.equal(stoppingOf({ ...idle, summarizingBranch: true }), "branchSummary");
-	assert.equal(stoppingOf({ ...idle, bash: true }), "bash");
+	assert.equal(stoppingOf({ ...idle, bash: "make" }), "bash");
 });

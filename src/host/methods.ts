@@ -114,7 +114,7 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 				const { exitCode, cancelled } = await session.executeBash(command, undefined, options);
 				return { exitCode, cancelled };
 			} finally {
-				host.setActivity({ bash: false });
+				host.setActivity({ bash: undefined });
 			}
 		},
 

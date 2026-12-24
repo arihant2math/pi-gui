@@ -46,8 +46,9 @@ function withSession(
 	const gone = Object.fromEntries(cleared.map((field) => [field, undefined]));
 	const session: SessionState = { ...state.session, ...patch, ...gone };
 	// A `!` command that starts has written nothing yet.
-	const started = session.activity.bash && !state.session.activity.bash;
-	return started ? { ...state, session, bashOutput: "", bashCommand: undefined } : { ...state, session };
+	const command = session.activity.bash;
+	const started = command !== undefined && state.session.activity.bash === undefined;
+	return started ? { ...state, session, bashOutput: "", bashCommand: command } : { ...state, session };
 }
 
 function withActivity(state: ConversationState, patch: Partial<Activity>): ConversationState {

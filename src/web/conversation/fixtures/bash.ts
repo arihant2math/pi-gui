@@ -64,7 +64,7 @@ export const bash: ConversationFixture = {
 	snapshot: before,
 	events: events(
 		before,
-		{ activity: activity({ bash: true }) },
+		{ activity: activity({ bash: "npm run build" }) },
 		{ type: "bash_execution_update", delta: "\n> webshop@2.14.0 build\n> vite build\n\n" },
 		{ type: "bash_execution_update", delta: "vite v7.2.1 building for production...\n" },
 		{ type: "bash_execution_update", delta: "transforming (212) src/checkout/payment.tsx\n" },

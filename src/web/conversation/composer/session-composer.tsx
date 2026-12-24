@@ -55,8 +55,6 @@ export interface SessionComposerProps {
 	conversation: ConversationId;
 	/** Changes with every event. */
 	state: ConversationState;
-	/** Tells the transcript which `!` command this page started (its Terminal block shows `$ command`). */
-	onBashCommand(command: string | undefined): void;
 	/** What the empty field says, where the conversation has words of its own for it. */
 	placeholder?: string;
 	ref?: Ref<ComposerHandle>;
@@ -125,7 +123,8 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 			const sending = sendingOf(text, pictures.list.length > 0, picked.current ?? "steer", activity);
 			if (sending.kind === "nothing") return;
 			// One command of the person's at a time: the text stays.
-			if (sending.kind === "bash" && (activity.bash || ownBash.current)) return setFailure(messages.bashRunning);
+			if (sending.kind === "bash" && (activity.bash !== undefined || ownBash.current))
+				return setFailure(messages.bashRunning);
 			if (details.event?.type === "click") {
 				// A tap on Send closes a phone's keyboard. Pressed with a keyboard, Send turns disabled as the field
 				// empties, so the focus goes back to the text.
@@ -145,7 +144,6 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 					return;
 				case "bash":
 					ownBash.current = true;
-					props.onBashCommand(sending.command);
 					server
 						.call("session.bash", {
 							session,
@@ -156,7 +154,6 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 						.catch(fail(messages.bashFailed))
 						.finally(() => {
 							ownBash.current = false;
-							latest.current.props.onBashCommand(undefined);
 						});
 					return;
 				case "prompt":

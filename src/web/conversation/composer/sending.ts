@@ -63,6 +63,6 @@ export function stoppingOf(activity: Activity): Stopping | undefined {
 	if (activity.compacting !== undefined) return "compaction";
 	if (activity.summarizingBranch) return "branchSummary";
 	if (activity.running) return "run";
-	if (activity.bash) return "bash";
+	if (activity.bash !== undefined) return "bash";
 	return undefined;
 }
