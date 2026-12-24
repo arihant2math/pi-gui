@@ -70,8 +70,11 @@ export class Trust {
 		this.forNow.set(cwd, trusted);
 	}
 
-	/** Ask the person whether to trust `cwd` and keep the answer. No answer is no trust, for this session. */
-	async ask(cwd: string, ask: (question: UiQuestion) => Promise<UiResponse>): Promise<void> {
+	/**
+	 * Ask the person whether to trust `cwd` and keep the answer. No answer is no trust, for this session. Whether the
+	 * answer was saved, and so decides for other sessions too.
+	 */
+	async ask(cwd: string, ask: (question: UiQuestion) => Promise<UiResponse>): Promise<boolean> {
 		const folder = realpathSync(cwd);
 		const parent = dirname(folder) === folder ? undefined : dirname(folder);
 		const choices = ANSWERS.filter(({ saves }) => saves !== "parent" || parent !== undefined);
@@ -86,5 +89,6 @@ export class Trust {
 		const chosen = response.kind === "value" ? choices.find((choice) => choice.answer === response.value) : undefined;
 		if (chosen?.saves) this.save(cwd, chosen.trusted, chosen.saves === "parent");
 		this.forNow.set(cwd, chosen?.trusted ?? false);
+		return chosen?.saves !== undefined;
 	}
 }

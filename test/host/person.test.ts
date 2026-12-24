@@ -197,6 +197,8 @@ test("a folder with its own pi resources is not trusted until the person says so
 			reloaded.snapshot.state.commands.some((command) => command.name === "local" && command.kind === "prompt"),
 		);
 		assert.deepEqual(Object.values(JSON.parse(readFileSync(join(host.agentDir, "trust.json"), "utf8"))), [true]);
+		// The folder's other sessions and Settings hear of what was saved.
+		assert.deepEqual(host.changes, ["settings"]);
 	} finally {
 		await host.stop();
 	}

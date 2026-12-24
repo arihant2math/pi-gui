@@ -259,23 +259,26 @@ export class Host implements HostContext {
 
 	/**
 	 * Have the session's folder trusted as is decided now, which the person is asked when nobody has decided, and load
-	 * or drop its resources when that changed. Runs as a session starts and whenever Settings may have decided anew.
+	 * or drop its resources when that changed. Runs as a session starts and whenever Settings or another session may
+	 * have decided anew.
 	 */
 	private async settleTrust(): Promise<void> {
 		const cwd = this.runtime.cwd;
 		if (this.trustQuestion) {
-			// The question stands. Answered in Settings meanwhile, it is taken back, and what follows it below applies.
+			// The question stands. Answered elsewhere meanwhile, it is taken back, and what follows it below applies.
 			if (this.trust.decided(cwd) !== undefined) this.trustQuestion.abort();
 			return;
 		}
 		if (this.trust.decided(cwd) === undefined) {
 			const question = new AbortController();
 			this.trustQuestion = question;
-			await this.trust
+			const saved = await this.trust
 				.ask(cwd, (asked) => this.ask(asked, { signal: question.signal }))
 				.finally(() => {
 					this.trustQuestion = undefined;
 				});
+			// The other sessions of the folder may be asking the same.
+			if (saved) this.announce("settings");
 			// The session may have moved to another folder while the question stood.
 			if (this.runtime.cwd !== cwd) return this.settleTrust();
 		}
@@ -514,7 +517,7 @@ export class Host implements HostContext {
 				session.agent.transport = session.settingsManager.getTransport();
 				// Skill commands are listed by a setting.
 				this.patchState({ ...readSettings(session), commands: readCommands(session) });
-				// Trust decisions are announced as settings: Settings may have made one for this folder.
+				// Trust decisions are announced as settings: one may have been made elsewhere for this folder.
 				this.background(this.settleTrust());
 				break;
 			case "auth":
