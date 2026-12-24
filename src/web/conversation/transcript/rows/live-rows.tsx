@@ -112,7 +112,6 @@ export const FailedRow = memo(function FailedRow({ row }: { readonly row: RowOf<
 /** A failed answer's wait before pi tries again: the countdown, and why the answer failed. */
 export const RetryRow = memo(function RetryRow({ row }: { readonly row: RowOf<"retry"> }) {
 	const { retry } = row;
-	const [start] = useState(() => Date.now());
 	const [left, setLeft] = useState(() => secondsLeft(retry.until));
 	useEffect(() => {
 		setLeft(secondsLeft(retry.until));
@@ -126,11 +125,18 @@ export const RetryRow = memo(function RetryRow({ row }: { readonly row: RowOf<"r
 			</Notice.Icon>
 			<Notice.Trigger>{row.of === "answer" ? messages.answerFailed : messages.summaryFailed}</Notice.Trigger>
 			<Notice.Count>{messages.tryingAgain(left, retry.attempt, retry.maxAttempts)}</Notice.Count>
-			<Notice.Progress start={start} end={retry.until} />
+			{/* Keyed: the row stays from one try to the next, and each wait's bar starts empty. */}
+			<WaitBar key={retry.until} until={retry.until} />
 			<Notice.Detail>{retry.error}</Notice.Detail>
 		</Notice.Root>
 	);
 });
+
+/** The bar of one wait, filling from when it is first shown. */
+function WaitBar({ until }: { readonly until: number }) {
+	const [start] = useState(() => Date.now());
+	return <Notice.Progress start={start} end={until} />;
+}
 
 function secondsLeft(until: number): number {
 	return Math.max(0, Math.ceil((until - Date.now()) / 1000));
