@@ -196,7 +196,8 @@
 	grid-template-columns: subgrid;
 	grid-column: 1 / 3;
 	justify-self: stretch;
-	justify-items: start;
+	/* The name as wide as its column, not as its words: only then does it end in its ellipsis before the line's end. */
+	justify-items: stretch;
 	align-items: center;
 	column-gap: var(--semantic-dimension-space-control-gap-large);
 	border-radius: var(--semantic-dimension-radius-small);
