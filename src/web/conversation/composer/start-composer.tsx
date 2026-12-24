@@ -2,17 +2,20 @@
 // and Send, files of the chosen folder after `@`, pictures, and a draft of its own; in its footer the model and the
 // thinking level the session will start on, picked here and kept by the start screen until it makes the session. No
 // queueing and no slash commands: there is no session yet to take them. What is written stays until the session has
-// started with it, and nothing more is sent meanwhile.
+// started with it, and nothing more is sent meanwhile, also from another folder's composer or after a return to the
+// screen. Then only what was sent goes: what was added since goes on in the session's composer, or stays here if the
+// person went elsewhere.
 
 import { Composer, type ComposerActions } from "@earendil-works/elanor-react";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
-import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ImageInput, ModelInfo } from "../../../protocol/methods.ts";
 import type { ModelRef } from "../../../protocol/session.ts";
+import { addedSince } from "./added-since.ts";
 import { type Message, type PasteChip, toText } from "./chips.tsx";
 import styles from "./composer.module.css";
 import { ComposerRoot } from "./composer-root.tsx";
-import { startDraft } from "./draft.ts";
+import { conversationDraft, startDraft } from "./draft.ts";
 import { LoadingModel, PickModel } from "./footer/model-item.tsx";
 import { PickLevel } from "./footer/thinking-item.tsx";
 import footerStyles from "./footer.module.css";
@@ -21,13 +24,27 @@ import { MessagePrompt } from "./message-prompt.tsx";
 import { messages } from "./messages.ts";
 import { FieldNotice, keepFocusOnControls } from "./notices.tsx";
 import { PictureStrip } from "./picture-strip.tsx";
-import { imageInputs, type Pictures, usePictures } from "./pictures.ts";
+import { imageInputs, leavePictures, type Pictures, usePictures } from "./pictures.ts";
 import { SendOrStop } from "./send-button.tsx";
 import { MessageSuggestions } from "./suggestions.tsx";
 import { isTouch } from "./touch.ts";
 
 const NOTHING: Message = [];
 const NO_HISTORY: readonly Message[] = [];
+
+// Whether a session is being started with what is written: the draft's, as a composer that comes meanwhile shows it too.
+let starting = false;
+const listeners = new Set<() => void>();
+
+function setStarting(now: boolean): void {
+	starting = now;
+	for (const changed of listeners) changed();
+}
+
+function subscribeStarting(changed: () => void): () => void {
+	listeners.add(changed);
+	return () => listeners.delete(changed);
+}
 
 /** What the session to make starts on, as the footer's pickers show it, and how a pick changes it. */
 export interface StartChoice {
@@ -57,12 +74,12 @@ export function useStartAttached(): StartAttached {
 }
 
 /**
- * The composer of the start screen: `onSend` takes the first message of the session to make in `cwd` and answers
- * whether that session started; `choice` is what it starts on, none while it is read; `attached` is the screen's
- * `useStartAttached`.
+ * The composer of the start screen: `onSend` takes the first message of the session to make in `cwd`, and calls
+ * `onStarted` once that session started: with it right before the page goes there, with nothing where the page stays;
+ * `choice` is what it starts on, none while it is read; `attached` is the screen's `useStartAttached`.
  */
 export function StartComposer(props: {
-	onSend(text: string, images: ImageInput[]): Promise<boolean>;
+	onSend(text: string, images: ImageInput[], onStarted: (goingTo: string | undefined) => void): Promise<void>;
 	cwd: string;
 	choice: StartChoice | undefined;
 	attached: StartAttached;
@@ -71,26 +88,30 @@ export function StartComposer(props: {
 	const { pictures, failure, setFailure } = props.attached;
 	const actions = useRef<ComposerActions<PasteChip>>(null);
 	const draft = startDraft();
-	// A session is being started with what is written.
-	const [starting, setStarting] = useState(false);
-	const latest = useRef({ props, pictures, starting });
+	const blocked = useSyncExternalStore(subscribeStarting, () => starting);
+	const latest = useRef({ props, pictures });
 	useLayoutEffect(() => {
-		latest.current = { props, pictures, starting };
+		latest.current = { props, pictures };
 	});
 	const onSubmit = useCallback(
 		async (value: Message) => {
-			const { props, pictures, starting } = latest.current;
+			const { props, pictures } = latest.current;
 			const text = toText(value).trim();
 			if (starting || (text === "" && pictures.list.length === 0)) return;
-			// At once, not a render later: a second Enter comes sooner than that.
-			latest.current.starting = true;
 			setStarting(true);
 			setFailure(undefined);
-			if (await props.onSend(text, imageInputs(await pictures.ready()))) {
+			const sent = await pictures.ready();
+			await props.onSend(text, imageInputs(sent), (goingTo) => {
+				const added = addedSince(value, draft.read());
 				actions.current?.clearHistory();
+				for (const { id } of sent) pictures.remove(id);
+				if (goingTo === undefined) return draft.write(added);
+				// Before the page goes there, so the session's composer comes with it and has the caret at its end.
+				const theirs = conversationDraft(goingTo, "main");
+				theirs.write(added);
+				leavePictures(theirs, pictures.ready());
 				draft.write(NOTHING);
-				pictures.clear();
-			}
+			});
 			setStarting(false);
 		},
 		[draft, setFailure],
@@ -120,11 +141,11 @@ export function StartComposer(props: {
 						className={styles.attach}
 						data-composer-attach=""
 					/>
-					<SendOrStop attached={attached} blocked={starting} menu={false} sendAs={undefined} stop={undefined} />
+					<SendOrStop attached={attached} blocked={blocked} menu={false} sendAs={undefined} stop={undefined} />
 				</Composer.Controls>
 			</Composer.InputGroup>
 		),
-		[send, attached, starting],
+		[send, attached, blocked],
 	);
 	return (
 		<ComposerRoot actions={actions} draft={draft} historyKey="start" onAttach={pictures.add} onSubmit={onSubmit}>

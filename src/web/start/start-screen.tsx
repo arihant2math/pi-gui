@@ -40,8 +40,8 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 		// A refusal is about the folder it was said for: it goes once another is chosen.
 		setRefused(undefined);
 	}, [cwd]);
-	const send = async (text: string, images: ImageInput[]) => {
-		if (cwd === undefined) return false;
+	const send = async (text: string, images: ImageInput[], onStarted: (goingTo: string | undefined) => void) => {
+		if (cwd === undefined) return;
 		setRefused(undefined);
 		const address = () => hrefOf(router.place().route, router.place().settings);
 		const sentFrom = address();
@@ -52,21 +52,19 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 			// Starting takes seconds. Who left this screen meanwhile, also for a new one at the same address, or opened
 			// the settings over it, stays there: the session is in the rail.
 			const stayed = () => screen.current !== null && address() === sentFrom;
-			if (stayed()) {
-				// This field stays until the session's can take its place: a key typed between the two would be lost.
-				const letGo = await openAhead(open, sessionId);
-				if (stayed()) router.go(hrefOf({ screen: "session", session: sessionId }));
-				// Once the session's screen is drawn, which follows it from then on.
-				setTimeout(letGo);
-			}
-			return true;
+			// This field stays until the session's can take its place: a key typed between the two would be lost.
+			const letGo = stayed() ? await openAhead(open, sessionId) : undefined;
+			const goes = stayed();
+			onStarted(goes ? sessionId : undefined);
+			if (goes) router.go(hrefOf({ screen: "session", session: sessionId }));
+			// Once the session's screen is drawn, which follows it from then on.
+			if (letGo !== undefined) setTimeout(letGo);
 		} catch (error) {
 			const why = messages.couldntStart(errorText(error));
 			// Starting takes seconds: who left this screen meanwhile would not see its line, and under another folder it
 			// would read as that one's.
 			if (screen.current === null || chosen.current !== cwd) notify("error", why);
 			else setRefused(why);
-			return false;
 		}
 	};
 	return (

@@ -4,6 +4,8 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ImageInput } from "../../../protocol/methods.ts";
+import type { Stored } from "../../kit/stored.ts";
+import type { Message } from "./chips.tsx";
 import { messages } from "./messages.ts";
 
 /** An attached picture: its file's name and its data, as it is sent. */
@@ -49,6 +51,20 @@ export function pictureSrc(picture: Picture): string {
 /** The pictures of `list` as they are sent. */
 export function imageInputs(list: readonly Picture[]): ImageInput[] {
 	return list.map(({ mimeType, data }) => ({ mimeType, data }));
+}
+
+const left = new WeakMap<Stored<Message>, Promise<readonly Picture[]>>();
+
+/** Leaves `pictures` for the composer of `draft`, which isn't there yet. */
+export function leavePictures(draft: Stored<Message>, pictures: Promise<readonly Picture[]>): void {
+	left.set(draft, pictures);
+}
+
+/** Takes the pictures left for the composer of `draft`, if any were. */
+export function takeLeftPictures(draft: Stored<Message>): Promise<readonly Picture[]> | undefined {
+	const pictures = left.get(draft);
+	left.delete(draft);
+	return pictures;
 }
 
 /** A composer's attached pictures; `onRefused` takes the words for a file that wasn't attached. */

@@ -43,7 +43,7 @@ import { MessagePrompt } from "./message-prompt.tsx";
 import { messages } from "./messages.ts";
 import { FieldNotice, keepFocusOnControls, type NoticeAction } from "./notices.tsx";
 import { PictureStrip } from "./picture-strip.tsx";
-import { imageInputs, usePictures } from "./pictures.ts";
+import { imageInputs, takeLeftPictures, usePictures } from "./pictures.ts";
 import { SendOrStop } from "./send-button.tsx";
 import { type Behavior, isBash, sendingOf, stoppingOf } from "./sending.ts";
 import { type CommandSource, MessageSuggestions } from "./suggestions.tsx";
@@ -85,6 +85,11 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 	// The last thing pi refused, in its words, until closed or the next send.
 	const [failure, setFailure] = useState<string>();
 	const pictures = usePictures(setFailure);
+	const { restore } = pictures;
+	// What was attached on the start screen while this session started.
+	useEffect(() => {
+		takeLeftPictures(draft)?.then(restore);
+	}, [draft, restore]);
 	// What this page sent, for the arrow keys: slash commands and `!` lines never reach the conversation's entries.
 	const [sentHere, setSentHere] = useState(NO_TEXTS);
 	// The latest props for the handlers below, so they keep their identity and the memoized parts do not render.
