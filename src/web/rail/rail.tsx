@@ -27,9 +27,9 @@ import {
 	useState,
 } from "react";
 import { hrefOf } from "../app/router.ts";
+import { runDeclared } from "../builtin/other-commands.ts";
 import { useCommandKeys } from "../commands/commands.ts";
 import { OpenMenu } from "../commands/menu.tsx";
-import { openMenu } from "../commands/menu-store.ts";
 import { ContextMenu, Menu } from "../kit/overlays.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { ActionRow, RowSheet } from "../settings/rows.tsx";
@@ -74,7 +74,8 @@ function RailOver({ rail, actions }: { rail: Rail; actions: SessionActions }) {
 				>
 					<span className={styles.name}>{messages.new}</span>
 				</ButtonLink>
-				<Button hierarchy="tertiary" iconStart={<SearchIcon />} onClick={() => openMenu()}>
+				{/* By its command: in a phone's drawer the frame handles it, closing the drawer first. */}
+				<Button hierarchy="tertiary" iconStart={<SearchIcon />} onClick={() => runDeclared(OpenMenu)}>
 					<span className={styles.name}>{messages.search}</span>
 					{keys === undefined ? null : <span className={styles.keys}>{keys}</span>}
 				</Button>

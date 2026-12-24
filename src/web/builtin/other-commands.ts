@@ -1,5 +1,5 @@
-// Commands another area declares and handles (the model's and the thinking level's pages, the folder's trust), run
-// from a slash command here.
+// Commands another area declares and handles (the model's and the thinking level's pages, the folder's trust, the
+// command menu), run from a slash command here or from the rail's Search.
 
 import { type Command, handlerOf } from "../commands/commands.ts";
 import { runCommand } from "../commands/key-dispatch.ts";

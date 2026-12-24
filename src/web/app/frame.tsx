@@ -9,7 +9,10 @@
 import { MenuIcon } from "@earendil-works/elanor-icons-react/menu";
 import { IconButton, Sidebar } from "@earendil-works/elanor-react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { defineCommand, useCommand } from "../commands/commands.ts";
+import { OpenMenu } from "../commands/menu.tsx";
+import { openMenu } from "../commands/menu-store.ts";
 import { Drawer } from "../kit/overlays.ts";
 import { stored, useStored } from "../kit/stored.ts";
 import { useNarrowViewport } from "../kit/viewport.ts";
@@ -49,11 +52,19 @@ export function AppFrame({
 	const narrow = useNarrowViewport();
 	const [collapsed, setCollapsed] = useStored(collapsedStore);
 	const [drawerOpen, setDrawerOpen] = useState(false);
+	const railOpen = useRef<HTMLButtonElement>(null);
 	const place = usePlace();
 	// Going somewhere from the drawer closes it; widened past the phone's form, it closes too.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the place is what closes it
 	useEffect(() => setDrawerOpen(false), [place, narrow]);
 	useCommand(ToggleRail, () => (narrow ? setDrawerOpen(!drawerOpen) : setCollapsed(!collapsed)));
+	// The menu opened from the drawer is the menu of the screen behind it, as if opened from ☰: the drawer closes at once
+	// (its popup no longer counts for the menu's commands), and ☰ has the focus, for the menu to give back.
+	const openMenuBehind = () => {
+		flushSync(() => setDrawerOpen(false));
+		railOpen.current?.focus();
+		openMenu();
+	};
 	const hidden = narrow || collapsed;
 	// One tree for both forms, the main area at the same place in it: a viewport crossing the phone's width keeps what
 	// the main area shows mounted.
@@ -77,6 +88,7 @@ export function AppFrame({
 							data-rail-open=""
 							hierarchy="tertiary"
 							onClick={() => setDrawerOpen(true)}
+							ref={railOpen}
 						>
 							<MenuIcon />
 						</IconButton>
@@ -93,6 +105,7 @@ export function AppFrame({
 						<Drawer.Backdrop />
 						<Drawer.Viewport>
 							<Drawer.Popup className={styles.drawer} data-rail-drawer="">
+								<DrawerMenu open={openMenuBehind} />
 								<Drawer.Title className={styles.drawerTitle}>{messages.rail}</Drawer.Title>
 								<div className={styles.railScroll}>{rail}</div>
 								{foot("drawer")}
@@ -103,6 +116,12 @@ export function AppFrame({
 			) : null}
 		</div>
 	);
+}
+
+/** Handles Open command menu for the drawer it is mounted in: its Search, and the menu's key pressed there. */
+function DrawerMenu({ open }: { open: () => void }) {
+	useCommand(OpenMenu, open);
+	return null;
 }
 
 /** Width changes redraw only the desktop sidebar and its splitter, not the main area. */

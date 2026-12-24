@@ -25,7 +25,10 @@ export interface Scope {
 export const ScopeContext = createContext<Scope | undefined>(undefined);
 
 const byElement = new WeakMap<Element, Scope>();
-/** The modal scopes in the page, newest last, each with its element: one kept mounted while closed is `hidden`. */
+/**
+ * The modal scopes in the page, newest last, each with its element: one on its way out is marked `data-closed` (Base
+ * UI), and one kept mounted while closed is `hidden` as well.
+ */
 const modals: { scope: Scope; element: Element }[] = [];
 let preferred: Scope | undefined;
 
@@ -90,7 +93,7 @@ export function CommandScope({
 export function scopeChain(focused: Element | null): (Scope | undefined)[] {
 	let start: Scope | undefined;
 	for (let at = focused; at !== null && start === undefined; at = at.parentElement) start = byElement.get(at);
-	const top = modals.findLast(({ element }) => !(element instanceof HTMLElement && element.hidden))?.scope;
+	const top = modals.findLast(({ element }) => !element.matches("[hidden], [data-closed]"))?.scope;
 	if (top !== undefined && !within(start, top)) start = top;
 	start ??= preferred;
 	const chain: (Scope | undefined)[] = [];

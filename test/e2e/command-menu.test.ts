@@ -1,6 +1,7 @@
 // The command menu in Chrome, on the built page's fixtures. Where a page's rows arrive after it opens, the first row is
 // highlighted as if it had been there from the start, so Enter and Tab act on it; Back from a page shows the
-// commands the menu opened with; and a phone's bigger text cuts no command's name.
+// commands the menu opened with; from a phone's rail drawer it is the menu of the screen behind the drawer; and a
+// phone's bigger text cuts no command's name.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -120,5 +121,28 @@ test("on a phone at 200 % text every command's name is whole, and its key caps s
 		assert.deepEqual(cut, []);
 	} finally {
 		await phone.close();
+	}
+});
+
+test("on a phone the drawer's Search closes the drawer and offers the session's commands", async () => {
+	const size = page.viewportSize();
+	await page.setViewportSize({ width: 390, height: 780 });
+	try {
+		await page.goto(new URL("/fixtures.html?show=frame/session", server.url).href);
+		// The session's own command is there once the session is.
+		await page.locator("[data-pane]").first().waitFor();
+		const drawer = page.locator("[data-rail-drawer]");
+		await page.locator("[data-rail-open]").click();
+		await drawer.getByRole("button", { name: /^Search/ }).click();
+		await page.locator("[data-menu-row]", { hasText: "Show session tree" }).waitFor({ timeout: 10_000 });
+		await drawer.waitFor({ state: "hidden" });
+		// The drawer gone, the field still has the focus; the menu gone, ☰ has it.
+		const field = page.locator("[data-command-menu] input[role=combobox]");
+		assert.ok(await field.evaluate((element) => element === document.activeElement));
+		await page.keyboard.press("Escape");
+		await page.locator("[data-command-menu]").waitFor({ state: "detached" });
+		await page.waitForFunction(() => document.activeElement?.matches("[data-rail-open]"));
+	} finally {
+		if (size !== null) await page.setViewportSize(size);
 	}
 });
