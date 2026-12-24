@@ -11,7 +11,7 @@ import { useCommand } from "../commands/commands.ts";
 import { openMenu } from "../commands/menu-store.ts";
 import { StartComposer } from "../conversation/index.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
-import { errorText } from "../notices/notices.ts";
+import { errorText, notify } from "../notices/notices.ts";
 import { shortPath, useInfo } from "../stores/info.ts";
 import { useServer } from "../transport/server.ts";
 import { ChangeFolder, folderPage } from "./folder-page.tsx";
@@ -46,7 +46,10 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 				router.go(hrefOf({ screen: "session", session: sessionId }));
 			return true;
 		} catch (error) {
-			setRefused(messages.couldntStart(errorText(error)));
+			const why = messages.couldntStart(errorText(error));
+			// Starting takes seconds: who left this screen meanwhile would not see its line.
+			if (screen.current === null) notify("error", why);
+			else setRefused(why);
 			return false;
 		}
 	};
