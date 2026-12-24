@@ -95,6 +95,7 @@ const Tree = memo(function Tree(props: {
 	const [moved, setMoved] = useState<{ id: string; leafId: string | null }>();
 	const [labeling, setLabeling] = useState<string>();
 	const [menu, setMenu] = useState<RowMenuAt>();
+	// Whether a text field of the tree has the focus: the search, a row's label or the instructions for a summary.
 	const [typing, setTyping] = useState(false);
 	const steps = useLeaving(session, "offer");
 	const { clearNote } = steps;
@@ -359,7 +360,13 @@ const Tree = memo(function Tree(props: {
 	const aside = steps.aside;
 	const menuNode = menu === undefined ? undefined : tree.byId.get(menu.id);
 	return (
-		<div className={styles.tree} data-tree="">
+		// biome-ignore lint/a11y/noStaticElementInteractions: only told which control inside has the focus.
+		<div
+			className={styles.tree}
+			data-tree=""
+			onBlur={() => setTyping(false)}
+			onFocus={(event) => setTyping(event.target.matches("input, textarea"))}
+		>
 			<TreeToolbar
 				filter={filter}
 				labelTimes={labelTimes}
@@ -367,7 +374,6 @@ const Tree = memo(function Tree(props: {
 				onLabelTimes={setLabelTimes}
 				onQuery={setQuery}
 				onSearchKey={onSearchKey}
-				onTyping={setTyping}
 				query={shown.query}
 				search={search}
 			/>

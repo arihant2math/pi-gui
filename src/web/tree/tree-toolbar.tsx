@@ -9,13 +9,12 @@ import { messages } from "./messages.ts";
 import { TREE_FILTERS, type TreeFilter } from "./model/rows.ts";
 import styles from "./tree.module.css";
 
-/** The bar over the tree's rows. `onTyping` is told while the search holds the focus. */
+/** The bar over the tree's rows. */
 export function TreeToolbar(props: {
 	readonly query: string;
 	readonly onQuery: (query: string) => void;
 	readonly search: RefObject<HTMLInputElement | null>;
 	readonly onSearchKey: (event: KeyboardEvent<HTMLInputElement>) => void;
-	readonly onTyping: (typing: boolean) => void;
 	readonly filter: TreeFilter;
 	readonly onFilter: (filter: TreeFilter) => void;
 	readonly labelTimes: boolean;
@@ -28,8 +27,6 @@ export function TreeToolbar(props: {
 				aria-label={messages.search}
 				data-tree-search=""
 				density="compact"
-				onBlur={() => props.onTyping(false)}
-				onFocus={() => props.onTyping(true)}
 				onKeyDown={props.onSearchKey}
 				onValueChange={props.onQuery}
 				placeholder={messages.search}
