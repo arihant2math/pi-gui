@@ -45,6 +45,14 @@ test("a session's terminals are numbered, listed for a page that comes later, an
 	]);
 	assert.equal((await late.call("pty.list", { session: "s2" })).length, 1);
 
+	const changed = () => late.pushed("pty.changed", ({ data }) => data.session === "s1");
+	const fourth = await open();
+	await changed();
+	assert.equal((await late.call("pty.list", { session: "s1" })).length, 3, "a page hears of one another page opened");
+	await page.call("pty.close", { id: fourth.id });
+	await changed();
+	assert.equal((await late.call("pty.list", { session: "s1" })).length, 2, "and of one it closed");
+
 	await late.call("sessions.delete", { session: "s2" });
 	assert.deepEqual(await late.call("pty.list", { session: "s2" }), [], "a deleted session's terminals end");
 });

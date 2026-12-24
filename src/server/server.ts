@@ -107,7 +107,7 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 		changed("models");
 		return model;
 	});
-	const ptys = new Ptys(env);
+	const ptys = new Ptys(env, (session) => broadcast(push("pty.changed", { session })));
 	const table = handlers({
 		agentDir,
 		launchFolder,

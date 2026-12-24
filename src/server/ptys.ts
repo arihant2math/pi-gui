@@ -23,10 +23,15 @@ const keptOutput = 256 * 1024;
 /** Every terminal the pages opened. They outlive a page, so a reload finds them again. */
 export class Ptys {
 	private readonly env: NodeJS.ProcessEnv;
+	private readonly changed: (session: string) => void;
 	private readonly terminals = new Map<string, Terminal>();
 
-	/** `env` is what the shells start with; as login shells they read the person's profile on top of it. */
-	constructor(env: NodeJS.ProcessEnv) {
+	/**
+	 * `env` is what the shells start with; as login shells they read the person's profile on top of it. `changed`
+	 * hears of a session each time one of its terminals opened or was closed.
+	 */
+	constructor(env: NodeJS.ProcessEnv, changed: (session: string) => void) {
+		this.changed = changed;
 		this.env = { ...env, TERM: "xterm-256color" };
 	}
 
@@ -48,6 +53,7 @@ export class Ptys {
 			terminal.exited = exitCode;
 			for (const page of terminal.pages) page.send(push("pty.exit", { id, code: exitCode }));
 		});
+		if (session !== undefined) this.changed(session);
 		return { id, number, cwd, exited: undefined };
 	}
 
@@ -80,8 +86,10 @@ export class Ptys {
 	/** End a terminal and forget it. */
 	close(id: string): void {
 		const terminal = this.terminals.get(id);
-		if (terminal?.exited === undefined) terminal?.pty.kill();
+		if (!terminal) return;
+		if (terminal.exited === undefined) terminal.pty.kill();
 		this.terminals.delete(id);
+		if (terminal.session !== undefined) this.changed(terminal.session);
 	}
 
 	/** A page is gone: it follows no terminal any more. */

@@ -26,7 +26,7 @@ export interface TerminalsView extends TerminalsState {
 export interface Terminals {
 	read(): TerminalsView;
 	subscribe(changed: () => void): () => void;
-	/** Follows the terminals' ends; the answer stops that. */
+	/** Follows the terminals' ends, and those another page opens and closes; the answer stops that. */
 	follow(): () => void;
 	/** Lists the terminals and attaches to each anew. */
 	load(): void;
@@ -75,13 +75,35 @@ export function terminalsOf(server: Server, session: string): Terminals {
 		set(closed(state, id));
 	};
 
+	// The feeds it has stay: a terminal the page is attached to goes on where it is.
+	const refresh = () => {
+		server.call("pty.list", { session }).then(
+			(rows) => {
+				feeds = new Map(rows.map((row) => [row.id, feeds.get(row.id) ?? feedOf(row.id)]));
+				set(listed(state, rows));
+			},
+			// The connection dropped: they are listed anew once it is back.
+			() => {},
+		);
+	};
+
 	return {
 		read: () => view,
 		subscribe: (changed) => {
 			listeners.add(changed);
 			return () => listeners.delete(changed);
 		},
-		follow: () => server.on("pty.exit", ({ id, code }) => set(exited(state, id, code))),
+		follow: () => {
+			const stops = [
+				server.on("pty.exit", ({ id, code }) => set(exited(state, id, code))),
+				server.on("pty.changed", (push) => {
+					if (push.session === session) refresh();
+				}),
+			];
+			return () => {
+				for (const stop of stops) stop();
+			};
+		},
 		load: () => {
 			server.call("pty.list", { session }).then(
 				(rows) => {

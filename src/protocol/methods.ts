@@ -446,6 +446,8 @@ export interface Events {
 	"global.login": { flow: string; event: LoginEvent };
 	/** Settings, sign-ins or the model list changed; re-read what you show of them. */
 	"global.changed": { what: "settings" | "auth" | "models" | "keybindings" | "mcp" };
+	/** A terminal of `session` opened or was closed: list them again. */
+	"pty.changed": { session: string };
 	"pty.data": { id: string; data: string };
 	"pty.exit": { id: string; code: number };
 }
