@@ -323,9 +323,10 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 				data-composer=""
 				data-keyboard-up={keyboardUp ? "" : undefined}
 				onKeyDown={(event) => {
-					// An open list at the caret takes Escape first (it is handled on bubbling); an input method's Escape is
-					// its own.
-					if (!isKeyOf(Stop, event) || isImeKey(event.nativeEvent) || event.defaultPrevented) return;
+					// An open list at the caret takes Escape first (it is handled on bubbling), and says so on the native event
+					// alone: React's copied `defaultPrevented` before. An input method's Escape is its own.
+					const native = event.nativeEvent;
+					if (!isKeyOf(Stop, event) || isImeKey(native) || native.defaultPrevented) return;
 					// A popup of the footer (the model's list) is the panel's child to React alone: its Escape closes it.
 					if (!event.currentTarget.contains(event.target as Node)) return;
 					if (stopping !== undefined) {
