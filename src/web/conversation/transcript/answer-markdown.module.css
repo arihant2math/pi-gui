@@ -13,3 +13,18 @@
 	-webkit-user-select: text;
 	user-select: text;
 }
+
+/* Elanor's Markdown takes a figure's default margin off a drawn diagram, and with it the space prose puts above a
+ * block. In that same layer, this goes back to prose's space, but to a code block's where a figure's is larger: a
+ * diagram is a code block until it is drawn, and its drawing should start where that did. Only after another block: a
+ * first one has no space in prose, and in a list item or a quote would get the browser's own. */
+@layer elanor.markdown {
+	.markdown * + figure[data-state="drawn"] {
+		margin-block-start: revert-layer;
+	}
+
+	/* After a quote or a figure, a code block has the larger space too. */
+	.markdown :not(blockquote, figure) + figure[data-state="drawn"] {
+		--semantic-dimension-space-flow-large: var(--semantic-dimension-space-flow-medium);
+	}
+}
