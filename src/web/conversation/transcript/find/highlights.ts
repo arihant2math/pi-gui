@@ -15,18 +15,41 @@ function publish(): void {
 	else CSS.highlights.set(NAME, new Highlight(...ranges));
 }
 
+/** Where each unit of `text` in lower case stands in `text`: "İ" becomes two units, which shifts all that follow it. */
+function originalOffsets(text: string): number[] {
+	const offsets: number[] = [];
+	// A letter with its accents at a time: in some languages they are lower-cased together.
+	for (const { 0: letter, index } of text.matchAll(/.\p{M}*/gsu)) {
+		const units = letter.toLocaleLowerCase().length;
+		for (let unit = 0; unit < units; unit++) offsets.push(index + Math.min(unit, letter.length - 1));
+	}
+	return offsets;
+}
+
+/** The start and end of every place `query` stands in `text`, letter case ignored. */
+export function placesIn(text: string, query: string): [start: number, end: number][] {
+	const wanted = query.toLocaleLowerCase();
+	const places: [number, number][] = [];
+	if (wanted.trim() === "") return places;
+	const lower = text.toLocaleLowerCase();
+	const offsets = lower.length === text.length ? undefined : originalOffsets(text);
+	for (let at = lower.indexOf(wanted); at !== -1; at = lower.indexOf(wanted, at + wanted.length)) {
+		const last = at + wanted.length - 1;
+		places.push(offsets === undefined ? [at, last + 1] : [offsets[at]!, offsets[last]! + 1]);
+	}
+	return places;
+}
+
 /** Every place `query` stands in the text drawn under `within`, letter case ignored. */
 export function textPlaces(within: Element, query: string): Range[] {
-	const wanted = query.toLocaleLowerCase();
 	const ranges: Range[] = [];
-	if (wanted.trim() !== "") {
+	if (query.trim() !== "") {
 		const texts = document.createTreeWalker(within, NodeFilter.SHOW_TEXT);
 		for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
-			const text = node.nodeValue!.toLocaleLowerCase();
-			for (let at = text.indexOf(wanted); at !== -1; at = text.indexOf(wanted, at + wanted.length)) {
+			for (const [start, end] of placesIn(node.nodeValue!, query)) {
 				const range = new Range();
-				range.setStart(node, at);
-				range.setEnd(node, at + wanted.length);
+				range.setStart(node, start);
+				range.setEnd(node, end);
 				ranges.push(range);
 			}
 		}
