@@ -149,7 +149,8 @@
 
 /*
  * A figure in detail: its parts' colours, the same in its bar and its rows (and for the same kind in each). At least
- * five 48 px targets wide, so a short title still gives its bar some length.
+ * five 48 px targets wide, so a short title still gives its bar some length, but never wider than the popover has room
+ * for inside its padding (Elanor's): bigger text on a phone.
  */
 .section {
 	--part-read: var(--semantic-color-background-fill-data-viz-100);
@@ -160,7 +161,10 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-small);
-	min-inline-size: calc(5 * var(--semantic-dimension-size-x-large));
+	min-inline-size: min(
+		calc(5 * var(--semantic-dimension-size-x-large)),
+		calc(var(--available-width) - 2 * var(--semantic-dimension-space-padding-medium))
+	);
 	font: var(--semantic-typography-ui-secondary);
 	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
 	font-variant-numeric: tabular-nums;
@@ -199,16 +203,24 @@
 	letter-spacing: var(--semantic-typography-heading-app-6-letter-spacing);
 }
 
-/* The title, and the headline figure at the end in the title's look. */
+/*
+ * The title, and the headline figure at the end in the title's look: on a line of its own where the title's longest
+ * word leaves it no room (bigger text on a phone).
+ */
 .head {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
-	justify-content: space-between;
-	gap: var(--semantic-dimension-space-gap-medium);
+	column-gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.head > :first-child {
+	flex: 1 1 min-content;
 }
 
 .headline {
 	flex: none;
+	margin-inline-start: auto;
 	font: var(--semantic-typography-heading-app-6);
 	letter-spacing: var(--semantic-typography-heading-app-6-letter-spacing);
 	font-variant-numeric: tabular-nums;
