@@ -93,7 +93,7 @@ export function UserMessage(props: {
 				</Message.Text>
 			)}
 			{sent === undefined ? null : (
-				<Message.Info>
+				<Message.Info className={styles.saidInfo}>
 					<Message.Time className={styles.saidTime} dateTime={sent.dateTime} />
 				</Message.Info>
 			)}

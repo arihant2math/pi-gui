@@ -146,6 +146,15 @@
 	white-space: pre-wrap;
 }
 
+/*
+ * The room Elanor keeps for the time is at the end of the text's last line: at the left when the text is right-to-left
+ * (`dir="auto"`), while the time stands at the page's end side. So there the time goes to the left as well; not with
+ * Show more, whose line comes between the text and the time and runs the page's way.
+ */
+.saidText:has(.said:dir(rtl)) + .saidInfo {
+	inset-inline: var(--semantic-dimension-space-padding-x-large) auto;
+}
+
 .saidText,
 .saidTime,
 .answerTime {
