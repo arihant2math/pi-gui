@@ -55,6 +55,25 @@ test("a snapshot carries the ! command that runs, with its output so far, until 
 	}
 });
 
+test("a ! command goes on through a reload, and the session stays at work until it ends", async () => {
+	const host = await startHost();
+	try {
+		const command = "echo out; sleep 30";
+		const ended = host.request("session.bash", { command, excludeFromContext: false });
+		await host.agent("bash_execution_update");
+		await host.request("session.reload", {});
+		assert.equal((await host.request("session.snapshot", {})).state.activity.bash, command);
+		assert.equal(host.summaries.at(-1)?.status, "working");
+
+		await host.request("session.abortBash", {});
+		assert.equal((await ended).cancelled, true);
+		assert.equal((await host.request("session.snapshot", {})).state.activity.bash, undefined);
+		assert.equal(host.summaries.at(-1)?.status, "idle");
+	} finally {
+		await host.stop();
+	}
+});
+
 const EXTENSION = `
 export default function (pi) {
 	pi.registerCommand("pick", {

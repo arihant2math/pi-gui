@@ -240,7 +240,8 @@ export class Host implements HostContext {
 			...readModel(session),
 			...readSettings(session),
 			scopedModels: readScope(session),
-			activity: AT_REST,
+			// A `!` command goes on through a reload.
+			activity: { ...AT_REST, bash: session.isBashRunning ? this.bash?.command : undefined },
 			queue: this.queue(),
 			stats: session.getSessionStats(),
 			tools: readTools(session),
