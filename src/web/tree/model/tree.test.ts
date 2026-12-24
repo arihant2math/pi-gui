@@ -135,6 +135,20 @@ test("the search keeps the rows that hold every word, in their text or their lab
 	assert.deepEqual(found("nothing like it"), []);
 });
 
+test("a tool's coloured output is searched and copied as it reads, without its escape codes", () => {
+	const coloured = "src/\x1b[1mcart.ts\x1b[0m \x1b[31mfailed\x1b[0m\n";
+	const entries = [
+		you("u1", null, "first"),
+		calling("c1", "u1", "call-1"),
+		entry("t1", "c1", { type: "message", message: toolResult(0, "call-1", coloured) }),
+	];
+	const tree = treeOf(entries);
+	const found = (query: string) => treeRows(tree, "t1", view("default", query)).rows.map((row) => row.id);
+	assert.deepEqual(found("src/cart.ts"), ["t1"], "a word is found though its colour changes inside it");
+	assert.deepEqual(found("31m"), []);
+	assert.equal(copyText(tree.byId.get("t1")?.entry as SessionEntry), "src/cart.ts failed\n");
+});
+
 test("folding hides what hangs under a branch's start; fold-or-up and unfold-or-down move by branch segments", () => {
 	const tree = treeOf(branched());
 	const open = treeRows(tree, "a4", view());

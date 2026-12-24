@@ -6,6 +6,7 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 import type { SessionEntry } from "../../../protocol/session.ts";
 import { branchSummaryText, imagesOf, saidOf, skillOf, textOf } from "../../conversation/model/content.ts";
+import { plainText } from "../../conversation/model/plain-text.ts";
 import type { Call } from "../../conversation/model/rows.ts";
 import { messages as modelMessages } from "../../models/messages.ts";
 import { messages } from "../messages.ts";
@@ -175,7 +176,7 @@ export function searchText(entry: SessionEntry, tree: SessionTree, label: string
 		if (message.role === "toolResult") {
 			const made = tree.calls.get(message.toolCallId);
 			for (const value of Object.values(made?.arguments ?? {})) if (typeof value === "string") parts.push(value);
-			parts.push(partsText(message.content));
+			parts.push(plainText(partsText(message.content)));
 		} else if (message.role === "user" || message.role === "custom") parts.push(partsText(message.content));
 		else if (message.role === "assistant") parts.push(textOf(message.content.filter((part) => part.type === "text")));
 	} else if (entry.type === "custom_message") parts.push(partsText(entry.content));
@@ -195,9 +196,8 @@ export function copyText(entry: SessionEntry): string | undefined {
 			if (message.role === "bashExecution") text = message.command;
 			else if (message.role === "assistant") {
 				text = textOf(message.content.filter((part) => part.type === "text")) || message.errorMessage;
-			} else if (message.role === "user" || message.role === "toolResult" || message.role === "custom") {
-				text = textOf(message.content);
-			}
+			} else if (message.role === "toolResult") text = plainText(textOf(message.content));
+			else if (message.role === "user" || message.role === "custom") text = textOf(message.content);
 			break;
 		}
 		case "custom_message":
