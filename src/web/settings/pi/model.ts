@@ -32,7 +32,9 @@ export type RowControl =
 	| { kind: "switch"; checked: boolean }
 	/** Every value in sight (a segmented control), or behind a press (a menu). */
 	| { kind: "choice" | "pick"; options: PickOption[]; chosen: string }
-	| { kind: "number" | "text"; text: string; placeholder: string };
+	| { kind: "text"; text: string; placeholder: string }
+	/** A number's field, in `unit` where the setting has one. */
+	| { kind: "number"; text: string; placeholder: string; unit: string | undefined };
 
 /** A setting as its row shows it in a scope. */
 export interface Row {
@@ -74,7 +76,9 @@ export function valueLabel(setting: Setting, value: Value | undefined): string {
 	if (setting.control.kind === "choice")
 		return setting.control.options.find((option) => option.value === value)?.label ?? String(value);
 	if (typeof value === "boolean") return value ? messages.on : messages.off;
-	return typeof value === "number" ? messages.number(value) : value;
+	if (typeof value !== "number") return value;
+	const unit = setting.control.kind === "number" ? setting.control.unit : undefined;
+	return unit === undefined ? messages.number(value) : `${messages.number(value / unit.size)} ${unit.label}`;
 }
 
 const idOf = (value: Value | null): string => JSON.stringify(value);
@@ -129,14 +133,29 @@ export function rowOf(setting: Setting, layers: Layers, scope: Scope): Row {
 			const kind = options.length <= IN_SIGHT ? "choice" : "pick";
 			return { setting, origin, overridden, control: { kind, options, chosen: idOf(shown ?? null) } };
 		}
-		case "number":
+		case "number": {
+			const { unit } = control;
+			const size = unit?.size ?? 1;
+			return {
+				setting,
+				origin,
+				overridden,
+				control: {
+					kind: "number",
+					text: own === undefined ? "" : String(Number(own) / size),
+					// The unit stands beside the number, so the placeholder is the number alone.
+					placeholder: inherited === undefined ? messages.notSet : messages.number(Number(inherited) / size),
+					unit: unit?.label,
+				},
+			};
+		}
 		case "text":
 			return {
 				setting,
 				origin,
 				overridden,
 				control: {
-					kind: control.kind,
+					kind: "text",
 					text: own === undefined ? "" : String(own),
 					placeholder: inherited === undefined ? messages.notSet : valueLabel(setting, inherited),
 				},
@@ -149,10 +168,15 @@ export function parseTyped(setting: Setting, text: string): { value: Value | nul
 	const typed = text.trim();
 	if (typed === "") return { value: null };
 	if (setting.control.kind !== "number") return { value: typed };
-	const { min, max } = setting.control;
-	const number = Number(typed.replace(/[,_\s]/g, ""));
-	if (!Number.isSafeInteger(number) || number < min || (max !== undefined && number > max))
+	const { min, max, unit } = setting.control;
+	const read = Number(typed.replace(/[,_\s]/g, ""));
+	// In a unit a fraction may be typed, to the nearest whole number the file holds.
+	const number = unit === undefined ? read : Math.round(read * unit.size);
+	if (!Number.isSafeInteger(number) || number < min || (max !== undefined && number > max)) {
+		if (unit !== undefined)
+			return { refused: messages.numberIn(unit.name, min / unit.size, max === undefined ? max : max / unit.size) };
 		return { refused: max === undefined ? messages.wholeNumber(min) : messages.wholeNumberBetween(min, max) };
+	}
 	return { value: number };
 }
 

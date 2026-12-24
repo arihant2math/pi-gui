@@ -178,7 +178,9 @@ function SettingRow({ row, scope, write }: { row: Row; scope: Scope; write: Writ
 						if ("refused" in typed) throw new Error(typed.refused);
 						await save(typed.value);
 					}}
+					numeric={control.kind === "number"}
 					placeholder={control.placeholder}
+					unit={control.kind === "number" ? control.unit : undefined}
 					value={control.text}
 				/>
 			);

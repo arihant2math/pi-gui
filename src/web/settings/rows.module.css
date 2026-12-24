@@ -222,7 +222,7 @@ a.row {
  * field, goes under the label, so the text size's own control stays in reach at every size.
  */
 @container (inline-size < 18rem) {
-	.row:has(> :is(.end[data-control], .input)) {
+	.row:has(> :is(.end[data-control], .field)) {
 		grid-template-columns: minmax(0, 1fr);
 		row-gap: var(--semantic-dimension-space-gap-x-small);
 		padding-block: var(--semantic-dimension-space-padding-x-small);
@@ -323,34 +323,53 @@ a.row {
 	margin-inline-start: var(--semantic-dimension-space-padding-small);
 }
 
-/* An input row: the label at the start, the field taking the end, typed in place (a dashed line under it, solid while
- * focused). */
+/*
+ * An input row: the label at the start taking what the field leaves, Elanor's field at the end, a number's a short
+ * one in one column with every number's. A unit stands inside the field at its end, over the room the field keeps it
+ * (about its length in figures), and lets a press through to the field.
+ */
+.row:has(> .field) {
+	grid-template-columns: minmax(0, 1fr) minmax(10rem, 40%);
+}
+
+.row:has(> .field[data-numeric]) {
+	grid-template-columns: minmax(0, 1fr) 8rem;
+}
+
 .inputLabel {
 	min-inline-size: 0;
 	cursor: text;
 }
 
-/* Elanor's field without its box: the row is its box. */
-.input {
+.field {
+	display: grid;
+	align-items: center;
 	min-inline-size: 0;
-	padding-block: var(--semantic-dimension-space-padding-xx-small);
-	padding-inline: 0;
-	border: 0;
-	border-block-end: var(--semantic-dimension-border-width-small) dashed var(--semantic-color-border-primary);
-	border-radius: 0;
-	background: none;
+}
+
+.field > * {
+	grid-area: 1 / 1;
+}
+
+.field[data-numeric] > .input {
+	font-variant-numeric: tabular-nums;
 	text-align: end;
 }
 
-.input:hover {
-	background: none;
+.field:has(> .unit) > .input {
+	padding-inline-end: calc(
+		var(--semantic-dimension-space-control-padding-inline-small) +
+		var(--semantic-dimension-space-gap-xx-small) +
+		var(--unit-length) *
+		1ch
+	);
 }
 
-.input:focus {
-	border-block-end-style: solid;
-	border-block-end-color: var(--semantic-color-focus-ring);
-	outline: none;
-	background: none;
+.unit {
+	justify-self: end;
+	padding-inline-end: var(--semantic-dimension-space-control-padding-inline-small);
+	color: var(--semantic-color-text-secondary);
+	pointer-events: none;
 }
 
 /* A phone's sheet of rows (a pick's values, a row's menu): sized to its rows, the bottom's safe area under them. */

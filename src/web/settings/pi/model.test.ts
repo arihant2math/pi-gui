@@ -31,6 +31,7 @@ test("Global shows the person's value, else pi's default, with the control of th
 		kind: "number",
 		text: "",
 		placeholder: "16,384",
+		unit: undefined,
 	});
 });
 
@@ -56,7 +57,7 @@ test("a project's row can take its value away, and says where the value comes fr
 	// Without a value of the project's, Global's holds and shows as what the field falls back to.
 	const inherited = rowOf(setting("compaction.keepRecentTokens"), layers, "project");
 	assert.equal(inherited.origin, "global");
-	assert.deepEqual(inherited.control, { kind: "number", text: "", placeholder: "9,000" });
+	assert.deepEqual(inherited.control, { kind: "number", text: "", placeholder: "9,000", unit: undefined });
 	// pi reads some settings from the person's file only: a project has no row for them.
 	const listed = (scope: "global" | "project") =>
 		rowGroups(SETTINGS, layers, scope, "").flatMap((group) => group.rows.map((row) => row.setting.key));
@@ -91,6 +92,18 @@ test("a typed number is a whole number in range; an empty field takes the value 
 	assert.ok("refused" in parseTyped(tokens, "1.5"));
 	assert.ok("refused" in parseTyped(tokens, "many"));
 	assert.deepEqual(parseTyped(setting("shellPath"), " /bin/zsh "), { value: "/bin/zsh" });
+});
+
+test("a duration is typed in seconds and kept in milliseconds", () => {
+	const delay = setting("retry.baseDelayMs");
+	assert.deepEqual(rowOf(delay, { global: { retry: { baseDelayMs: 500 } }, project: {} }, "global").control, {
+		kind: "number",
+		text: "0.5",
+		placeholder: "2",
+		unit: "s",
+	});
+	assert.deepEqual(parseTyped(delay, "1.5"), { value: 1500 });
+	assert.ok("refused" in parseTyped(delay, "-1"));
 });
 
 test("a search finds rows by label, description, key and values, and drops empty groups", () => {

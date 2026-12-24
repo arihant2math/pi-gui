@@ -14,11 +14,21 @@ export interface Option {
 	label: string;
 }
 
+/** What a number is typed in, where it isn't the file's own: seconds for milliseconds. */
+export interface Unit {
+	/** Beside the number in its field: "s". */
+	label: string;
+	/** In a sentence: "seconds". */
+	name: string;
+	/** How many of the file's number make one. */
+	size: number;
+}
+
 /** How a setting is changed: turned, picked from its values, or typed. */
 export type Control =
 	| { kind: "switch" }
 	| { kind: "choice"; options: readonly Option[] }
-	| { kind: "number"; min: number; max?: number }
+	| { kind: "number"; min: number; max?: number; unit?: Unit }
 	| { kind: "text" };
 
 /** One of pi's settings. */
@@ -46,6 +56,9 @@ const choice = (...options: [Value, string][]): Control => ({
 	kind: "choice",
 	options: options.map(([value, label]) => ({ value, label })),
 });
+
+/** A duration pi keeps in milliseconds, typed in seconds. */
+const SECONDS: Control = { kind: "number", min: 0, unit: { label: "s", name: "seconds", size: 1000 } };
 
 const QUEUE = choice(["one-at-a-time", "One at a time"], ["all", "All at once"]);
 
@@ -265,16 +278,15 @@ export const SETTINGS: readonly Setting[] = [
 		key: "retry.baseDelayMs",
 		group: groups.retries,
 		label: "First delay",
-		description: "In milliseconds. Each further attempt waits twice as long.",
-		control: { kind: "number", min: 0 },
+		description: "Each further attempt waits twice as long.",
+		control: SECONDS,
 		fallback: 2000,
 	},
 	{
 		key: "retry.maxAgentDelayMs",
 		group: groups.retries,
 		label: "Longest delay",
-		description: "In milliseconds.",
-		control: { kind: "number", min: 0 },
+		control: SECONDS,
 		fallback: 60_000,
 	},
 	{
@@ -289,8 +301,8 @@ export const SETTINGS: readonly Setting[] = [
 		key: "retry.provider.maxRetryDelayMs",
 		group: groups.retries,
 		label: "Longest provider delay",
-		description: "The longest wait a provider may ask for, in milliseconds. 0 sets no limit.",
-		control: { kind: "number", min: 0 },
+		description: "The longest wait a provider may ask for. 0 sets no limit.",
+		control: SECONDS,
 		fallback: 60_000,
 	},
 

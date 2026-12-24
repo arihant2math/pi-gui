@@ -36,7 +36,15 @@ import { CloseIcon } from "@earendil-works/elanor-icons-react/close";
 import { ExpandLessIcon } from "@earendil-works/elanor-icons-react/expand-less";
 import { ExpandMoreIcon } from "@earendil-works/elanor-icons-react/expand-more";
 import { Button, Checkbox, IconButton, Input, Search, SegmentedControl, Switch } from "@earendil-works/elanor-react";
-import { type ComponentType, type ReactElement, type ReactNode, useId, useRef, useState } from "react";
+import {
+	type ComponentType,
+	type CSSProperties,
+	type ReactElement,
+	type ReactNode,
+	useId,
+	useRef,
+	useState,
+} from "react";
 import { isImeKey } from "../commands/key-events.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
 import { Drawer, Menu } from "../kit/overlays.ts";
@@ -500,13 +508,25 @@ export interface InputRowProps {
 	placeholder?: string;
 	/** Masked while typed. */
 	secret?: boolean;
+	/** A number's short field, with what it counts in beside it ("s"). */
+	numeric?: boolean;
+	unit?: string;
 }
 
 /**
- * A label and a text field at its end, typed in place. The edit is saved when the field is left or on Enter; Escape
+ * A label and Elanor's text field at its end: a short one for a number, its unit inside it at the end. The edit is saved when the field is left or on Enter; Escape
  * takes it back. A refused edit stays in the field, to be mended or taken back.
  */
-export function InputRow({ label, description, value, onChange, placeholder, secret = false }: InputRowProps) {
+export function InputRow({
+	label,
+	description,
+	value,
+	onChange,
+	placeholder,
+	secret = false,
+	numeric = false,
+	unit,
+}: InputRowProps) {
 	const id = useId();
 	const save = useWrite(onChange);
 	// The edit in hand; none: the field shows the saved text.
@@ -521,26 +541,40 @@ export function InputRow({ label, description, value, onChange, placeholder, sec
 			<label className={styles.inputLabel} htmlFor={id}>
 				<Label description={description} label={label} />
 			</label>
-			<Input
-				autoComplete="off"
-				className={styles.input}
-				id={id}
-				onBlur={commit}
-				onKeyDown={(event) => {
-					if (isImeKey(event.nativeEvent)) return;
-					if (event.key === "Enter") void commit();
-					if (event.key !== "Escape" || draft === undefined) return;
-					// The edit goes first; another Escape closes what the row is in.
-					event.preventDefault();
-					event.stopPropagation();
-					setDraft(undefined);
-					save.forget();
-				}}
-				onValueChange={setDraft}
-				placeholder={placeholder}
-				type={secret ? "password" : "text"}
-				value={draft ?? value}
-			/>
+			<span
+				className={styles.field}
+				data-numeric={numeric ? "" : undefined}
+				style={unit === undefined ? undefined : ({ "--unit-length": unit.length } as CSSProperties)}
+			>
+				<Input
+					aria-describedby={unit === undefined ? undefined : `${id}-unit`}
+					aria-invalid={save.refused === undefined ? undefined : true}
+					autoComplete="off"
+					className={styles.input}
+					id={id}
+					inputMode={numeric ? "decimal" : undefined}
+					onBlur={commit}
+					onKeyDown={(event) => {
+						if (isImeKey(event.nativeEvent)) return;
+						if (event.key === "Enter") void commit();
+						if (event.key !== "Escape" || draft === undefined) return;
+						// The edit goes first; another Escape closes what the row is in.
+						event.preventDefault();
+						event.stopPropagation();
+						setDraft(undefined);
+						save.forget();
+					}}
+					onValueChange={setDraft}
+					placeholder={placeholder}
+					type={secret ? "password" : "text"}
+					value={draft ?? value}
+				/>
+				{unit === undefined ? null : (
+					<span className={styles.unit} id={`${id}-unit`}>
+						{unit}
+					</span>
+				)}
+			</span>
 		</Item>
 	);
 }

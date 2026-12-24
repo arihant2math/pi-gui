@@ -31,6 +31,10 @@ export const messages = {
 	wholeNumber: (min: number) => `Enter a whole number of ${NUMBER.format(min)} or more.`,
 	wholeNumberBetween: (min: number, max: number) =>
 		`Enter a whole number from ${NUMBER.format(min)} to ${NUMBER.format(max)}.`,
+	numberIn: (unit: string, min: number, max: number | undefined) =>
+		max === undefined
+			? `Enter a number of ${unit}, ${NUMBER.format(min)} or more.`
+			: `Enter a number of ${unit} from ${NUMBER.format(min)} to ${NUMBER.format(max)}.`,
 
 	groups: {
 		conversation: "Conversation",
