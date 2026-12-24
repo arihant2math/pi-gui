@@ -26,11 +26,20 @@ function isCopy(event: KeyboardEvent): boolean {
 }
 
 /**
+ * Whether the open @ or / list at the caret took `event`. Elanor says so on the native event alone: React's copied
+ * `defaultPrevented` before. Its editor prevents Ctrl/Cmd+B, I, U, Z and Ctrl+Y there too, which may be field keys all
+ * the same; the list takes no key with one of these modifiers.
+ */
+function listTook({ nativeEvent: native }: KeyboardEvent): boolean {
+	return native.defaultPrevented && !native.ctrlKey && !native.metaKey && !native.altKey;
+}
+
+/**
  * For the `onKeyDown` of what holds a session's main conversation: runs the message field's key that `event` is, if
  * it is one. A key it takes is prevented, so the page's dispatcher and the browser leave it alone.
  */
 export function onFieldKey(event: KeyboardEvent, session: string): void {
-	if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
+	if (event.defaultPrevented || listTook(event) || isImeKey(event.nativeEvent)) return;
 	if (!(event.target instanceof Element) || event.target.closest("[data-composer-field]") === null) return;
 	const draft = conversationDraft(session, "main");
 	const take = (command: Command, run: CommandHandler) => {
