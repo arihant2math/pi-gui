@@ -10,6 +10,7 @@
 import { SearchDialog } from "@earendil-works/elanor-react";
 import { type ComponentType, type MouseEvent, type ReactNode, useId } from "react";
 import styles from "./menu-parts.module.css";
+import { closeMenu } from "./menu-store.ts";
 
 /** Rows under a heading. */
 export function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
@@ -50,7 +51,12 @@ export function MenuResult(props: {
 	const Icon = props.icon;
 	const { onPick, href } = props;
 	const onClick = (event: MouseEvent) => {
-		if (href !== undefined) return;
+		if (href !== undefined) {
+			// The page's root follows the link. Elanor's result closes only its own dialog, not a phone's drawer, so the
+			// menu is closed here; a click with a modifier opens the link elsewhere and leaves it open.
+			if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) closeMenu();
+			return;
+		}
 		// Elanor's result closes the dialog on its click: a pick closes the menu itself, or turns it to a page.
 		event.preventDefault();
 		onPick?.();

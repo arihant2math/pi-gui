@@ -64,6 +64,22 @@ test("a search the session page opens with highlights its first match, and Enter
 	await page.locator("[data-command-menu]").waitFor({ state: "detached" });
 });
 
+test("picking a session closes the drawer a narrow window has for the menu, by a click and by Enter", async () => {
+	const size = page.viewportSize();
+	await page.setViewportSize({ width: 500, height: 800 });
+	try {
+		const menu = page.locator("[data-command-menu]");
+		await opens("switch session");
+		await page.locator("a[data-menu-row]").last().click();
+		await menu.waitFor({ state: "detached" });
+		await opens("switch session, searched");
+		await page.keyboard.press("Enter");
+		await menu.waitFor({ state: "detached" });
+	} finally {
+		if (size !== null) await page.setViewportSize(size);
+	}
+});
+
 test("Back from a page picked in the menu lists the session's commands again", async () => {
 	await page.goto(new URL(`/fixtures.html?show=${encodeURIComponent("frame/session")}`, server.url).href);
 	await page.locator("[data-session] [contenteditable=true]").first().click();
