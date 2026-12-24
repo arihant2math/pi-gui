@@ -1,16 +1,16 @@
 // A form of several questions: each keeps what the person enters, and Send answers once every question has an
 // answer.
 
-import { useState } from "react";
 import { AnswerForm } from "./answer-form.tsx";
 import type { KindProps } from "./answering.ts";
+import { useEntered } from "./entered.ts";
 import { type Drafts, draftOf, formAnswer } from "./form-answer.ts";
 import { Question } from "./form-question.tsx";
 import { messages } from "./messages.ts";
 
 /** The questions of a `form` request, Decline and Send. */
 export function FormRequest({ request, ...answering }: KindProps<"form">) {
-	const [drafts, setDrafts] = useState<Drafts>({});
+	const [drafts, setDrafts] = useEntered<Drafts>(request.id, {});
 	return (
 		<AnswerForm
 			{...answering}

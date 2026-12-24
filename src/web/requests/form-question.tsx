@@ -102,7 +102,10 @@ function ChoiceQuestion({ question, draft, onChange }: Props<"choice">) {
 	);
 }
 
-/** "Other" was chosen to write an answer: its field takes the focus as it shows. */
+/**
+ * "Other" was chosen to write an answer: its field takes the focus as it shows. In a card that appears with "Other"
+ * chosen before, the focus isn't inside yet, and where it goes is the card's to say.
+ */
 function focusShown(field: HTMLInputElement | null): void {
-	field?.focus();
+	if (field?.closest("[data-request-card]")?.contains(document.activeElement)) field.focus();
 }
