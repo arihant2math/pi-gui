@@ -18,7 +18,7 @@ const EMPTY_QUEUE = { steering: [], followUp: [] };
 
 /** What the fixture page's server answers: enough for the composer's pickers and lists, and every send goes nowhere. */
 const ANSWERS: Answers = {
-	"global.settings": () => ({ merged: {}, global: {}, project: {} }),
+	"global.settings": () => ({ merged: {}, global: {}, project: {}, errors: [] }),
 	"global.models": () => [
 		model(MODEL.provider, MODEL.id, MODEL.name, MODEL.contextWindow),
 		model(OTHER_MODEL.provider, OTHER_MODEL.id, OTHER_MODEL.name, OTHER_MODEL.contextWindow),
@@ -76,7 +76,7 @@ export function ConversationFixtureView({ fixture }: { readonly fixture: Convers
 		const merged = fixture.settings ?? {};
 		return {
 			...ANSWERS,
-			"global.settings": () => ({ merged, global: merged, project: {} }),
+			"global.settings": () => ({ merged, global: merged, project: {}, errors: [] }),
 			"sessions.open": () => fixture.snapshot,
 			"sessions.close": () => null,
 		};

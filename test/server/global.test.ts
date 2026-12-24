@@ -46,6 +46,37 @@ test("a setting is written one key at a time and read back, and every page hears
 	other.close();
 });
 
+test("a settings.json that is no JSON is reported with what is wrong, and refuses a change with it", async () => {
+	const own = join(server.agentDir, "settings.json");
+	const projects = join(server.workDir, ".pi", "settings.json");
+	const cwd = server.workDir;
+	await page.call("global.setSetting", { key: "theme", value: "light", scope: "project", cwd });
+	const good = [own, projects].map((file) => [file, readFileSync(file, "utf8")] as const);
+	const bad = '{ "steeringMode": "all", }';
+	for (const [file] of good) writeFileSync(file, bad);
+	try {
+		const { global, errors } = await page.call("global.settings", { cwd });
+		assert.deepEqual(global, {});
+		assert.deepEqual(
+			errors.map(({ scope, path }) => [scope, path]),
+			[
+				["global", own],
+				["project", projects],
+			],
+		);
+		for (const { why } of errors) assert.match(why, /JSON at position 25/);
+		for (const scope of ["global", "project"] as const)
+			await assert.rejects(
+				page.call("global.setSetting", { key: "theme", value: "dark", scope, cwd }),
+				/Couldn't change the setting\. Pi couldn't read settings\.json: .*JSON at position 25/,
+			);
+		assert.equal(readFileSync(own, "utf8"), bad);
+	} finally {
+		for (const [file, text] of good) writeFileSync(file, text);
+	}
+	assert.deepEqual((await page.call("global.settings", { cwd })).errors, []);
+});
+
 test("the key bindings are pi's defaults under the person's file", async () => {
 	const bindings = await page.call("global.keybindings", null);
 	assert.deepEqual(bindings["app.model.select"], ["ctrl+m", "alt+m"]);

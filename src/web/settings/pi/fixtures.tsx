@@ -1,5 +1,5 @@
-// The General section's fixtures: the person's settings over the start screen, a project's over a session, loading and
-// failed, and the changelog's sheet.
+// The General section's fixtures: the person's settings over the start screen, a project's over a session, a
+// settings.json pi couldn't read, loading and failed, and the changelog's sheet.
 
 import { TuneIcon } from "@earendil-works/elanor-icons-react/tune";
 import { useEffect } from "react";
@@ -45,6 +45,8 @@ const GLOBAL = {
 
 const LAYERS: Layers = { global: GLOBAL, project: { compaction: { enabled: false }, treeFilterMode: "no-tools" } };
 
+const BROKEN = "Expected double-quoted property name in JSON at position 64 (line 1 column 65)";
+
 const CHANGELOG = `## [1.10.0] - 2026-12-11
 
 ### Added
@@ -64,7 +66,7 @@ const CHANGELOG = `## [1.10.0] - 2026-12-11
 
 const answers: Answers = {
 	"global.info": () => info,
-	"global.settings": () => ({ merged: GLOBAL, global: GLOBAL, project: {} }),
+	"global.settings": () => ({ merged: GLOBAL, global: GLOBAL, project: {}, errors: [] }),
 	"global.models": () => MODELS,
 	"global.changelog": () => ({ markdown: CHANGELOG, unseen: undefined, recorded: true }),
 	"global.changelogUnseen": () => ({ unseen: undefined, recorded: true }),
@@ -76,7 +78,12 @@ function OverProject() {
 		<PiSettingsView
 			project
 			session={undefined}
-			settings={{ kind: "ready", layers: LAYERS, write: fails(messages.couldntSave) }}
+			settings={{
+				kind: "ready",
+				layers: LAYERS,
+				broken: [],
+				write: fails(messages.couldntSave("Permission denied.")),
+			}}
 		/>
 	);
 }
@@ -101,6 +108,27 @@ defineFixture({
 	render: () => (
 		<FixtureWorld answers={answers} href="/?settings=pi">
 			<SettingsModalView sections={[{ id: "pi", title: messages.title, icon: TuneIcon, component: OverProject }]} />
+		</FixtureWorld>
+	),
+});
+
+defineFixture({
+	id: "settings/pi broken file",
+	render: () => (
+		<FixtureWorld
+			answers={{
+				...answers,
+				"global.settings": () => ({
+					merged: {},
+					global: {},
+					project: {},
+					errors: [{ scope: "global", path: `${info.agentDir}/settings.json`, why: BROKEN }],
+				}),
+				"global.setSetting": fails(`Couldn't change the setting. Pi couldn't read settings.json: ${BROKEN}`),
+			}}
+			href="/?settings=pi"
+		>
+			<SettingsModal />
 		</FixtureWorld>
 	),
 });

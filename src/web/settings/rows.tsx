@@ -25,9 +25,10 @@
 // - `RowNote`: a muted line between rows: what a group is for, "Loading…", "No servers yet."
 // - `SearchField`: the one search above a long list.
 // - `LoadFailed`: a list that couldn't load: why, and Retry.
+// - `BrokenFile`: a settings file pi couldn't read: why, and its path with Copy.
 // A row that writes takes the write as `onChange` or `onPick` and saves at once, never through a Save button. The
 // write may answer a promise: the row shows the new value while it is out, and a rejection's words under itself
-// ("Couldn't save the setting. Try again."), so reject with words a person can read. Settle the promise once the
+// ("Couldn't save the setting. Permission denied."), so reject with words a person can read. Settle the promise once the
 // value given to the row shows the change.
 
 import { CheckIcon } from "@earendil-works/elanor-icons-react/check";
@@ -35,7 +36,16 @@ import { ChevronRightIcon } from "@earendil-works/elanor-icons-react/chevron-rig
 import { CloseIcon } from "@earendil-works/elanor-icons-react/close";
 import { ExpandLessIcon } from "@earendil-works/elanor-icons-react/expand-less";
 import { ExpandMoreIcon } from "@earendil-works/elanor-icons-react/expand-more";
-import { Button, Checkbox, IconButton, Input, Search, SegmentedControl, Switch } from "@earendil-works/elanor-react";
+import {
+	Button,
+	Checkbox,
+	CopyButton,
+	IconButton,
+	Input,
+	Search,
+	SegmentedControl,
+	Switch,
+} from "@earendil-works/elanor-react";
 import {
 	type ComponentType,
 	type CSSProperties,
@@ -94,6 +104,19 @@ export function LoadFailed({ text, onRetry }: { text: string; onRetry: () => voi
 			<Button hierarchy="secondary" onClick={onRetry}>
 				{messages.retry}
 			</Button>
+		</div>
+	);
+}
+
+/** A settings file pi couldn't read: what that means and why, and its path, `shown` as people write it, with Copy. */
+export function BrokenFile({ text, path, shown }: { text: string; path: string; shown: string }) {
+	return (
+		<div className={styles.broken} data-broken-file="">
+			<ErrorLine text={text} />
+			<span className={styles.brokenPath}>
+				{shown}
+				<CopyButton aria-label={messages.copyPath} value={path} />
+			</span>
 		</div>
 	);
 }

@@ -1,5 +1,5 @@
-/* The Models section (models-view.tsx): a model row's end (its marks, its menu, its switch), the buttons that switch
- * many at once, and the line for a models.json pi couldn't read. Elanor's tokens only. */
+/* The Models section (models-view.tsx): a model row's end (its marks, its menu, its switch) and the buttons that
+ * switch many at once. Elanor's tokens only. */
 
 .controls {
 	display: inline-flex;
@@ -19,27 +19,4 @@
 	justify-content: flex-end;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	padding-block-end: var(--semantic-dimension-space-padding-x-small);
-}
-
-/* What pi said of the file, its own line breaks kept, then the file's path with Copy. */
-.broken {
-	display: flex;
-	flex-direction: column;
-	padding-block-end: var(--semantic-dimension-space-padding-medium);
-}
-
-.broken > p {
-	white-space: pre-line;
-}
-
-.path {
-	display: flex;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-x-small);
-	padding-inline: var(--semantic-dimension-space-padding-small);
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-	overflow-wrap: anywhere;
-	-webkit-user-select: text;
-	user-select: text;
 }

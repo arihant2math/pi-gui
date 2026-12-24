@@ -17,7 +17,7 @@ export function writeSetting(agentDir: string, project: string | undefined, key:
 	const last = path.pop() as string;
 	const scope = project === undefined ? "global" : "project";
 	new FileSettingsStorage(project ?? homedir(), agentDir).withLock(scope, (current) => {
-		const settings: Record<string, unknown> = current ? JSON.parse(current.replace(/^\uFEFF/, "")) : {};
+		const settings = current ? parse(current) : {};
 		let parent = settings;
 		for (const part of path) {
 			const child = parent[part];
@@ -29,4 +29,13 @@ export function writeSetting(agentDir: string, project: string | undefined, key:
 		else parent[last] = value;
 		return JSON.stringify(settings, null, 2);
 	});
+}
+
+/** What a settings file holds; one that is no JSON is named, as the words of its refusal show far from the file. */
+function parse(text: string): Record<string, unknown> {
+	try {
+		return JSON.parse(text.replace(/^\uFEFF/, ""));
+	} catch (error) {
+		throw new Error(`Pi couldn't read settings.json: ${(error as Error).message}`);
+	}
 }

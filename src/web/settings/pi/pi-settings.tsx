@@ -6,10 +6,11 @@ import { TuneIcon } from "@earendil-works/elanor-icons-react/tune";
 import { useState } from "react";
 import { detailPreference } from "../../conversation/index.ts";
 import { useNarrowViewport } from "../../kit/viewport.ts";
-import { useInfo } from "../../stores/info.ts";
+import { shortPath, useInfo } from "../../stores/info.ts";
 import { useModels } from "../../stores/models.ts";
 import { useSettingsFolder } from "../folder.ts";
 import {
+	BrokenFile,
 	ChoiceRow,
 	InputRow,
 	LoadFailed,
@@ -56,6 +57,7 @@ export function PiSettingsView({
 }) {
 	const [picked, setScope] = useState<Scope>("global");
 	const [query, setQuery] = useState("");
+	const home = useInfo()?.home;
 	const scope = project ? picked : "global";
 	if (settings.kind === "loading") return <RowNote>{messages.loading}</RowNote>;
 	if (settings.kind === "failed") return <LoadFailed onRetry={settings.retry} text={messages.couldntLoad} />;
@@ -67,6 +69,9 @@ export function PiSettingsView({
 	};
 	return (
 		<>
+			{settings.broken.map(({ scope, path, why }) => (
+				<BrokenFile key={path} path={path} shown={shortPath(path, home)} text={messages.fileBroken(scope, why)} />
+			))}
 			<SearchField onChange={setQuery} placeholder={messages.search} value={query} />
 			{!project || query !== "" ? null : (
 				<RowList>

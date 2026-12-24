@@ -8,6 +8,7 @@ export const messages = {
 	close: "Close",
 	back: "Back",
 	retry: "Retry",
+	copyPath: "Copy path",
 	clearSearch: "Clear search",
 	notifications: "Notifications",
 	ping: "Ping when a run finishes",

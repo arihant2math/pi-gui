@@ -354,10 +354,15 @@ export interface ServerMethods {
 	/** End a session's host now, as pi's `/quit` ends pi; the session's file stays. */
 	"sessions.stop": { params: { session: string }; result: null };
 
-	/** pi's settings: the merged values, and each scope's own. */
+	/** pi's settings: the merged values, each scope's own, and the files pi couldn't read, whose values are missing. */
 	"global.settings": {
 		params: { cwd?: string };
-		result: { merged: Record<string, unknown>; global: Record<string, unknown>; project: Record<string, unknown> };
+		result: {
+			merged: Record<string, unknown>;
+			global: Record<string, unknown>;
+			project: Record<string, unknown>;
+			errors: { scope: "global" | "project"; path: string; why: string }[];
+		};
 	};
 	/** Change one setting in one file. `key` is a path with dots ("compaction.enabled"); a null value removes it. */
 	"global.setSetting": {

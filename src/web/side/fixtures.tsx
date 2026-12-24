@@ -114,7 +114,7 @@ function Pane({ session, answers, stopped }: { session: string; answers: Answers
 				state: main.session,
 			}),
 			"sessions.close": () => null,
-			"global.settings": () => ({ merged: {}, global: {}, project: {} }),
+			"global.settings": () => ({ merged: {}, global: {}, project: {}, errors: [] }),
 			"global.models": () => [],
 			"session.prompt": () => ({ disposition: "queued" }),
 			"session.sideReset": () => null,

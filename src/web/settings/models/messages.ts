@@ -47,5 +47,4 @@ export const messages = {
 	noProviders: "You aren't signed in to a provider yet.",
 	/** pi's own words follow: what in the file it couldn't read. */
 	fileBroken: (why: string) => `Pi couldn't read models.json, so the models it defines are missing. ${why}`,
-	copyPath: "Copy path",
 };

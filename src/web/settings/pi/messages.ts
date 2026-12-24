@@ -1,6 +1,9 @@
 // The words of the General section of the settings modal (pi's own settings, as its `/settings` has them): its rows'
 // labels and descriptions, the scopes, the changelog.
 
+import { failure } from "../../notices/notices.ts";
+import type { Scope } from "./model.ts";
+
 const NUMBER = new Intl.NumberFormat();
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -11,7 +14,12 @@ export const messages = {
 	nothingFound: "Nothing found",
 	loading: "Loading…",
 	couldntLoad: "Couldn't load the settings.",
-	couldntSave: "Couldn't save the setting. Try again.",
+	couldntSave: (why: string) => failure("Couldn't save the setting.", why),
+	/** The reason follows in the words of whatever read the file. */
+	fileBroken: (scope: Scope, why: string) =>
+		scope === "global"
+			? `Pi couldn't read your settings.json, so your settings are missing here and can't be changed. ${why}`
+			: `Pi couldn't read this project's settings.json, so its settings are missing here and can't be changed. ${why}`,
 
 	changeFor: "Change settings for",
 	global: "Global",

@@ -7,7 +7,7 @@ import { ArrowDownwardIcon } from "@earendil-works/elanor-icons-react/arrow-down
 import { ArrowUpwardIcon } from "@earendil-works/elanor-icons-react/arrow-upward";
 import { CloseIcon } from "@earendil-works/elanor-icons-react/close";
 import { MoreHorizIcon } from "@earendil-works/elanor-icons-react/more-horiz";
-import { Button, ButtonLink, CopyButton, IconButton, Switch } from "@earendil-works/elanor-react";
+import { Button, ButtonLink, IconButton, Switch } from "@earendil-works/elanor-react";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { memo, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type ListedModel, type ModelGroup, rankedModels } from "../../conversation/composer/footer/model-list.ts";
@@ -16,7 +16,7 @@ import { Menu } from "../../kit/overlays.ts";
 import { messages as modelMessages } from "../../models/messages.ts";
 import { inScope, keyOf, moved, type Scope, toggled, withAll, without } from "../../models/scope.ts";
 import { Folded } from "../mcp/folded.tsx";
-import { ActionRow, FoldRow, RowHeading, RowList, RowNote, SearchField, ValueRow } from "../rows.tsx";
+import { ActionRow, BrokenFile, FoldRow, RowHeading, RowList, RowNote, SearchField, ValueRow } from "../rows.tsx";
 import type { Listing } from "./listing.ts";
 import { messages } from "./messages.ts";
 import styles from "./models.module.css";
@@ -114,13 +114,7 @@ export function ModelsView(props: ModelsViewProps) {
 	return (
 		<>
 			{broken === undefined ? null : (
-				<div className={styles.broken} data-models-file="broken">
-					<ErrorLine text={messages.fileBroken(broken.why)} />
-					<span className={styles.path}>
-						{broken.shown}
-						<CopyButton aria-label={messages.copyPath} value={broken.file} />
-					</span>
-				</div>
+				<BrokenFile path={broken.file} shown={broken.shown} text={messages.fileBroken(broken.why)} />
 			)}
 			<RowNote>
 				{messages.note(props.cycleKey)} {props.overSession ? messages.savedHereToo : messages.savedForAll}

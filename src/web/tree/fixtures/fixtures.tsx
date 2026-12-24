@@ -94,7 +94,7 @@ function tree(
 		],
 		"sessions.open": () => state,
 		"sessions.close": () => null,
-		"global.settings": () => ({ merged: options.settings ?? {}, global: {}, project: {} }),
+		"global.settings": () => ({ merged: options.settings ?? {}, global: {}, project: {}, errors: [] }),
 		"global.models": () => MODELS,
 		"global.providers": () => PROVIDERS,
 		"session.setLabel": () => null,
