@@ -1,11 +1,14 @@
 // pi's "external editor" key (Ctrl+G in pi) in a page: the message being written, in a sheet with room for a long
 // one. Done puts the text back into the composer; a long paste shown short there is its whole text here, as pi hands
-// its editor the expanded text.
+// its editor the expanded text. The session draws the sheet and opens it on the main conversation's message, from any
+// pane; the side chat handles the command itself, for its own. A lost connection takes the side chat away until it is
+// read again, so a sheet drawn there would go with what was written in it.
 
 import { Button, TextArea } from "@earendil-works/elanor-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { ConversationId } from "../../protocol/session.ts";
 import { defineCommand, useCommand } from "../commands/commands.ts";
-import { conversationDraft, toText } from "../conversation/index.ts";
+import { conversationDraft, defineConversationHandlers, toText, useConversationPlace } from "../conversation/index.ts";
 import { Modal } from "../kit/overlays.ts";
 import { defineSessionBuiltin } from "./builtin.ts";
 import styles from "./editor.module.css";
@@ -18,15 +21,41 @@ const EditDraft = defineCommand({
 	searchTerms: ["External editor", "Expand message"],
 });
 
-function DraftEditor({ world }: { world: SessionWorld }) {
-	const [open, setOpen] = useState(false);
-	useCommand(EditDraft, () => setOpen(true));
-	return open ? <EditorSheet onClose={() => setOpen(false)} session={world.session} /> : null;
+/** What opens the sheet of each session showing, on the message of one of its conversations. */
+const openers = new Map<string, (conversation: ConversationId) => void>();
+
+function DraftEditor({ world: { session } }: { world: SessionWorld }) {
+	const [edited, setEdited] = useState<ConversationId>();
+	useLayoutEffect(() => {
+		openers.set(session, setEdited);
+		return () => {
+			if (openers.get(session) === setEdited) openers.delete(session);
+		};
+	}, [session]);
+	useCommand(EditDraft, () => setEdited("main"));
+	return edited === undefined ? null : (
+		<EditorSheet conversation={edited} onClose={() => setEdited(undefined)} session={session} />
+	);
+}
+
+/** The command where the focus is in another conversation than the main one: for the message written there. */
+function EditOwnDraft() {
+	const { session, conversation } = useConversationPlace();
+	useCommand(EditDraft, conversation === "main" ? undefined : () => openers.get(session)?.(conversation));
+	return null;
 }
 
 /** The sheet over one opening: it starts with the draft as it is, and writes it back on Done. */
-function EditorSheet({ session, onClose }: { session: string; onClose: () => void }) {
-	const draft = conversationDraft(session, "main");
+function EditorSheet({
+	session,
+	conversation,
+	onClose,
+}: {
+	session: string;
+	conversation: ConversationId;
+	onClose: () => void;
+}) {
+	const draft = conversationDraft(session, conversation);
 	const [text, setText] = useState(() => toText(draft.read()));
 	const field = useRef<HTMLTextAreaElement>(null);
 	// Writing goes on where the message ended.
@@ -78,3 +107,4 @@ function EditorSheet({ session, onClose }: { session: string; onClose: () => voi
 }
 
 defineSessionBuiltin({ view: DraftEditor });
+defineConversationHandlers(EditOwnDraft);
