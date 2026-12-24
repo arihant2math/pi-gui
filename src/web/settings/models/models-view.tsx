@@ -11,6 +11,7 @@ import { Button, ButtonLink, IconButton, Switch } from "@earendil-works/elanor-r
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { memo, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type ListedModel, type ModelGroup, rankedModels } from "../../conversation/composer/footer/model-list.ts";
+import { isTouch } from "../../conversation/composer/touch.ts";
 import { ErrorLine } from "../../kit/error-line.tsx";
 import { Menu } from "../../kit/overlays.ts";
 import { messages as modelMessages } from "../../models/messages.ts";
@@ -52,6 +53,8 @@ export interface ModelsViewProps {
 /** What a row does, the same functions for as long as the view shows, so a row renders only for its own change. */
 interface Acts {
 	toggle(key: string): void;
+	/** Takes an entry out of the cycle from its row there, which leaves with it: the focus moves on to the next one. */
+	takeOut(key: string): void;
 	move(key: string, by: -1 | 1): void;
 	setDefault(model: ListedModel): void;
 }
@@ -74,6 +77,8 @@ export function ModelsView(props: ModelsViewProps) {
 		[listing, restOpen, query],
 	);
 
+	const cycle = useRef<HTMLDivElement>(null);
+	const search = useRef<HTMLDivElement>(null);
 	const latest = useRef({ ...props, all });
 	useLayoutEffect(() => {
 		latest.current = { ...props, all };
@@ -82,6 +87,18 @@ export function ModelsView(props: ModelsViewProps) {
 		const now = () => latest.current;
 		return {
 			toggle: (key) => now().onScope(toggled(now().scope, now().all, key)),
+			takeOut: (key) => {
+				const { scope = [], all, onScope } = now();
+				const next = toggled(scope, all, key);
+				const at = scope.findIndex((entry) => entry.key === key);
+				// The row after it, or the one before; none where the list goes too, being every model without this entry.
+				const beside = next === undefined ? undefined : (scope[at + 1] ?? scope[at - 1]);
+				if (beside !== undefined)
+					cycle.current?.querySelector<HTMLElement>(`[data-take-out="${CSS.escape(beside.key)}"]`)?.focus();
+				// On a touch screen the field would raise the keyboard.
+				else if (!isTouch()) search.current?.querySelector("input")?.focus();
+				onScope(next);
+			},
 			move: (key, by) => now().onScope(moved(now().scope, key, by)),
 			setDefault: (model) => now().onDefault(model),
 		};
@@ -137,50 +154,56 @@ export function ModelsView(props: ModelsViewProps) {
 				<>
 					<RowHeading>{messages.cycle}</RowHeading>
 					{scope.length === 0 ? <RowNote>{messages.noneOn}</RowNote> : null}
-					<RowList>
-						{scope.map((entry, at) => {
-							const model = byKey.get(entry.key);
-							if (model !== undefined)
-								return row(model, {
-									provider: true,
-									at,
-									last: at === scope.length - 1,
-									pinned: entry.thinkingLevel,
-								});
-							return (
-								<ValueRow
-									control={
-										<IconButton
-											aria-label={messages.remove(entry.key)}
-											onClick={() => acts.toggle(entry.key)}
-										>
-											<CloseIcon />
-										</IconButton>
-									}
-									description={messages.notOffered}
-									key={entry.key}
-									label={entry.key}
-								/>
-							);
-						})}
-					</RowList>
+					<div ref={cycle}>
+						<RowList>
+							{scope.map((entry, at) => {
+								const model = byKey.get(entry.key);
+								if (model !== undefined)
+									return row(model, {
+										provider: true,
+										at,
+										last: at === scope.length - 1,
+										pinned: entry.thinkingLevel,
+									});
+								return (
+									<ValueRow
+										control={
+											<IconButton
+												aria-label={messages.remove(entry.key)}
+												data-take-out={entry.key}
+												onClick={() => acts.takeOut(entry.key)}
+											>
+												<CloseIcon />
+											</IconButton>
+										}
+										description={messages.notOffered}
+										key={entry.key}
+										label={entry.key}
+									/>
+								);
+							})}
+						</RowList>
+					</div>
 				</>
 			)}
 
 			<RowHeading>{messages.allModels}</RowHeading>
-			<SearchField
-				onChange={(next) => {
-					setQuery(next);
-					setFound(FOUND_SHOWN);
-				}}
-				placeholder={messages.search}
-				value={query}
-			/>
+			<div ref={search}>
+				<SearchField
+					onChange={(next) => {
+						setQuery(next);
+						setFound(FOUND_SHOWN);
+					}}
+					placeholder={messages.search}
+					value={query}
+				/>
+			</div>
 			{usable.length === 0 ? null : (
 				<div className={styles.bulk}>
 					<Button
 						density="compact"
 						disabled={scope === undefined}
+						focusableWhenDisabled
 						hierarchy="tertiary"
 						onClick={() => props.onScope(withAll(scope, all, targets))}
 					>
@@ -231,6 +254,7 @@ export function ModelsView(props: ModelsViewProps) {
 												<Button
 													density="compact"
 													disabled={on === keys.length}
+													focusableWhenDisabled
 													hierarchy="tertiary"
 													onClick={() => props.onScope(withAll(scope, all, keys))}
 												>
@@ -239,6 +263,7 @@ export function ModelsView(props: ModelsViewProps) {
 												<Button
 													density="compact"
 													disabled={on === 0}
+													focusableWhenDisabled
 													hierarchy="tertiary"
 													onClick={() => props.onScope(without(scope, all, keys))}
 												>
@@ -401,7 +426,8 @@ const ModelRow = memo(function ModelRow({
 					<Switch.Root
 						aria-label={messages.inCycle(info.name)}
 						checked={on}
-						onCheckedChange={() => acts.toggle(key)}
+						data-take-out={at === undefined ? undefined : key}
+						onCheckedChange={() => (at === undefined ? acts.toggle(key) : acts.takeOut(key))}
 					>
 						<Switch.Thumb />
 					</Switch.Root>
