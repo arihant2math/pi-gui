@@ -2,15 +2,19 @@
 //
 // It answers a snapshot of its session file, and a few methods stand for what a real host does: `session.prompt`
 // pushes an event and a summary, or with "/switch" replaces the session as an extension's command may; `session.fork`
-// has the server start another; `session.reload` makes the host fall over.
+// has the server start another; `session.reload` makes the host fall over. So does a request before the host said it is
+// ready, as it does a real one.
 // It has no work of its own, so it says it is idle as soon as the last page stops following it.
 
+import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { appendSettled } from "../../src/host/settled.ts";
 import { emptyState, readSnapshot } from "../../src/host/snapshot.ts";
 import type { FromHost, ToHost } from "../../src/protocol/host.ts";
 import type { SessionSnapshot } from "../../src/protocol/session.ts";
 
 const send = (message: FromHost) => process.send?.(message);
 let snapshot: SessionSnapshot;
+let ready = false;
 let watched = false;
 
 process.on("message", async (message: ToHost) => {
@@ -38,6 +42,7 @@ process.on("message", async (message: ToHost) => {
 			};
 		}
 		snapshot.live = true;
+		ready = true;
 		send({ type: "ready", session: snapshot.sessionId, file: snapshot.file, cwd: snapshot.cwd });
 		return;
 	}
@@ -46,6 +51,7 @@ process.on("message", async (message: ToHost) => {
 		watched = message.watched;
 	}
 	if (message.type !== "request") return;
+	if (!ready) throw new Error("The session hasn't started.");
 	const { id, method, params } = message.request;
 	const answer = (result: unknown) => send({ type: "response", response: { id, ok: true, result } as never });
 	switch (method) {
@@ -71,6 +77,11 @@ process.on("message", async (message: ToHost) => {
 			const { entryId } = params as { entryId: string };
 			const start = { kind: "fork", file: snapshot.file, cwd: snapshot.cwd, leafId: entryId };
 			return answer({ cancelled: false, session: undefined, editorText: "Hello", start });
+		}
+		case "session.setSettled": {
+			const { settled } = params as { settled: boolean };
+			appendSettled(SessionManager.open(snapshot.file as string), settled);
+			return answer(null);
 		}
 		case "session.reload":
 			console.error("the fake host fell over");

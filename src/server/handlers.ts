@@ -128,8 +128,10 @@ export function handlers({
 				throw new Error("It is still at work.");
 			// A session's file has one writer: its host while it is open.
 			const host = hosts.find(session);
-			if (host) await host.ask("session.setSettled", { session, settled: settled === true });
-			else appendSettled(SessionManager.open(row.file), settled === true);
+			if (host) {
+				await host.ready;
+				await host.ask("session.setSettled", { session, settled: settled === true });
+			} else appendSettled(SessionManager.open(row.file), settled === true);
 			await index.refresh(row.file);
 			return null;
 		},

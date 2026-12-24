@@ -15,6 +15,7 @@ before(async () => {
 	server = await start((agentDir) => {
 		file = writeSession(agentDir, { id: "alpha", cwd: "/projects/kernel", turns: [["Hello", "Hello."]] });
 		writeSession(agentDir, { id: "beta", cwd: "/projects/kernel", turns: [["Hi", "Hi."]] });
+		writeSession(agentDir, { id: "delta", cwd: "/projects/kernel", turns: [["Bye", "Bye."]] });
 		// What an earlier version left: marks in a file of its own, one of them of a session that is gone.
 		writeSession(agentDir, { id: "gamma", cwd: "/projects/kernel", turns: [["Hey", "Hey."]] });
 		mkdirSync(join(agentDir, "pi-gui"));
@@ -74,6 +75,13 @@ test("a session at work can't be settled, and one that is gone is refused in wor
 	await page.call("session.prompt", { session: "beta", text: "go" });
 	await assert.rejects(page.call("sessions.settle", { session: "beta", settled: true }), /still at work/);
 	await assert.rejects(page.call("sessions.settle", { session: "nobody", settled: true }), /isn't here any more/);
+});
+
+test("a session settled while its host still starts is settled once the host is up", async () => {
+	await page.call("sessions.open", { session: "delta" });
+	await page.call("sessions.settle", { session: "delta", settled: true });
+	assert.notEqual((await read("delta"))?.settledAt, undefined);
+	await page.call("session.snapshot", { session: "delta" });
 });
 
 test("marks an earlier version kept in a file of its own are taken into the sessions' files, once", async () => {
