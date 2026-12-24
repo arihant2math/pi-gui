@@ -17,6 +17,7 @@ import {
 	clampThinkingLevel,
 	getSupportedThinkingLevels,
 	type Model,
+	type ToolResultMessage,
 } from "@earendil-works/pi-ai";
 import type {
 	AgentSession,
@@ -52,6 +53,7 @@ import {
 	RESET,
 	type Reset,
 	restore,
+	resultOf,
 	seedMessages,
 	shownEntries,
 	THINKING_OVERRIDE,
@@ -65,7 +67,7 @@ interface Child {
 	session: AgentSession;
 	model: Model<Api>;
 	thinkingLevel: ThinkingLevel;
-	/** What of the main conversation it was seeded with (`contextOf`). */
+	/** What of the main conversation it was seeded with (`contextOf`, and `callEvents` then). */
 	context: string | null;
 	/** Where the thread's own messages begin among the session's. */
 	threadStart: number;
@@ -115,6 +117,10 @@ export class SideChat {
 	private generation = 0;
 	/** The system prompt the main conversation's model last saw; pi adds to it per turn. */
 	private systemPrompt: string | undefined;
+	/** The calls the main conversation's turn has begun, by id, each with its result as far as it is known. */
+	private begun = new Map<string, ToolResultMessage>();
+	/** How often one of them began or ended: a side session seeded before that no longer knows how they stand. */
+	private callEvents = 0;
 
 	constructor(host: HostContext) {
 		this.host = host;
@@ -136,6 +142,24 @@ export class SideChat {
 		pi.on("context", (event) => ({ messages: event.messages.filter((message) => !isNote(message)) }));
 		pi.on("turn_start", (_event, ctx) => {
 			this.systemPrompt = ctx.getSystemPrompt();
+			this.begun.clear();
+		});
+		pi.on("tool_execution_start", ({ toolCallId: id, toolName: name, parentToolCallId }) => {
+			// A call another call made is in no message.
+			if (parentToolCallId) return;
+			// Worded as a remark on the call: a model takes a bare "still running" for something the tool once said.
+			const running = "[This call is running right now, while the user asks. Its result comes when it ends.]";
+			this.begun.set(id, resultOf({ id, name }, running));
+			this.callEvents++;
+		});
+		pi.on("tool_execution_end", ({ toolCallId: id, toolName: name, parentToolCallId, result, isError }) => {
+			if (parentToolCallId) return;
+			// An extension's tool may answer without content.
+			this.begun.set(
+				id,
+				resultOf({ id, name }, { content: result.content ?? [], details: result.details, isError }),
+			);
+			this.callEvents++;
 		});
 		pi.on("session_start", () => {
 			this.systemPrompt = undefined;
@@ -333,13 +357,14 @@ export class SideChat {
 		const main = this.host.session;
 		const { model, thinkingLevel } = this.settings();
 		if (!model) throw new Error("No model is chosen.");
-		const context = this.mode === "tangent" ? null : contextOf(main.sessionManager);
+		const context = this.mode === "tangent" ? null : `${contextOf(main.sessionManager)} ${this.callEvents}`;
 		const now = this.child;
 		const same = now?.model.provider === model.provider && now.model.id === model.id;
 		if (now && same && now.context === context && now.thinkingLevel === thinkingLevel) return now;
 		this.retire();
 		const { messages, threadStart } = seedMessages(
 			main.sessionManager.buildSessionContext().messages,
+			this.begun,
 			this.thread,
 			this.mode,
 			model,

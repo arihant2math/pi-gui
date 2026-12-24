@@ -109,6 +109,60 @@ test("a side question is answered during a main run, with the main conversation'
 	}
 });
 
+test("a side question asked during tool calls reads which of them run and what the others answered", async () => {
+	// Each call ends when the test makes its file.
+	const wait = (name: string) => ({
+		type: "toolCall" as const,
+		id: `call-${name}`,
+		name: "bash",
+		arguments: { command: `until [ -e ${name} ]; do sleep 0.05; done; echo ${name} is over` },
+	});
+	const both: Reply = { content: [wait("one"), wait("two")], stopReason: "toolUse" };
+	const host = await startHost({ replies: [both, says("Two run."), says("One runs."), says("Done.")] });
+	const ended = (event: SessionEvent) => event.type === "agent" && event.event.type === "tool_execution_end";
+	/** The results the last request had, by call: the text and whether it is an error. */
+	const results = () =>
+		host
+			.requests()
+			.at(-1)
+			?.messages.flatMap((message) =>
+				message.role === "toolResult" ? [[message.toolCallId, texted(message.content), message.isError]] : [],
+			);
+	const texted = (content: { type: string; text?: string }[]) => content.map((part) => part.text).join("");
+	const running = "[This call is running right now, while the user asks. Its result comes when it ends.]";
+	try {
+		await host.request("session.prompt", { text: "Wait for both." });
+		for (let begun = 0; begun < 2; begun++) await host.agent("tool_execution_start");
+
+		await host.request("session.prompt", { conversation: "side", text: "What runs?" });
+		await answered(host);
+		assert.deepEqual(results(), [
+			["call-one", running, false],
+			["call-two", running, false],
+		]);
+
+		// pi writes the results down once both ended; the side chat knows the first before that.
+		writeFileSync(join(host.cwd, "one"), "");
+		await host.until(ended);
+		host.others.length = 0;
+		await host.request("session.prompt", { conversation: "side", text: "And now?" });
+		await answered(host);
+		assert.deepEqual(results(), [
+			["call-one", "one is over\n", false],
+			["call-two", running, false],
+		]);
+
+		writeFileSync(join(host.cwd, "two"), "");
+		await host.agent("agent_settled");
+		assert.deepEqual(results(), [
+			["call-one", "one is over\n", false],
+			["call-two", "two is over\n", false],
+		]);
+	} finally {
+		await host.stop();
+	}
+});
+
 test("a hand-over reaches the main conversation as a follow-up of its run, and the thread starts over", async () => {
 	const host = await startHost({ tokensPerSecond: 100, replies: [says("Use a queue."), says(LONG), says("Done.")] });
 	try {

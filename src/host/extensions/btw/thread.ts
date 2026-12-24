@@ -1,9 +1,10 @@
 // The side chat's thread as pi-btw (npm `pi-btw`, MIT, Dan Bachelder) keeps and words it. Its custom entries in the
 // main session's file, the messages a side session is seeded with, and the message a hand-over sends are that
-// extension's, unchanged, so a thread started with `/btw` in a terminal goes on here and the other way round.
+// extension's, unchanged but for the results `withOpenCalls` adds, so a thread started with `/btw` in a terminal goes on
+// here and the other way round.
 
 import type { AgentMessage, ThinkingLevel } from "@earendil-works/pi-agent-core";
-import type { Api, AssistantMessage, Model, Usage } from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, Model, ToolCall, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import type { SideMode } from "../../../protocol/session.ts";
 
@@ -134,19 +135,59 @@ export function isNote(message: AgentMessage): boolean {
 	return message.role === "custom" && message.customType === NOTE;
 }
 
+/** What a side session reads as a call's result: the result, or how the call stands while it has none. */
+export function resultOf(
+	{ id, name }: Pick<ToolCall, "id" | "name">,
+	result: string | Pick<ToolResultMessage, "content" | "details" | "isError">,
+): ToolResultMessage {
+	const known =
+		typeof result === "string" ? { content: [{ type: "text" as const, text: result }], isError: false } : result;
+	return { role: "toolResult", toolCallId: id, toolName: name, ...known, timestamp: Date.now() };
+}
+
 /**
- * The messages a side session starts from: the main conversation's `context` (none for a tangent), then, where the
- * thread has exchanges already, a marker and each of them as plain question and answer. `threadStart` is where the
- * side thread's own messages begin.
+ * `context` with a result for every call going on at its end. pi writes a call's result down only when the call, or
+ * all of those made with it, ended, and pi-ai tells a model that a call without one failed. `begun` has the results,
+ * by call id, of the calls that began this turn.
+ */
+function withOpenCalls(
+	context: readonly AgentMessage[],
+	begun: ReadonlyMap<string, ToolResultMessage>,
+): readonly AgentMessage[] {
+	const at = context.findLastIndex((message) => message.role === "assistant");
+	const calls = (context[at] as AssistantMessage | undefined)?.content.filter((part) => part.type === "toolCall");
+	// Calls a run left open when it broke off are not going on.
+	if (!calls?.some((call) => begun.has(call.id))) return context;
+	const recorded = new Set(
+		context.slice(at).flatMap((message) => (message.role === "toolResult" ? [message.toolCallId] : [])),
+	);
+	const open = calls
+		.filter((call) => !recorded.has(call.id))
+		.map(
+			(call) =>
+				begun.get(call.id) ?? resultOf(call, "[This call has not started yet. It waits for the calls before it.]"),
+		);
+	return context.toSpliced(at + 1 + recorded.size, 0, ...open);
+}
+
+/**
+ * The messages a side session starts from: the main conversation's `context` (none for a tangent) with the calls it
+ * has `begun`, then, where the thread has exchanges already, a marker and each of them as plain question and answer.
+ * `threadStart` is where the side thread's own messages begin.
  */
 export function seedMessages(
 	context: readonly AgentMessage[],
+	begun: ReadonlyMap<string, ToolResultMessage>,
 	thread: readonly Exchange[],
 	mode: SideMode,
 	model: Model<Api>,
 ): { messages: AgentMessage[]; threadStart: number } {
 	const messages =
-		mode === "tangent" ? [] : context.filter((message) => !isNote(message)).map(withoutToolDeclarations);
+		mode === "tangent"
+			? []
+			: withOpenCalls(context, begun)
+					.filter((message) => !isNote(message))
+					.map(withoutToolDeclarations);
 	const threadStart = messages.length;
 	if (thread.length > 0) {
 		const now = Date.now();
