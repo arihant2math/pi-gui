@@ -3,7 +3,8 @@
 // typing renders it and the prompt, never `children`.
 
 import { Composer, type ComposerActions, type ComposerSubmitDetails } from "@earendil-works/elanor-react";
-import { memo, type ReactNode, type RefObject, useEffect } from "react";
+import { memo, type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { usePlace } from "../../app/router.ts";
 import { type Stored, useStored } from "../../kit/stored.ts";
 import { type Message, type PasteChip, pastedValue, renderChip, toText } from "./chips.tsx";
 import { messages } from "./messages.ts";
@@ -21,12 +22,16 @@ export const ComposerRoot = memo(function ComposerRoot(props: {
 }) {
 	const { actions } = props;
 	const [value, setValue] = useStored(props.draft);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: focused once, when the composer comes.
+	// Settings open as the composer comes (a reload, a link to a section) keep the focus: it comes here as they close.
+	const behindSettings = usePlace().settings !== undefined;
+	const came = useRef(false);
 	useEffect(() => {
+		if (behindSettings || came.current) return;
+		came.current = true; // Focused once, when the composer comes.
 		// Never raise a touch keyboard unasked or interrupt a field the person focused while the conversation opened.
 		if (isTouch() || document.activeElement?.matches('input, textarea, [aria-busy="true"]')) return;
 		actions.current?.focus({ at: "end" });
-	}, []);
+	}, [behindSettings, actions]);
 	return (
 		<Composer.Root<PasteChip>
 			actionsRef={actions}
