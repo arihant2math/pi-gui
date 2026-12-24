@@ -64,14 +64,24 @@ test("a session request is relayed to the host, and what the host pushes reaches
 	await assert.rejects(page.call("session.systemPrompt", { session: "one" }), /That session isn't open/);
 });
 
-test("a fork moves the page that asked for it; another page showing the session keeps it", async () => {
+test("a fork gets a host of its own beside the one of the session it was made from", async () => {
 	await open("two");
+	const forked = await page.call("session.fork", { session: "two", entryId: "e1", position: "before" });
+	assert.deepEqual(forked, { cancelled: false, session: "two-fork", editorText: "Hello" });
+	assert.equal((await page.call("sessions.open", { session: "two-fork" })).live, true);
+	for (const session of ["two", "two-fork"]) {
+		assert.deepEqual(await page.call("session.systemPrompt", { session }), { text: "said by the fake host" });
+	}
+	assert.deepEqual(page.received("session.replaced"), []);
+});
+
+test("a session replaced by a command moves the page that ran it; another page showing the session keeps it", async () => {
 	const bystander = await server.connect();
 	await bystander.call("sessions.open", { session: "two" });
-	await page.call("session.fork", { session: "two", entryId: "e1", position: "before" });
+	await page.call("session.prompt", { session: "two", text: "/switch" });
 	const replaced = await page.pushed("session.replaced");
-	assert.deepEqual([replaced.session, replaced.data.to], ["two", "two-fork"]);
-	assert.deepEqual(await page.call("session.systemPrompt", { session: "two-fork" }), {
+	assert.deepEqual([replaced.session, replaced.data.to], ["two", "two-switched"]);
+	assert.deepEqual(await page.call("session.systemPrompt", { session: "two-switched" }), {
 		text: "said by the fake host",
 	});
 

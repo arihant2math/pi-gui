@@ -13,7 +13,16 @@ export type HostStart =
 	| { kind: "new"; cwd: string; model?: { provider: string; id: string }; thinkingLevel?: ThinkingLevel }
 	| { kind: "open"; file: string }
 	| { kind: "import"; path: string; cwd: string | undefined }
+	| ForkStart
 	| SubagentStart;
+
+/** A new session in `cwd` with what the session in `file` holds up to its entry `leafId`; nothing of it for `null`. */
+export interface ForkStart {
+	kind: "fork";
+	file: string;
+	cwd: string;
+	leafId: string | null;
+}
 
 /**
  * How the host of a subagent starts. Its parent is another host, which forks it for one run: the host takes `prompt`,
@@ -64,7 +73,7 @@ export type FromHost =
 	| { type: "ready"; session: string; file: string | undefined; cwd: string }
 	| { type: "response"; response: Response<keyof SessionMethods> }
 	| { type: "push"; push: Push<"session.event"> }
-	/** The host replaced its session by another (a fork, a clone, a switch). `request`: the request that had it do so. */
+	/** The host replaced its session by another (an extension's fork or switch). `request`: the request that had it do so. */
 	| { type: "replaced"; to: string; request: number | undefined }
 	/** What the index shows of this session changed: its name, its status, its file once written. */
 	| { type: "summary"; summary: Partial<SessionSummary> & { id: string } }

@@ -232,8 +232,23 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 		},
 
 		"session.fork": async ({ entryId, position }) => {
-			const { cancelled, selectedText } = await host.runtime.fork(entryId, { position });
-			return { cancelled, session: cancelled ? undefined : host.session.sessionId, editorText: selectedText };
+			// pi's own fork replaces the session it runs, which stops its work and drops its queue. This one goes on: the
+			// new session gets a host of its own, from the server.
+			const { sessionManager, extensionRunner } = host.session;
+			const entry = sessionManager.getEntry(entryId);
+			const message = host.session.getUserMessagesForForking().find((each) => each.entryId === entryId);
+			const before = position === "before";
+			if (!entry || (before && !message)) throw new Error("There is no such message to fork from.");
+			const { file } = host;
+			if (!file) throw new Error("This session has not been saved yet. Send a message before forking it.");
+			const asked = await extensionRunner.emit({ type: "session_before_fork", entryId, position });
+			if (asked?.cancel) return { cancelled: true, session: undefined, editorText: undefined };
+			return {
+				cancelled: false,
+				session: undefined,
+				editorText: before ? message?.text : undefined,
+				start: { kind: "fork", file, cwd: host.runtime.cwd, leafId: before ? entry.parentId : entryId },
+			};
 		},
 
 		"session.export": async ({ format, path }) => {

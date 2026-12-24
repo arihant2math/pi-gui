@@ -148,6 +148,20 @@ export async function createRuntime(start: HostStart, options: RuntimeOptions): 
 			const sessionManager = openSession(start.file, options);
 			return createAgentSessionRuntime(create, { cwd: sessionManager.getCwd(), agentDir, sessionManager });
 		}
+		case "fork": {
+			// As pi's own fork makes the session; the file it comes from is only read.
+			const { file, cwd, leafId } = start;
+			const dir = sessionDir(cwd, options);
+			const sessionManager = leafId === null ? SessionManager.create(cwd, dir) : SessionManager.open(file, dir, cwd);
+			if (leafId === null) sessionManager.newSession({ parentSession: file });
+			else sessionManager.createBranchedSession(leafId);
+			return createAgentSessionRuntime(create, {
+				cwd,
+				agentDir,
+				sessionManager,
+				sessionStartEvent: { type: "session_start", reason: "fork", previousSessionFile: file },
+			});
+		}
 		case "subagent": {
 			// Its file is found by path, not by id and folder: the folder may have changed since (a removed worktree).
 			const sessionManager = start.file

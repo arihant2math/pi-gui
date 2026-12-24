@@ -3,7 +3,7 @@
 
 import { homedir } from "node:os";
 import { readSnapshot } from "../host/snapshot.ts";
-import type { HostStart } from "../protocol/host.ts";
+import type { ForkStart, HostStart } from "../protocol/host.ts";
 import type { Events, SessionMethods } from "../protocol/methods.ts";
 import type { SessionSnapshot } from "../protocol/session.ts";
 import type { Push, Request, Response } from "../protocol/wire.ts";
@@ -109,7 +109,25 @@ export class Hosts {
 		} catch (error) {
 			return { id: request.id, ok: false, error: (error as Error).message };
 		}
-		return { ...(await host.request(request.method, request.params, page)), id: request.id };
+		const response = await host.request(request.method, request.params, page);
+		if (response.ok && request.method === "session.fork") {
+			const { start, ...forked } = response.result as SessionMethods["session.fork"]["result"];
+			if (start) return this.fork(request.id, start, forked);
+		}
+		return { ...response, id: request.id };
+	}
+
+	/** Start the session a fork makes, beside the one it was made from, and answer the request for it. */
+	private async fork(
+		id: number,
+		start: ForkStart,
+		forked: SessionMethods["session.fork"]["result"],
+	): Promise<Response<"session.fork">> {
+		try {
+			return { id, ok: true, result: { ...forked, session: await this.ready(this.start(start, start.cwd)) } };
+		} catch (error) {
+			return { id, ok: false, error: (error as Error).message };
+		}
 	}
 
 	/** Tell every host but the one that caused it that pi's shared state changed. One still starting reads it anyway. */

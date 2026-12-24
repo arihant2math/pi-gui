@@ -17,8 +17,16 @@ async function nextSnapshot(host: TestHost): Promise<SessionSnapshot> {
 	return event.snapshot;
 }
 
-test("a fork and a clone replace the session with a new file that names its parent", async () => {
+/** Fork the session of `host` and start the new one as the server does: in a host of its own. */
+async function fork(host: TestHost, entryId: string, position: "before" | "at") {
+	const { start, ...answer } = await host.request("session.fork", { entryId, position });
+	assert.ok(start);
+	return { answer, forked: await startHost({ start: () => start, replies: [says("In the fork.")] }) };
+}
+
+test("a fork and a clone are new sessions with files of their own that name their parent", async () => {
 	const host = await startHost({ replies: [says("One."), says("Two.")] });
+	const started = [host];
 	try {
 		await ask(host, "first");
 		await ask(host, "second");
@@ -29,26 +37,72 @@ test("a fork and a clone replace the session with a new file that names its pare
 			["first", "second"],
 		);
 
-		const fork = await host.request("session.fork", { entryId: points[1].entryId, position: "before" });
-		assert.equal(fork.cancelled, false);
-		assert.equal(fork.editorText, "second");
-		assert.notEqual(fork.session, original.sessionId);
-		assert.deepEqual(host.replaced, [fork.session]);
-		const forked = await nextSnapshot(host);
-		assert.equal(forked.sessionId, fork.session);
-		assert.equal(forked.header?.parentSession, original.file);
-		assert.deepEqual(forked.entries, original.entries.slice(0, forked.entries.length));
-		assert.ok(forked.entries.length < original.entries.length, "the fork ends before the chosen message");
-		assert.equal(JSON.parse(readFileSync(forked.file as string, "utf8").split("\n")[0]).parentSession, original.file);
+		const { answer, forked } = await fork(host, points[1].entryId, "before");
+		started.push(forked);
+		assert.deepEqual(answer, { cancelled: false, session: undefined, editorText: "second" });
+		const before = await forked.request("session.snapshot", {});
+		assert.notEqual(before.sessionId, original.sessionId);
+		assert.equal(before.cwd, original.cwd);
+		assert.equal(before.header?.parentSession, original.file);
+		assert.deepEqual(before.entries, original.entries.slice(0, before.entries.length));
+		assert.ok(before.entries.length < original.entries.length, "the fork ends before the chosen message");
+		assert.equal(JSON.parse(readFileSync(before.file as string, "utf8").split("\n")[0]).parentSession, original.file);
 
-		const clone = await host.request("session.fork", { entryId: forked.leafId as string, position: "at" });
-		const cloned = await nextSnapshot(host);
-		assert.equal(cloned.sessionId, clone.session);
-		assert.equal(cloned.header?.parentSession, forked.file);
-		assert.deepEqual(cloned.entries, forked.entries);
-		assert.equal(host.summaries.at(-1)?.id, clone.session);
+		const { forked: clone } = await fork(forked, before.leafId as string, "at");
+		started.push(clone);
+		const cloned = await clone.request("session.snapshot", {});
+		assert.equal(cloned.header?.parentSession, before.file);
+		assert.deepEqual(cloned.entries, before.entries);
+
+		// Before the first message there is no conversation to write yet: the file comes with the first answer.
+		const { forked: empty } = await fork(host, points[0].entryId, "before");
+		started.push(empty);
+		assert.deepEqual([empty.ready.file, await messagesOf(empty, "user")], [undefined, []]);
+		await ask(empty, "first, differently");
+		const written = await empty.request("session.snapshot", {});
+		assert.equal(
+			JSON.parse(readFileSync(written.file as string, "utf8").split("\n")[0]).parentSession,
+			original.file,
+		);
+
+		await assert.rejects(host.request("session.fork", { entryId: "none", position: "at" }), /no such message/);
+		const after = await host.request("session.snapshot", {});
+		assert.deepEqual([after.sessionId, after.entries], [original.sessionId, original.entries]);
+		assert.deepEqual(host.replaced, []);
 	} finally {
-		await host.stop();
+		for (const each of started) await each.stop();
+	}
+});
+
+test("a fork during a run leaves the run and what is queued alone", async () => {
+	const host = await startHost({
+		tokensPerSecond: 20,
+		replies: [says("One."), says("An answer far too long to finish in time. ".repeat(100))],
+	});
+	const started = [host];
+	try {
+		await ask(host, "first");
+		await host.request("session.prompt", { text: "second" });
+		await host.agent("message_update");
+		await host.request("session.prompt", { text: "steer", behavior: "steer" });
+		await host.request("session.prompt", { text: "and then this", behavior: "followUp" });
+		const { leafId } = await host.request("session.snapshot", {});
+
+		const { forked } = await fork(host, leafId as string, "at");
+		started.push(forked);
+		assert.deepEqual(
+			(await messagesOf(forked, "user")).map((message) => message.text),
+			["first", "second"],
+		);
+		const copy = await forked.request("session.snapshot", {});
+		assert.deepEqual([copy.state.activity.running, copy.state.queue], [false, { steering: [], followUp: [] }]);
+
+		await host.agent("message_update");
+		const { state } = await host.request("session.snapshot", {});
+		assert.equal(state.activity.running, true);
+		assert.deepEqual(state.queue, { steering: ["steer"], followUp: ["and then this"] });
+	} finally {
+		for (const each of started) await each.stop();
 	}
 });
 

@@ -1,10 +1,12 @@
 // Every method a page can call and every event a server pushes, with their types.
 //
-// `session.*` methods are answered by the session's host; the server relays them unchanged, adding nothing. A host
-// therefore implements `SessionMethods` and the server implements the rest.
+// `session.*` methods are answered by the session's host; the server relays them unchanged, and only for
+// `session.fork` does something itself: it starts the new session's host. A host therefore implements `SessionMethods`
+// and the server implements the rest.
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { CacheWarmingStatus } from "@earendil-works/pi-coding-agent";
+import type { ForkStart } from "./host.ts";
 import type {
 	ConversationId,
 	McpExposure,
@@ -240,10 +242,19 @@ export interface SessionMethods {
 		result: NavigateResult;
 	};
 	"session.setLabel": { params: { session: string; entryId: string; label: string | undefined }; result: null };
-	/** Make a new session from this one: before a message of the person's, or at any entry (a clone at the leaf). */
+	/**
+	 * Make a new session from this one, which goes on as it is: before a message of the person's, or at any entry (a
+	 * clone at the leaf). The host only says in `start` what the new session starts from; the server starts a host for
+	 * it and answers the page with its id.
+	 */
 	"session.fork": {
 		params: { session: string; entryId: string; position: "before" | "at" };
-		result: { cancelled: boolean; session: string | undefined; editorText: string | undefined };
+		result: {
+			cancelled: boolean;
+			session: string | undefined;
+			editorText: string | undefined;
+			start?: ForkStart;
+		};
 	};
 	/**
 	 * Write the session to a file and answer its absolute path. `path` may start with `~` and counts from the session's

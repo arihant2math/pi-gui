@@ -3,7 +3,7 @@
 // session at its position, compact its context. Plain functions over a session's hold.
 
 import { hrefOf } from "../app/router.ts";
-import { holdOf, type TreeHold } from "./hold.ts";
+import type { TreeHold } from "./hold.ts";
 import { messages } from "./messages.ts";
 
 /** How a move of the leaf ended. */
@@ -63,17 +63,8 @@ export function takeDraft(session: string): string | undefined {
 
 /** Goes to the session a fork or a clone made, its composer starting with `text`. */
 function goTo(hold: TreeHold, session: string, text: string | undefined): void {
-	if (text !== undefined && text !== "") {
-		// The page follows a replaced session at once: its conversation may show before the fork's answer is here.
-		const composer = holdOf(session)?.composer.current;
-		if (composer === undefined || composer === null) drafts.set(session, text);
-		else composer.offer(text);
-	}
-	const { route } = hold.router.place();
-	// The page follows a session its host replaced by itself; from elsewhere, this goes there.
-	if (route.screen !== "session" || route.session !== session) {
-		hold.router.go(hrefOf({ screen: "session", session }));
-	}
+	if (text !== undefined && text !== "") drafts.set(session, text);
+	hold.router.go(hrefOf({ screen: "session", session }));
 }
 
 /** Why `hold`'s session can't be forked or cloned now, in a sentence; `undefined` when it can. */

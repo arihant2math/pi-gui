@@ -51,7 +51,7 @@ export interface OpenSessions {
 	load(session: string, conversation: ConversationId): void;
 	/** Answer a request; it leaves the session's requests at once. */
 	respond(session: string, id: string, response: UiResponse): Promise<void>;
-	/** Calls `moved` when a host replaced a session by another (a fork, a clone). */
+	/** Calls `moved` when a host replaced a session by another (an extension's fork or switch). */
 	onReplaced(moved: (from: string, to: string) => void): () => void;
 	/** Open every followed session anew: the connection dropped and what they missed can't be known. */
 	reopenAll(): void;

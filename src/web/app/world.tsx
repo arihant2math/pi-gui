@@ -39,7 +39,7 @@ export function World({
 			}),
 		[connection, index, open],
 	);
-	// A session its host replaced (a fork, a clone) is followed to the new one while it shows.
+	// A session its host replaced (an extension's fork or switch) is followed to the new one while it shows.
 	useEffect(
 		() =>
 			open.onReplaced((from, to) => {

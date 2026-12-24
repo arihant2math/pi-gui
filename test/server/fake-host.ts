@@ -1,7 +1,8 @@
 // A host that owns no pi session but speaks the host protocol, so the supervisor can be tested alone.
 //
 // It answers a snapshot of its session file, and a few methods stand for what a real host does: `session.prompt`
-// pushes an event and a summary, `session.fork` replaces the session, `session.reload` makes the host fall over.
+// pushes an event and a summary, or with "/switch" replaces the session as an extension's command may; `session.fork`
+// has the server start another; `session.reload` makes the host fall over.
 // It has no work of its own, so it says it is idle as soon as the last page stops following it.
 
 import { emptyState, readSnapshot } from "../../src/host/snapshot.ts";
@@ -16,7 +17,10 @@ process.on("message", async (message: ToHost) => {
 	if (message.type === "start") {
 		const { start } = message;
 		if (start.kind === "open") snapshot = await readSnapshot(start.file);
-		else {
+		else if (start.kind === "fork") {
+			const source = await readSnapshot(start.file);
+			snapshot = { ...source, sessionId: `${source.sessionId}-fork`, file: undefined };
+		} else {
 			snapshot = {
 				sessionId: "made-by-the-fake-host",
 				conversation: "main",
@@ -52,16 +56,21 @@ process.on("message", async (message: ToHost) => {
 		case "session.prompt": {
 			const { text } = params as { text: string };
 			const session = snapshot.sessionId;
+			if (text === "/switch") {
+				const to = `${session}-switched`;
+				send({ type: "replaced", to, request: id });
+				snapshot = { ...snapshot, sessionId: to, file: undefined };
+				return answer({ disposition: "started" });
+			}
 			send({ type: "summary", summary: { id: session, status: "working" } });
 			const data = { conversation: "main", seq: 1, type: "notify", level: "info", message: text } as const;
 			send({ type: "push", push: { event: "session.event", session, data } });
 			return answer({ disposition: "started" });
 		}
 		case "session.fork": {
-			const to = `${snapshot.sessionId}-fork`;
-			send({ type: "replaced", to, request: id });
-			snapshot = { ...snapshot, sessionId: to, file: undefined };
-			return answer({ cancelled: false, session: to, editorText: undefined });
+			const { entryId } = params as { entryId: string };
+			const start = { kind: "fork", file: snapshot.file, cwd: snapshot.cwd, leafId: entryId };
+			return answer({ cancelled: false, session: undefined, editorText: "Hello", start });
 		}
 		case "session.reload":
 			console.error("the fake host fell over");
