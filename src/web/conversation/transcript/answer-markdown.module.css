@@ -1,7 +1,12 @@
 /* From Pi Roam's plugins/transcript/answer-markdown.module.css. */
 
-/* Chat messages use the UI typeface for both text and headings, but keep the spacing and sizes of prose. */
+/*
+ * Chat messages use the UI typeface for both text and headings, but keep the spacing and sizes of prose. A code block
+ * is at the secondary code size, as the steps', wherever the Markdown is drawn: Elanor's code snippet sets the primary
+ * code token itself, so that token points at the secondary one.
+ */
 .markdown {
+	--semantic-typography-code-primary: var(--semantic-typography-code-secondary);
 	--semantic-typography-prose-primary-font-family: var(--semantic-typography-ui-primary-font-family);
 	--semantic-typography-prose-secondary-font-family: var(--semantic-typography-ui-secondary-font-family);
 
