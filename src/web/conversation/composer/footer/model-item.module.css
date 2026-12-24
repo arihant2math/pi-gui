@@ -6,11 +6,12 @@
  */
 
 /*
- * Shrinks far ahead of the thinking level, which gives way only once the model's name is gone. A toolbar's parts
- * read in its secondary text (Max's Composer spec: the footer's pickers, 14px/20px).
+ * Shrinks far ahead of the thinking level, which gives way only once the model's name is gone: so far that the level's
+ * share stays under the 1/64 px a browser lays out in, which would already cut its text short. A toolbar's parts read
+ * in its secondary text (Max's Composer spec: the footer's pickers, 14px/20px).
  */
 .model {
-	flex: 0 1000 auto;
+	flex: 0 1000000 auto;
 	column-gap: var(--semantic-dimension-space-gap-x-small);
 	min-inline-size: 0;
 	font: var(--semantic-typography-ui-secondary);
