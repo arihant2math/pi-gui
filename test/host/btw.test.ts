@@ -206,9 +206,13 @@ test("a summary is handed to an idle main conversation and starts a run; a quest
 		await host.agent("agent_settled");
 
 		const summary = host.requests()[1];
-		assert.match(said(summary), /Summarize the side conversation concisely\./);
-		assert.match(said(summary), /No tools are available in this BTW session\./);
-		assert.match(said(summary.messages.at(-1) as object), /User: How would you do it\?\\nAssistant: Use a queue\./);
+		assert.doesNotMatch(said(summary), /BTW session/, "or the summary says that the side chat had no tools");
+		assert.doesNotMatch(said(summary), /a coding assistant running inside pi/, "not the main one's system prompt");
+		// The thread is set apart and what to do with it comes last, or a small model goes on with the thread.
+		assert.match(
+			said(summary.messages.at(-1) as object),
+			/<conversation>\\nUser: How would you do it\?\\nAssistant: Use a queue\.\\n<\/conversation>\\n\\nSummarize the side conversation concisely\./,
+		);
 		const { entries } = await host.request("session.snapshot", {});
 		const message = "Here is a summary of a side conversation I had:\n\nA queue was chosen.";
 		assert.deepEqual(texts(entries, "user"), [asText(message)]);

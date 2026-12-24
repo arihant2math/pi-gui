@@ -40,7 +40,7 @@ import type { Conversation, EventBody, HostContext } from "../../feature.ts";
 import { currentModel, findModel } from "../../find-model.ts";
 import { emptyState, statsOf } from "../../snapshot.ts";
 import { modelRef } from "../../state.ts";
-import { createChild, SIDE_PROMPT, SUMMARY_PROMPT, TOOLS } from "./child.ts";
+import { createChild, SIDE_PROMPT, SUMMARIZER_PROMPT, summaryRequest, TOOLS } from "./child.ts";
 import {
 	answerOf,
 	ENTRY,
@@ -579,8 +579,7 @@ export class SideChat {
 		const session = await createChild({
 			main,
 			cwd: this.host.runtime.cwd,
-			systemPrompt: this.systemPrompt ?? main.systemPrompt,
-			instructions: SUMMARY_PROMPT,
+			systemPrompt: SUMMARIZER_PROMPT,
 			model,
 			thinkingLevel: "off",
 			tools: [],
@@ -589,7 +588,7 @@ export class SideChat {
 		this.summary = session;
 		this.sync();
 		try {
-			await session.prompt(thread, { source: "extension" });
+			await session.prompt(summaryRequest(thread), { source: "extension" });
 			const response = session.state.messages.findLast((message) => message.role === "assistant");
 			if (!response || response.stopReason === "aborted") throw new Error("The summary was stopped.");
 			if (response.stopReason === "error") throw new Error(response.errorMessage || "The summary failed.");
