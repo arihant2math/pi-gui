@@ -114,6 +114,24 @@ test("the first sign-in to a provider pi names a model for makes that model the 
 	await page.call("global.logout", { provider: "anthropic" });
 });
 
+test("a provider added to models.json outside is signed in for every request a page starts with", async () => {
+	const file = join(server.agentDir, "models.json");
+	const good = readFileSync(file, "utf8");
+	const { providers } = JSON.parse(good);
+	writeFileSync(file, JSON.stringify({ providers: { ...providers, other: { ...providers.local, apiKey: "k" } } }));
+	try {
+		const [models, listed] = await Promise.all([
+			page.call("global.models", null),
+			page.call("global.providers", null),
+			page.call("global.modelDefaults", null),
+		]);
+		assert.equal(models.find(({ provider }) => provider === "other")?.available, true);
+		assert.equal(listed.find(({ id }) => id === "other")?.auth, "environment");
+	} finally {
+		writeFileSync(file, good);
+	}
+});
+
 test("a broken models.json is reported with what is wrong", async () => {
 	const file = join(server.agentDir, "models.json");
 	const good = readFileSync(file, "utf8");

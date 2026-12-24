@@ -68,9 +68,20 @@ export function handlers({
 	const trusted = (cwd: string | undefined) => cwd !== undefined && trust.decided(cwd) === true;
 	// Sign-ins and `models.json` change outside this process too: a pi in a terminal, a session's host. Reading them
 	// again takes a few milliseconds, so every answer is of what is on disk now, as when pi opens its model list.
-	const current = async () => {
-		await runtime.refresh({ allowNetwork: false });
-		return runtime;
+	// One at a time: pi drops what a refresh found when another overtakes it, and its caller would read the old
+	// sign-ins. Who asks while one runs shares the next, for that one may have read the files already.
+	let last: Promise<unknown> = Promise.resolve();
+	let next: Promise<ModelRuntime> | undefined;
+	const current = () => {
+		if (next) return next;
+		const refreshed = last.then(async () => {
+			next = undefined;
+			await runtime.refresh({ allowNetwork: false });
+			return runtime;
+		});
+		last = refreshed.catch(() => {});
+		next = refreshed;
+		return refreshed;
 	};
 	return {
 		"global.info": () => ({
