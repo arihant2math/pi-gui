@@ -31,7 +31,8 @@ export function conversationSummary(state: ConversationState): { title: string; 
 		activity.running ||
 		activity.compacting !== undefined ||
 		activity.summarizingBranch ||
-		activity.retry !== undefined;
+		activity.retry !== undefined ||
+		activity.bash;
 	if (working) return { title, status: "working" };
 	const last = branchOf(state.entries, state.leafId).findLast((entry) => entry.type === "message");
 	const failed =

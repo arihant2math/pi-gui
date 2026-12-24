@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionEvent, SessionSnapshot } from "../../protocol/session.ts";
-import { appended, chain, entries, events, snapshot, user } from "../conversation/fixtures/build.ts";
+import { activity, appended, chain, entries, events, snapshot, user } from "../conversation/fixtures/build.ts";
 import type { Server } from "../transport/server.ts";
 import { openSessions } from "./open-sessions.ts";
 
@@ -83,4 +83,16 @@ test("a session opened again asks for its other conversations anew: a new host n
 	assert.deepEqual(waiting(), ["session.snapshot"]);
 	await answer("session.snapshot", { ...SIDE, seq: 1 });
 	assert.equal(store.read(SESSION)?.conversations.get("side")?.entries.at(-1)?.id, early.id);
+});
+
+test("a session is marked as working while the person's own command runs, as the host's index marks it", async () => {
+	const { server, push, answer } = fakeServer();
+	const store = openSessions(server);
+	store.follow(SESSION);
+	await answer("sessions.open", MAIN);
+	const [starts, ends] = events(MAIN, { activity: activity({ bash: true }) }, { activity: activity({}) });
+	push(starts!);
+	assert.equal(store.statuses().get(SESSION)?.status, "working");
+	push(ends!);
+	assert.equal(store.statuses().get(SESSION)?.status, "idle");
 });
