@@ -180,11 +180,10 @@
  * `text-wrap: pretty`, which Safari applies to the whole paragraph (lines end early, and a streaming answer's lines
  * shift); Chromium only mends the last lines. `overflow-wrap: anywhere` breaks a long word or address instead of
  * widening the column. Table cells use normal breaks (including after / or - in paths); a table too wide
- * for the column scrolls sideways instead. In its code a tab is two columns wide.
+ * for the column scrolls sideways instead.
  */
 .answer {
 	overflow-wrap: anywhere;
-	tab-size: 2;
 }
 
 .answer :is(th, td) {

@@ -3,13 +3,14 @@
 /*
  * Chat messages use the UI typeface for both text and headings, but keep the spacing and sizes of prose. A code block
  * is at the secondary code size, as the steps', wherever the Markdown is drawn: Elanor's code snippet sets the primary
- * code token itself, so that token points at the secondary one.
+ * code token itself, so that token points at the secondary one. In code a tab is two columns wide, as the steps' too.
  */
 .markdown {
 	--semantic-typography-code-primary: var(--semantic-typography-code-secondary);
 	--semantic-typography-prose-primary-font-family: var(--semantic-typography-ui-primary-font-family);
 	--semantic-typography-prose-secondary-font-family: var(--semantic-typography-ui-secondary-font-family);
 
+	tab-size: 2;
 	-webkit-user-select: text;
 	user-select: text;
 }
