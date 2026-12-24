@@ -73,12 +73,12 @@
 	}
 }
 
-/* The keyboard's row; its ring only while the tree holds the focus by a key. */
+/* The keyboard's row; its ring only while the tree holds the focus by a key, around the words where no row shows. */
 .row[aria-selected="true"] {
 	background: var(--semantic-color-background-fill-ghost-neutral-active);
 }
 
-.rows:focus-visible .row[aria-selected="true"] {
+.rows:focus-visible :is(.row[aria-selected="true"], .empty) {
 	outline: var(--semantic-dimension-border-width-focus-ring) solid var(--semantic-color-focus-ring);
 	outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-ring));
 }

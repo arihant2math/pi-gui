@@ -101,6 +101,8 @@ const Tree = memo(function Tree(props: {
 	const { clearNote } = steps;
 	const list = useRef<HTMLDivElement>(null);
 	const search = useRef<HTMLInputElement>(null);
+	// Whether the focus was in the tree as the filter changed: it may be on a row's control, which can go with its row.
+	const held = useRef(false);
 
 	const tree = useMemo(() => treeOf(entries), [entries]);
 	const rows = useMemo(
@@ -129,6 +131,7 @@ const Tree = memo(function Tree(props: {
 	// As pi: another filter or search unfolds everything.
 	const setFilter = useCallback(
 		(next: TreeFilter) => {
+			held.current = list.current?.contains(document.activeElement) ?? false;
 			clearNote();
 			setPicked(next);
 			setShown((now) => ({ ...now, folded: NONE_FOLDED }));
@@ -269,13 +272,14 @@ const Tree = memo(function Tree(props: {
 		// Another filter, search or fold lays the rows out anew: the keyboard's row is where to look.
 		const laidOut = last.shown !== shown || last.filter !== filter;
 		before.current = { cursor, shown, filter };
+		if (last.filter !== filter && held.current && document.activeElement === document.body) focusList();
 		if (cursor === undefined || (cursor === last.cursor && !laidOut)) return;
 		const row = document.getElementById(rowElementId(cursor));
 		if (last.cursor === undefined) row?.scrollIntoView({ block: "center" });
 		else if (went || laidOut || inView(document.getElementById(rowElementId(last.cursor)))) {
 			row?.scrollIntoView({ block: "nearest" });
 		}
-	}, [cursor, went, shown, filter]);
+	}, [cursor, went, shown, filter, focusList]);
 
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (isImeKey(event.nativeEvent) || event.defaultPrevented) return;
@@ -377,41 +381,41 @@ const Tree = memo(function Tree(props: {
 				query={shown.query}
 				search={search}
 			/>
-			{rows.rows.length === 0 ? (
-				<p className={styles.empty} data-tree-empty="">
-					{emptyWords(entries.length, shown.query, filter)}
-				</p>
-			) : (
-				<div
-					aria-activedescendant={cursor === undefined ? undefined : rowElementId(cursor)}
-					aria-label={messages.sessionTree}
-					className={styles.rows}
-					data-tree-rows=""
-					onContextMenu={onContextMenu}
-					onKeyDown={onKeyDown}
-					ref={list}
-					role="tree"
-					tabIndex={0}
-				>
-					{rows.rows.map((row) => (
-						<TreeRowView
-							acts={acts}
-							aside={
-								aside?.entryId === row.id ? (
-									<LeaveAside aside={aside} onClose={focusList} steps={steps} />
-								) : undefined
-							}
-							cursor={row.id === cursor}
-							cwd={cwd}
-							key={row.id}
-							labeling={row.id === labeling}
-							labelTimes={labelTimes}
-							row={row}
-							session={session}
-						/>
-					))}
-				</div>
-			)}
+			{/* There with no rows too: it holds the keyboard's focus, which a filter that shows nothing would else drop. */}
+			<div
+				aria-activedescendant={cursor === undefined ? undefined : rowElementId(cursor)}
+				aria-label={messages.sessionTree}
+				className={styles.rows}
+				data-tree-rows=""
+				onContextMenu={onContextMenu}
+				onKeyDown={onKeyDown}
+				ref={list}
+				role="tree"
+				tabIndex={0}
+			>
+				{rows.rows.length === 0 ? (
+					<p className={styles.empty} data-tree-empty="">
+						{emptyWords(entries.length, shown.query, filter)}
+					</p>
+				) : null}
+				{rows.rows.map((row) => (
+					<TreeRowView
+						acts={acts}
+						aside={
+							aside?.entryId === row.id ? (
+								<LeaveAside aside={aside} onClose={focusList} steps={steps} />
+							) : undefined
+						}
+						cursor={row.id === cursor}
+						cwd={cwd}
+						key={row.id}
+						labeling={row.id === labeling}
+						labelTimes={labelTimes}
+						row={row}
+						session={session}
+					/>
+				))}
+			</div>
 			<RowMenu
 				at={menu}
 				entry={menuNode}
