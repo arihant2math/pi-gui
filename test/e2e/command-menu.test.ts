@@ -1,6 +1,6 @@
 // The command menu in Chrome, on the built page's fixtures. Where a page's rows arrive after it opens, the first row is
-// highlighted as if it had been there from the start, so Enter and Tab act on it; and Back from a page shows the
-// commands the menu opened with.
+// highlighted as if it had been there from the start, so Enter and Tab act on it; Back from a page shows the
+// commands the menu opened with; and a phone's bigger text cuts no command's name.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -93,4 +93,32 @@ test("Back from a page picked in the menu lists the session's commands again", a
 	await page.locator("[data-menu-chip]").waitFor({ state: "detached" });
 	await rows.first().waitFor();
 	assert.deepEqual(await rows.allInnerTexts(), commands);
+});
+
+test("on a phone at 200 % text every command's name is whole, and its key caps stay in the row", async () => {
+	const phone = await browser.newPage({ viewport: { width: 390, height: 780 } });
+	try {
+		await phone.goto(server.url);
+		await phone.evaluate(() => localStorage.setItem("pi-gui.text-size", "2"));
+		await phone.goto(new URL(`/fixtures.html?show=${encodeURIComponent("frame/session")}`, server.url).href);
+		await phone.locator("[data-session] [contenteditable=true]").first().click();
+		await phone.keyboard.press("ControlOrMeta+k");
+		// A key of three caps, wider than half the row.
+		await phone.locator("[data-menu-row] kbd:nth-of-type(3)").first().waitFor();
+		const cut = await phone.locator("button[data-menu-row]").evaluateAll((rows) =>
+			rows
+				.filter((row) => {
+					const title = row.children[1] as HTMLElement;
+					const end = row.getBoundingClientRect().right;
+					const caps = [...row.querySelectorAll("kbd")];
+					return (
+						title.scrollWidth > title.clientWidth || caps.some((cap) => cap.getBoundingClientRect().right > end)
+					);
+				})
+				.map((row) => row.textContent),
+		);
+		assert.deepEqual(cut, []);
+	} finally {
+		await phone.close();
+	}
 });

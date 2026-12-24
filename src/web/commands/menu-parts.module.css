@@ -1,6 +1,6 @@
 /*
  * From Pi Roam (apps/roam/plugins/commands/menu-parts.module.css): the disabled row is left out, the message's
- * look is added, and a long title gives way after its hint.
+ * look is added, a long title gives way after its hint, and a command's name is never cut.
  *
  * The command menu's parts (menu-parts.tsx): a group's heading over its rows, and a row as one line (Elanor's result stacks its parts;
  * a command is a line: its icon, title, hint, keys). Elanor's tokens only.
@@ -80,6 +80,33 @@
 
 .end:empty {
 	display: none;
+}
+
+/* `wholeTitle`: the title wraps, never cut, beside its icon; an end without room beside it goes under it, and key caps
+ * wider than the row (a phone, at a bigger text size) wrap too. */
+.row[data-whole-title] {
+	flex-wrap: wrap;
+	row-gap: var(--semantic-dimension-space-gap-small);
+}
+
+.row[data-whole-title] > .title {
+	max-inline-size: calc(
+		100% -
+		var(--semantic-dimension-size-icon) -
+		var(--semantic-dimension-space-control-gap-large)
+	);
+	overflow-wrap: break-word;
+	white-space: normal;
+}
+
+.row[data-whole-title] > .end {
+	flex-shrink: 1;
+	min-inline-size: 0;
+}
+
+.row[data-whole-title] :is([data-key-caps], [data-key-step]) {
+	flex-wrap: wrap;
+	justify-content: flex-end;
 }
 
 /* A phone's touch target: at least 48 px. Its row has no room for a hint beside a title: none, rather than a letter

@@ -35,7 +35,8 @@ export function MenuMessage({ children }: { children: ReactNode }) {
 /**
  * One row of the menu: its icon, title, hint, and what stands at its end (a command's keys, a session's time). With
  * `href` it is a link to a place in the app; with `onPick` a press or Enter runs it. `onContinue`, where given, is
- * what Tab on the highlighted row does (a folder picker goes into the folder).
+ * what Tab on the highlighted row does (a folder picker goes into the folder). `wholeTitle` wraps a title too long for
+ * the row, where it would be cut, and puts the row's end under it where the two don't fit side by side.
  */
 export function MenuResult(props: {
 	/** Its identity among the rows: a command's id, a session's id, a path. */
@@ -46,6 +47,7 @@ export function MenuResult(props: {
 	href?: string;
 	onPick?: () => void;
 	onContinue?: () => void;
+	wholeTitle?: boolean;
 	children?: ReactNode;
 }) {
 	const Icon = props.icon;
@@ -66,6 +68,7 @@ export function MenuResult(props: {
 			className={styles.row}
 			data-menu-continue={props.onContinue === undefined ? undefined : ""}
 			data-menu-row={props.value}
+			data-whole-title={props.wholeTitle ? "" : undefined}
 			href={href ?? ""}
 			nativeButton={href === undefined}
 			onClick={onClick}

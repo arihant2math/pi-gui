@@ -224,6 +224,7 @@ function RootPage({ query, state }: { query: string; state: MenuState }) {
 			onPick={pick(command, handler)}
 			title={command.title}
 			value={command.id}
+			wholeTitle
 		>
 			<FirstKeyCaps command={command} />
 		</MenuResult>
