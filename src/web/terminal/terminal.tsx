@@ -131,17 +131,17 @@ function useFocusOnTap(
  * The focus landing on the focusable element around the screen (its pane's body: a pane focused by its key or its
  * tab) goes on to the field, also where it was there before the terminal mounted, so keys and the browser's paste
  * reach the program at once. Not from a press on the screen, which focuses the field on its click unless it selected
- * text (`useFocusOnTap`).
+ * text (`useFocusOnTap`). Which element is around is asked at each focus, heard on the window: a pane that goes to
+ * another group moves into another body, without mounting anew.
  */
 function useFocusFromAround(area: RefObject<HTMLElement | null>, field: RefObject<HTMLTextAreaElement | null>): void {
 	useEffect(() => {
 		const element = area.current!;
-		const around = element.parentElement?.closest<HTMLElement>("[tabindex]");
-		if (around == null) return;
 		// Set before the pane's own capture handler focuses its body on the same press.
 		let pressed = false;
 		const take = () => {
 			// A terminal not shown (another of its pane's shows) leaves the focus alone.
+			const around = element.parentElement?.closest("[tabindex]") ?? undefined;
 			if (!pressed && document.activeElement === around && element.clientWidth > 0)
 				field.current?.focus({ preventScroll: true });
 		};
@@ -152,12 +152,12 @@ function useFocusFromAround(area: RefObject<HTMLElement | null>, field: RefObjec
 			pressed = false;
 		};
 		take();
-		around.addEventListener("focus", take);
+		window.addEventListener("focus", take, { capture: true });
 		window.addEventListener("pointerdown", press, { capture: true });
 		window.addEventListener("pointerup", release, { capture: true });
 		window.addEventListener("pointercancel", release, { capture: true });
 		return () => {
-			around.removeEventListener("focus", take);
+			window.removeEventListener("focus", take, { capture: true });
 			window.removeEventListener("pointerdown", press, { capture: true });
 			window.removeEventListener("pointerup", release, { capture: true });
 			window.removeEventListener("pointercancel", release, { capture: true });
