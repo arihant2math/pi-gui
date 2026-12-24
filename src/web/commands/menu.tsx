@@ -10,7 +10,7 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import { KeyboardCommandKeyIcon } from "@earendil-works/elanor-icons-react/keyboard-command-key";
 import { SearchIcon } from "@earendil-works/elanor-icons-react/search";
 import { Chip, Drawer, KeyboardKey, SearchDialog } from "@earendil-works/elanor-react";
-import { type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { hrefOf } from "../app/router.ts";
 import { keepFocus } from "../kit/keep-focus.ts";
 import { TimeAgo } from "../kit/time-ago.ts";
@@ -75,6 +75,18 @@ function Opened({ state }: { state: MenuState }) {
 		typed.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: next }));
 		typed.focus();
 	};
+	// Nor does it highlight rows that turn up later, as a page's do once the server answers: where rows changed and none
+	// is highlighted, an arrow goes to the first.
+	const followRows = useCallback((list: HTMLElement | null) => {
+		if (list === null) return;
+		const changed = new MutationObserver(() => {
+			if (!list.querySelector("[data-menu-row]") || list.querySelector("[data-highlighted]")) return;
+			const arrow = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "ArrowDown" });
+			field.current?.dispatchEvent(arrow);
+		});
+		changed.observe(list, { childList: true, subtree: true });
+		return () => changed.disconnect();
+	}, []);
 	const onOpenChange = (open: boolean) => {
 		if (!open) closeMenu();
 	};
@@ -111,7 +123,7 @@ function Opened({ state }: { state: MenuState }) {
 				</div>
 			)}
 			<SearchDialog.Results>
-				<SearchDialog.List aria-label={messages.results}>
+				<SearchDialog.List aria-label={messages.results} ref={followRows}>
 					{page === undefined ? (
 						<RootPage query={query.trim()} state={state} />
 					) : (
