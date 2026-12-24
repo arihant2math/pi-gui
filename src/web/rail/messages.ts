@@ -1,5 +1,7 @@
 // The rail's words.
 
+import { failure } from "../notices/notices.ts";
+
 /** Every string of this area, by key. */
 export const messages = {
 	rail: "Projects and sessions",
@@ -32,7 +34,7 @@ export const messages = {
 	deleteTitle: (name: string) => `Delete “${name}”?`,
 	deleteText: "This can't be undone.",
 	deleteAct: "Delete",
-	renameFailed: (why: string) => `Couldn't rename the session. ${why}`,
+	renameFailed: (why: string) => failure("Couldn't rename the session.", why),
 	exportTitle: (name: string) => `Export “${name}”`,
 	exportAs: "Format",
 	exportHtml: "HTML",

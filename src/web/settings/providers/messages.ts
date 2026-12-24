@@ -1,5 +1,7 @@
 // The words of the Providers section and its sign-in sheet.
 
+import { failure } from "../../notices/notices.ts";
+
 /** `why` ending as a sentence does. */
 function sentence(why: string): string {
 	return /[.!?…]$/.test(why) ? why : `${why}.`;
@@ -58,7 +60,7 @@ export const messages = {
 	keySaved: (name: string) => `The API key for ${name} is saved.`,
 	storedIn: (file: string) => `It's stored in ${file}.`,
 	madeDefault: (model: string) => `${model} is now the default model.`,
-	failed: (why: string) => `Couldn't sign in. ${sentence(why)}`,
+	failed: (why: string) => failure("Couldn't sign in.", sentence(why)),
 
 	/** A failure in a conversation that a sign-in mends, in place of pi's words for a terminal. */
 	expired: (provider: string) => `The sign-in to ${provider} has expired, or ${provider} can't be reached.`,

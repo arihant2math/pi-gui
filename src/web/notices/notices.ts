@@ -66,3 +66,11 @@ export function useNotices(): NoticeItem[] {
 export function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
+
+/**
+ * What failed, once, then why. The server's refusals say what failed themselves ("Couldn't open the session. …"); a
+ * session's host and a lost connection give the reason alone, and `what` goes before it.
+ */
+export function failure(what: string, why: string): string {
+	return why.startsWith("Couldn't ") ? why : `${what} ${why}`;
+}

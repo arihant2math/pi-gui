@@ -2,6 +2,7 @@
 // words are the same.
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
+import { failure } from "../../notices/notices.ts";
 
 const NUMBER = new Intl.NumberFormat();
 // The figures' numbers: tokens short (980, 9.3K, 128K, 1.1M), dollars ($0.031, $12.40, $100, $1.2K), a share (99%).
@@ -112,7 +113,7 @@ export const messages = {
 	providerAndDefault: (provider: string) => `${provider} · Default`,
 	defaultOffer: (name: string) => `Make ${name} the default`,
 	defaultModelSet: (name: string) => `Default model: ${name}`,
-	defaultRefused: (name: string, why: string) => `${name} wasn't made the default. ${sentence(why)}`,
+	defaultRefused: (name: string, why: string) => failure(`${name} wasn't made the default.`, sentence(why)),
 	noProviderSignedIn: "No provider is signed in",
 	signIn: "Sign in…",
 	thinkingLevel: "Thinking level",

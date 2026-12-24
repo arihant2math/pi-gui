@@ -1,6 +1,8 @@
 // The words of the terminals: the Terminals pane's, a terminal's own, and their commands'. After Pi Roam's
 // plugins/terminals/messages.ts, kept where they apply.
 
+import { failure } from "../notices/notices.ts";
+
 /** Every string of this area, by key. */
 export const messages = {
 	title: "Terminals",
@@ -13,7 +15,8 @@ export const messages = {
 	/** Reading the clipboard was refused: how to paste anyway. */
 	pasteKey: (key: string) => `The clipboard can't be read. Press ${key} in the terminal to paste.`,
 	loading: "Loading…",
-	couldntList: (why: string | undefined) => `Couldn't list the terminals.${why === undefined ? "" : ` ${why}`}`,
+	couldntList: (why: string | undefined) =>
+		why === undefined ? "Couldn't list the terminals." : failure("Couldn't list the terminals.", why),
 	retry: "Retry",
 	empty: "No terminals in this session",
 	/** An ended terminal in the switcher's menu. */

@@ -1,5 +1,7 @@
 // The words of the page's frame: the title row, the connection, the views that stand in for a failed one.
 
+import { failure } from "../notices/notices.ts";
+
 /** Every string of this area, by key. */
 export const messages = {
 	pi: "Pi",
@@ -27,7 +29,8 @@ export const messages = {
 	newSession: "New session",
 	openSettings: "Open settings",
 	toggleRail: "Show or hide the sidebar",
-	couldntOpen: (why: string | undefined) => `Couldn't open the session.${why === undefined ? "" : ` ${why}`}`,
+	couldntOpen: (why: string | undefined) =>
+		why === undefined ? "Couldn't open the session." : failure("Couldn't open the session.", why),
 	retry: "Retry",
 	loadingSession: "Loading the session…",
 	sessionStopped: "The session stopped unexpectedly",
