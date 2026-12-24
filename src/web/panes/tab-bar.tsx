@@ -62,10 +62,15 @@ export function TabBar({
 }): ReactNode {
 	const scroller = useRef<HTMLDivElement>(null);
 	useCutEdges(scroller);
-	// A tab that comes into use out of sight (opened, or shown by a key) is scrolled into sight.
+	// A tab that comes into use out of sight (opened, or shown by a key) is scrolled into sight, and it stays in sight as
+	// the band gets narrower: the observer reports once as it begins, then at each new size of the scroller.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the tab in use is what moves the band
 	useEffect(() => {
-		bringIntoSight(scroller.current, "[data-active]");
+		const element = scroller.current;
+		if (element === null) return;
+		const resized = new ResizeObserver(() => bringIntoSight(element, "[data-active]"));
+		resized.observe(element);
+		return () => resized.disconnect();
 	}, [inUse]);
 	const insert = <span className={styles.insert} data-pane-insert="" />;
 	return (
