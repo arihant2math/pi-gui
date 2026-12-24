@@ -85,9 +85,13 @@ export class Hosts {
 
 	/**
 	 * Bring a session file from elsewhere into pi's sessions. One whose session is here already is left out: pi would
-	 * copy it under the same id, and the older copy could open in the session's place.
+	 * copy it under the same id, and the older copy could open in the session's place. Without `cwd`, one whose own
+	 * folder isn't here is left out too.
 	 */
-	async import(path: string, cwd: string | undefined): Promise<{ session: string; imported: boolean }> {
+	async import(
+		path: string,
+		cwd: string | undefined,
+	): Promise<{ session: string; imported: boolean } | { folderGone: string }> {
 		const header = readHeader(path)?.info;
 		if (header) {
 			const host = this.find(header.id);
@@ -96,6 +100,7 @@ export class Hosts {
 			const row = this.index.get(header.id);
 			if (row && existsSync(row.file)) return { session: header.id, imported: false };
 		}
+		if (cwd === undefined && header?.cwd && !existsSync(header.cwd)) return { folderGone: header.cwd };
 		const host = this.start({ kind: "import", path, cwd }, cwd ?? header?.cwd ?? homedir());
 		// Known from the start, so that a second import, or a page that sees its row early, finds this host.
 		host.session = header?.id;

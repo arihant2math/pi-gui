@@ -1,7 +1,9 @@
 // Builds pi's runtime for a host: the factory pi runs for the first session and again for every session that replaces
 // it (a fork, a switch, an import), and the session the host starts with.
 
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import {
 	type AgentSessionRuntime,
 	type CreateAgentSessionRuntimeFactory,
@@ -131,6 +133,25 @@ function openSession(file: string, options: RuntimeOptions): SessionManager {
 	return existsSync(sessionManager.getCwd()) ? sessionManager : SessionManager.open(file, dir, process.cwd());
 }
 
+/**
+ * Import a session into another folder than its own. pi would take the folder for this once and leave the gone one in
+ * the file, so the next opening would run somewhere else again: pi gets a copy that names the new folder.
+ */
+async function importInto(cwd: string, path: string, runtime: AgentSessionRuntime): Promise<void> {
+	const content = readFileSync(path);
+	const end = content.indexOf(10);
+	const header = JSON.parse(content.toString("utf8", 0, end === -1 ? content.length : end));
+	const dir = mkdtempSync(join(tmpdir(), "pi-gui-import-"));
+	try {
+		const copy = join(dir, basename(path));
+		const rest = end === -1 ? Buffer.alloc(0) : content.subarray(end + 1);
+		writeFileSync(copy, Buffer.concat([Buffer.from(`${JSON.stringify({ ...header, cwd })}\n`), rest]));
+		await runtime.importFromJsonl(copy);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
 /** pi's runtime, holding the session `start` asks for. */
 export async function createRuntime(start: HostStart, options: RuntimeOptions): Promise<AgentSessionRuntime> {
 	const create = factory(options);
@@ -174,7 +195,8 @@ export async function createRuntime(start: HostStart, options: RuntimeOptions): 
 			const cwd = start.cwd ?? process.cwd();
 			const sessionManager = SessionManager.create(cwd, sessionDir(cwd, options));
 			const runtime = await createAgentSessionRuntime(create, { cwd, agentDir, sessionManager });
-			await runtime.importFromJsonl(start.path, start.cwd);
+			if (start.cwd === undefined) await runtime.importFromJsonl(start.path);
+			else await importInto(start.cwd, start.path, runtime);
 			return runtime;
 		}
 	}

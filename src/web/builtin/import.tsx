@@ -1,13 +1,14 @@
 // pi's `/import`: a session's JSONL file from elsewhere, copied into pi's sessions under its own id and opened. It
 // asks first, as pi does: a page of the command menu holds the path, lists the `.jsonl` files and folders it leads
-// to, and imports the one picked.
+// to, and imports the one picked. One made in a folder that isn't here is imported into the showing session's folder,
+// once the person said so.
 
 import { FileOpenIcon } from "@earendil-works/elanor-icons-react/file-open";
 import { FolderIcon } from "@earendil-works/elanor-icons-react/folder";
 import { useEffect, useState } from "react";
 import { hrefOf } from "../app/router.ts";
 import { defineCommand, keyCaps } from "../commands/commands.ts";
-import { MenuMessage, MenuResult } from "../commands/menu-parts.tsx";
+import { MenuGroup, MenuMessage, MenuResult } from "../commands/menu-parts.tsx";
 import { type MenuPageProps, openMenu } from "../commands/menu-store.ts";
 import { errorText, notify } from "../notices/notices.ts";
 import { shortPath } from "../stores/info.ts";
@@ -46,6 +47,8 @@ function importPage(world: SessionWorld, cwd: string) {
 		const typed = inFolder(name);
 		const [listing, setListing] = useState<Listing>({ kind: "loading" });
 		const [importing, setImporting] = useState(false);
+		// The file picked whose folder isn't here, asked about until something else is typed.
+		const [gone, setGone] = useState<{ path: string; folder: string; query: string }>();
 		useEffect(() => {
 			let stale = false;
 			const timer = setTimeout(() => {
@@ -59,21 +62,39 @@ function importPage(world: SessionWorld, cwd: string) {
 				clearTimeout(timer);
 			};
 		}, [server, folder, name]);
-		const take = (path: string) => () => {
+		const take = (path: string, into?: string) => () => {
 			setImporting(true);
-			server
-				.call("sessions.import", { path })
-				.then(
-					({ session, imported }) => {
-						if (!imported) notify("info", messages.importedBefore);
-						router.go(hrefOf({ screen: "session", session }));
-					},
+			server.call("sessions.import", { path, cwd: into }).then(
+				(answer) => {
+					if ("folderGone" in answer) {
+						setImporting(false);
+						setGone({ path, folder: answer.folderGone, query });
+						return;
+					}
+					if (!answer.imported) notify("info", messages.importedBefore);
+					router.go(hrefOf({ screen: "session", session: answer.session }));
+					close();
+				},
+				(error) => {
 					// The server's words say what couldn't be done and why.
-					(error) => notify("error", errorText(error)),
-				)
-				.finally(close);
+					notify("error", errorText(error));
+					close();
+				},
+			);
 		};
 		if (importing) return <MenuMessage>{messages.importing}</MenuMessage>;
+		if (gone?.query === query) {
+			return (
+				<MenuGroup title={messages.importFolderGone(shortPath(gone.folder, home))}>
+					<MenuResult
+						icon={FolderIcon}
+						onPick={take(gone.path, cwd)}
+						title={messages.importInto(shortPath(cwd, home))}
+						value="into"
+					/>
+				</MenuGroup>
+			);
+		}
 		const named = name.endsWith(".jsonl");
 		const found =
 			listing.kind === "ready"

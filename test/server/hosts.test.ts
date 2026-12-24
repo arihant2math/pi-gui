@@ -125,7 +125,7 @@ test("sessions.import answers the session that is here, open or not, and starts 
 test("a session imported twice at once comes in once", async () => {
 	const elsewhere = writeSession(server.workDir, {
 		id: "four",
-		cwd: "/projects/kernel",
+		cwd: server.workDir,
 		turns: [["Hello", "Hello."]],
 	});
 	const both = [1, 2].map(() => page.call("sessions.import", { path: elsewhere }));
@@ -133,6 +133,14 @@ test("a session imported twice at once comes in once", async () => {
 		{ session: "four", imported: true },
 		{ session: "four", imported: false },
 	]);
+});
+
+test("sessions.import names the folder that isn't here instead of importing, and takes only one that is", async () => {
+	const path = writeSession(server.workDir, { id: "five", cwd: "/projects/kernel", turns: [["Hello", "Hello."]] });
+	assert.deepEqual(await page.call("sessions.import", { path }), { folderGone: "/projects/kernel" });
+	await assert.rejects(page.call("sessions.import", { path, cwd: "/nope" }), /That file or folder doesn't exist/);
+	const { workDir: cwd } = server;
+	assert.deepEqual(await page.call("sessions.import", { path, cwd }), { session: "five", imported: true });
 });
 
 test("sessions.delete stops the session's host, then removes its file", async () => {

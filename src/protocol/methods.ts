@@ -350,8 +350,15 @@ export interface ServerMethods {
 	/** Put a session away as done for now, or bring it back. */
 	"sessions.settle": { params: { session: string; settled: boolean }; result: null };
 	"sessions.delete": { params: { session: string }; result: null };
-	/** Copy a session's file into pi's sessions. `imported` is false when that session was here already. */
-	"sessions.import": { params: { path: string; cwd?: string }; result: { session: string; imported: boolean } };
+	/**
+	 * Copy a session's file into pi's sessions, to work in `cwd` from then on where one is given. `imported` is false
+	 * when that session was here already. Without `cwd`, a session whose own folder isn't here is not imported:
+	 * `folderGone` names that folder, for the person to choose another.
+	 */
+	"sessions.import": {
+		params: { path: string; cwd?: string };
+		result: { session: string; imported: boolean } | { folderGone: string };
+	};
 	/** End a session's host now, as pi's `/quit` ends pi; the session's file stays. */
 	"sessions.stop": { params: { session: string }; result: null };
 
