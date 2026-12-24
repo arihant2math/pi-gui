@@ -13,6 +13,29 @@ type Picture = { status: "loading" } | { status: "failed"; why: string } | { sta
 
 const LOADING: Picture = { status: "loading" };
 
+/** The longer side, in px, of a drawing without a size of its own: larger than a pane, which it is then fitted into. */
+const UNSIZED_SIDE = 2048;
+
+/**
+ * The size of `image`, loaded from `data`. An SVG with a `viewBox` but no width and height has only a ratio, which a
+ * layout draws 0 px wide and `naturalWidth` calls 150 px: that one is given a size, in its ratio.
+ */
+function pictureSize(image: HTMLImageElement, mimeType: string, data: string): { width: number; height: number } {
+	const own = { width: image.naturalWidth, height: image.naturalHeight };
+	if (mimeType !== "image/svg+xml") return own;
+	const text = new TextDecoder().decode(Uint8Array.from(atob(data), (char) => char.charCodeAt(0)));
+	const svg = new DOMParser().parseFromString(text, mimeType).documentElement;
+	if (!(svg instanceof SVGSVGElement)) return own;
+	// A missing width or height reads as 100%.
+	const sized = [svg.width, svg.height].some(
+		({ baseVal }) => baseVal.unitType !== SVGLength.SVG_LENGTHTYPE_PERCENTAGE,
+	);
+	const box = svg.viewBox.baseVal;
+	if (sized || !box?.width || !box.height) return own;
+	const scale = UNSIZED_SIDE / Math.max(box.width, box.height);
+	return { width: box.width * scale, height: box.height * scale };
+}
+
 /** The picture of canvas `id` of `session` as it is at `updatedAt`, called `title`. */
 export function PictureView({
 	session,
@@ -39,7 +62,7 @@ export function PictureView({
 				const src = `data:${mimeType};base64,${data}`;
 				const image = new Image();
 				image.onload = () => {
-					const item = { src, alt: title, width: image.naturalWidth, height: image.naturalHeight };
+					const item = { src, alt: title, ...pictureSize(image, mimeType, data) };
 					if (current) setPicture({ status: "ready", item });
 				};
 				image.onerror = () => failed(messages.couldntLoadPicture());
@@ -71,7 +94,7 @@ export function PictureView({
 				index={0}
 				pictures={[picture.item]}
 			>
-				<img alt={title} src={picture.item.src} />
+				<img alt={title} src={picture.item.src} width={picture.item.width} />
 			</ImageViewer.Trigger>
 			<ImageViewer.Root handle={viewer}>
 				<ImageViewer.Popup label={() => title} zoom={{}}>

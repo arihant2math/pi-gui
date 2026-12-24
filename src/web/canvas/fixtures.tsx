@@ -109,6 +109,11 @@ const CHART = btoa(
 	`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300"><rect width="480" height="300" fill="#f4f4f4"/><g fill="#3b6fd4"><rect x="60" y="180" width="60" height="80"/><rect x="150" y="120" width="60" height="140"/><rect x="240" y="150" width="60" height="110"/><rect x="330" y="60" width="60" height="200"/></g><path d="M40 260H440" stroke="#777"/></svg>`,
 );
 
+/** An icon as most are written: a `viewBox`, and no width or height. */
+const ICON = btoa(
+	`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3b6fd4"/></svg>`,
+);
+
 /** `shown` in a pane's place, over a server answering `answers`. */
 function Pane({ shown, answers }: { shown: Canvas | undefined; answers?: Answers }) {
 	return (
@@ -141,6 +146,12 @@ defineFixture({
 	id: "canvas/image",
 	render: () => (
 		<Pane answers={{ "session.canvasImage": () => ({ mimeType: "image/svg+xml", data: CHART }) }} shown={picture} />
+	),
+});
+defineFixture({
+	id: "canvas/image without a size",
+	render: () => (
+		<Pane answers={{ "session.canvasImage": () => ({ mimeType: "image/svg+xml", data: ICON }) }} shown={picture} />
 	),
 });
 defineFixture({ id: "canvas/image loading", render: () => <Pane shown={picture} /> });
