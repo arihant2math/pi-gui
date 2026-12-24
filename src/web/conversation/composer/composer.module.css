@@ -41,6 +41,15 @@
 }
 
 /*
+ * Elanor's hidden form value, the message's whole text in a 1px `<textarea>`, an Elanor gap: it is laid out again at
+ * every key, which after a long paste (a chip, nothing of it on screen) made typing lag by a second. The composer is
+ * in no form, so it needs no box; its value still follows the text.
+ */
+.panel [data-composer-field] textarea {
+	display: none;
+}
+
+/*
  * A message that is the person's own command (it starts with "!"): the field's hairline in the accent, as pi tints
  * its editor's border. Forced colours keep Elanor's system colour.
  */
