@@ -30,7 +30,23 @@ export function CodeView({
 	);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: other code with the same line marked is another place to go to.
 	useLayoutEffect(() => {
-		root.current?.querySelector("[data-marked]")?.scrollIntoView({ block: "center" });
+		const scroller = root.current?.parentElement;
+		if (marked === undefined || !scroller) return;
+		// Looked up each time: a line taking its colors is another element.
+		const reveal = () => root.current?.querySelector("[data-marked]")?.scrollIntoView({ block: "center" });
+		reveal();
+		// The first code on a page is laid out before its web font is in: with it the lines above wrap otherwise, and the
+		// line moves away. Once it is in, go there again, unless the person scrolled meanwhile (a text grown shorter may
+		// have clamped the scroll by itself).
+		const top = scroller.scrollTop;
+		let current = true;
+		void document.fonts.ready.then(() => {
+			const end = scroller.scrollHeight - scroller.clientHeight;
+			if (current && Math.abs(scroller.scrollTop - Math.min(top, end)) <= 1) reveal();
+		});
+		return () => {
+			current = false;
+		};
 	}, [marked, code]);
 	const digits = { "--canvas-digits": String(lines.length).length } as CSSProperties;
 	return (
