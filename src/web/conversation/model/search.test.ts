@@ -69,6 +69,12 @@ test("a run matches by its calls' arguments and output, nested ones too, not by 
 	assert.deepEqual(matchingRows(rows, "hidden behind"), []);
 });
 
+test("a call's output matches as it is shown, without its colours", () => {
+	const row: Row = { kind: "step", key: "s", call: call({}, "\x1b[31mred\x1b[0m \x1b[1mbold\x1b[0m") };
+	assert.deepEqual(matchingRows([row], "red bold"), ["s"]);
+	assert.deepEqual(matchingRows([row], "[31m"), []);
+});
+
 test("an empty query matches nothing", () => {
 	assert.deepEqual(matchingRows(rows, ""), []);
 	assert.deepEqual(matchingRows(rows, "  "), []);

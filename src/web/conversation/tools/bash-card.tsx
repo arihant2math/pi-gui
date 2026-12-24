@@ -1,6 +1,6 @@
 // bash's card: "Ran" a command, or "Searched" for a search command (`rg`, `grep`, `find` …), named by its first line;
 // described by its output's last line; a failure named by its exit code or how it ended. Its step is one terminal
-// block: the command after its prompt, then the output exactly as written. After Pi Roam's plugins/tools/
+// block: the command after its prompt, then the output as written, without its colours. After Pi Roam's plugins/tools/
 // coding-words.ts (`bashWords`) and command-detail.tsx, over pi's result text (`bash-result.ts`).
 
 import type { Call } from "../model/rows.ts";

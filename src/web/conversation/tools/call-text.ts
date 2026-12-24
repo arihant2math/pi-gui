@@ -1,6 +1,7 @@
 // What a call's arguments and result say as text, read at a trust boundary: the arguments are a model's, the result a
 // tool's.
 
+import { plainText } from "../model/plain-text.ts";
 import type { Call } from "../model/rows.ts";
 
 /** A text argument of `call`, if it is text. */
@@ -20,9 +21,9 @@ export function joinedTexts(texts: readonly string[]): string {
 	return texts.map((text, index) => (index === texts.length - 1 || text.endsWith("\n") ? text : `${text}\n`)).join("");
 }
 
-/** The text parts of what `call` gave so far. */
+/** The text parts of what `call` gave so far, without a terminal's colours. */
 export function resultTexts(call: Call): readonly string[] {
-	return call.content.flatMap((part) => (part.type === "text" ? [part.text] : []));
+	return call.content.flatMap((part) => (part.type === "text" ? [plainText(part.text)] : []));
 }
 
 /** The text `call` gave so far: its text parts, each on lines of its own. */

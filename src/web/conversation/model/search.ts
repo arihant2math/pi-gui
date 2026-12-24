@@ -2,6 +2,7 @@
 // thought where it is a row, a call's arguments and what it gave, a summary, a command and its output), not over what
 // is drawn: the list draws a window of its rows, and a run's calls stand behind one line.
 
+import { plainText } from "./plain-text.ts";
 import type { Call, Row, Step } from "./rows.ts";
 
 const texts = new WeakMap<Row, string>();
@@ -63,7 +64,7 @@ function callText(call: Call): string {
 		else if (typeof value === "object" && value !== null) Object.values(value).forEach(gather);
 	};
 	gather(call.args);
-	for (const part of call.content) if (part.type === "text") parts.push(part.text);
+	for (const part of call.content) if (part.type === "text") parts.push(plainText(part.text));
 	for (const nested of call.nested) parts.push(callText(nested));
 	return parts.join("\n");
 }
