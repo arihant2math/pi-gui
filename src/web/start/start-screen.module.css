@@ -7,8 +7,10 @@
 	container: conversation / inline-size;
 	display: flex;
 	flex: 1;
-	flex-direction: column;
-	justify-content: center;
+	/* Reversed for its scrolling: a block taller than the window (a phone's keyboard, a big text size) shows its foot,
+	 * with Send, and scrolls up to its heading. `justify-content` would put its top out of the scroll's reach; the
+	 * block's auto margins place it only while it fits. */
+	flex-direction: column-reverse;
 	min-block-size: 0;
 	/* 12vh under the block lifts it a little above the middle, whatever the window's height. */
 	padding-block: var(--semantic-dimension-space-padding-xx-large) 12vh;
@@ -27,7 +29,7 @@
 		2 *
 		var(--semantic-dimension-space-padding-xxx-large)
 	);
-	margin-inline: auto;
+	margin: auto;
 	padding-inline: var(--column-padding);
 }
 
@@ -69,10 +71,13 @@
 /* A phone: the block at the foot, where the thumb and the keyboard are. */
 @media (width < 48rem) {
 	.screen {
-		justify-content: flex-end;
 		padding-block-end: max(
 			var(--semantic-dimension-space-padding-x-large),
 			var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
 		);
+	}
+
+	.column {
+		margin-block-end: 0;
 	}
 }
