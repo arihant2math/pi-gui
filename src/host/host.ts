@@ -393,10 +393,11 @@ export class Host implements HostContext {
 	}
 
 	/** Add lines for the person to read; one that is already there is not repeated. */
-	private diagnose(diagnostics: Diagnostic[]): void {
+	private diagnose(diagnostics: Omit<Diagnostic, "at">[]): void {
 		const known = this.state.diagnostics;
 		const fresh = diagnostics.filter((each) => !known.some((other) => other.message === each.message));
-		if (fresh.length > 0) this.patchState({ diagnostics: [...known, ...fresh] });
+		const at = Date.now();
+		if (fresh.length > 0) this.patchState({ diagnostics: [...known, ...fresh.map((each) => ({ ...each, at }))] });
 	}
 
 	emit(event: EventBody): void {

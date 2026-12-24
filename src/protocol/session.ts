@@ -235,6 +235,8 @@ export interface Diagnostic {
 	level: "info" | "warning" | "error";
 	message: string;
 	detail: string | undefined;
+	/** When the host said it: the same words from the session's next host are a new line. */
+	at: number;
 }
 
 /** How an MCP server's tools reach the model: from codemode scripts, declared like built-in tools, found by a search, or not at all. */

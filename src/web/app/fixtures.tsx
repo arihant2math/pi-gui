@@ -90,11 +90,13 @@ frame("session, startup problems", {}, (server) =>
 						level: "warning",
 						message: "The model claude-opus-5-5 isn't available any more. Continuing with claude-sonnet-5.",
 						detail: undefined,
+						at: 1,
 					},
 					{
 						level: "error",
 						message: 'Failed to load extension "/Users/ann/.pi/agent/extensions/notes.ts": Unexpected token',
 						detail: "SyntaxError: Unexpected token '}'\n    at compile (node:internal/modules:412:18)",
+						at: 1,
 					},
 				],
 			},
