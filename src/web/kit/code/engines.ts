@@ -1,4 +1,4 @@
-// From Pi Roam (apps/roam/src/web/engines.ts), unchanged but its import path.
+// From Pi Roam (apps/roam/src/web/engines.ts); changed: its import path, and no time limit on a line.
 //
 // Lazy page engines for formulas, diagrams and syntax highlighting; each grammar loads at its first code block. One
 // Shiki serves both faces of the page's code colors: Markdown's code blocks and the code colors of `useCodeColors`.
@@ -174,7 +174,7 @@ async function markdownColors(shiki: ShikiLoader): Promise<CodeHighlighter> {
 					const grammar = loaded.core.getLanguage(options.lang);
 					if ((used.get(options.lang) ?? grammar) !== grammar) throw new GrammarReplaced();
 					used.set(options.lang, grammar);
-					return loaded.core.codeToTokens(code, options);
+					return loaded.core.codeToTokens(code, { ...options, tokenizeTimeLimit: NO_TIME_LIMIT });
 				},
 			}),
 		}),
@@ -235,6 +235,14 @@ async function warmUp(shiki: ShikiLoader): Promise<void> {
 /** Lines longer than this stay plain, as Elanor's `shikiHighlighter` leaves them: a long minified line stalls Shiki. */
 const MAX_LINE_LENGTH = 1000;
 
+/**
+ * Shiki by default leaves the rest of a line plain after 500 ms, which a grammar's first line reaches on a slow or busy
+ * machine as its patterns compile, and those colors stay. The same code gets the same colors, however long it takes:
+ * the length limit bounds a line's time (ordinary code of 990 characters took under 0.3 s warm, C++ number tables
+ * 0.9 s, the worst line made up for it 6 s).
+ */
+const NO_TIME_LIMIT = 0;
+
 /** A grammar state with the grammar it came from. */
 type Saved = { readonly grammar: unknown; readonly state: GrammarState | undefined };
 
@@ -244,7 +252,12 @@ function tokenizer(shiki: LoadedShiki, language: BundledLanguage): Tokenize {
 		// SAFETY: the code colors hand back only states this tokenizer answered, or `undefined` at the start.
 		const before = state as Saved | undefined;
 		if (before !== undefined && before.grammar !== grammar) return REPLACED;
-		const options = { lang: language, theme: shikiTheme.name, tokenizeMaxLineLength: MAX_LINE_LENGTH };
+		const options = {
+			lang: language,
+			theme: shikiTheme.name,
+			tokenizeMaxLineLength: MAX_LINE_LENGTH,
+			tokenizeTimeLimit: NO_TIME_LIMIT,
+		};
 		const { tokens, grammarState } = shiki.core.codeToTokens(
 			code,
 			before?.state === undefined ? options : { ...options, grammarState: before.state },
