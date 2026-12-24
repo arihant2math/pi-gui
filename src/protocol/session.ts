@@ -37,6 +37,8 @@ export interface SessionSnapshot {
 	streaming: AssistantMessage | undefined;
 	/** The tool calls running right now, in the order they began. */
 	toolCalls: RunningToolCall[];
+	/** The person's `!` command that runs, or ended and is not yet an entry. Only the main conversation has one. */
+	bash?: RunningCommand;
 	/** What the host waits for the person to decide, oldest first. */
 	requests: UiRequest[];
 	/** Events at or below this number are already in the snapshot. */
@@ -55,6 +57,12 @@ export interface RunningToolCall {
 	/** The call that made this one (a codemode script's), if any. */
 	parentToolCallId: string | undefined;
 	startedAt: number;
+}
+
+/** A `!` command of the person's that is not yet an entry, with the end of what it has written so far. */
+export interface RunningCommand {
+	command: string;
+	output: string;
 }
 
 /** An image in an entry as the wire carries it: pi's `ImageContent` with its data moved behind a URL. */

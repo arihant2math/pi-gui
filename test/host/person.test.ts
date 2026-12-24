@@ -34,6 +34,27 @@ test("a ! command streams its output and joins the transcript", async () => {
 	}
 });
 
+test("a snapshot carries the ! command that runs, with its output so far, until its entry does", async () => {
+	const host = await startHost();
+	try {
+		const command = "echo out; sleep 30";
+		const ended = host.request("session.bash", { command, excludeFromContext: false });
+		await host.until((event) => event.type === "state" && event.patch.activity?.bash === true);
+		assert.equal((await host.request("session.snapshot", {})).bash?.command, command);
+		await host.agent("bash_execution_update");
+		assert.deepEqual((await host.request("session.snapshot", {})).bash, { command, output: "out\n" });
+
+		await host.request("session.abortBash", {});
+		assert.equal((await ended).cancelled, true);
+		const { bash, entries } = await host.request("session.snapshot", {});
+		assert.equal(bash, undefined);
+		const last = entries.at(-1);
+		assert.ok(last?.type === "message" && last.message.role === "bashExecution");
+	} finally {
+		await host.stop();
+	}
+});
+
 const EXTENSION = `
 export default function (pi) {
 	pi.registerCommand("pick", {

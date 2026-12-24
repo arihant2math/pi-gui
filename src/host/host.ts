@@ -11,6 +11,7 @@ import {
 	type AgentSession,
 	type AgentSessionEvent,
 	type AgentSessionRuntime,
+	DEFAULT_MAX_BYTES,
 	type ExtensionFactory,
 	getAgentDir,
 	SettingsManager,
@@ -21,6 +22,7 @@ import type {
 	Activity,
 	ConversationId,
 	Diagnostic,
+	RunningCommand,
 	RunningToolCall,
 	SessionEvent,
 	SessionSnapshot,
@@ -91,6 +93,8 @@ export class Host implements HostContext {
 	private readonly held = new Held();
 	/** The tool calls running now, by call id. */
 	private readonly toolCalls = new Map<string, RunningToolCall>();
+	/** The person's last `!` command: a snapshot carries it until its entry does. */
+	private bash: RunningCommand | undefined;
 	private readonly handlers: Partial<SessionHandlers>;
 	private started: AgentSessionRuntime | undefined;
 	private ready = false;
@@ -374,6 +378,12 @@ export class Host implements HostContext {
 		this.patchState({ activity: { ...this.state.activity, ...patch } });
 	}
 
+	/** The person's `!` command `command` starts. */
+	startBash(command: string): void {
+		this.bash = { command, output: "" };
+		this.setActivity({ bash: true });
+	}
+
 	/** Add lines for the person to read; one that is already there is not repeated. */
 	private diagnose(diagnostics: Diagnostic[]): void {
 		const known = this.state.diagnostics;
@@ -445,6 +455,8 @@ export class Host implements HostContext {
 			state: this.state,
 			streaming: streaming?.role === "assistant" ? streaming : undefined,
 			toolCalls: [...this.toolCalls.values()],
+			// One that ends during a run becomes an entry only after it.
+			bash: session.isBashRunning || session.hasPendingBashMessages ? this.bash : undefined,
 			requests: this.requests.list(),
 			seq: this.seq,
 			live: true,
@@ -580,6 +592,10 @@ export class Host implements HostContext {
 			}
 			case "tool_execution_end":
 				this.toolCalls.delete(event.toolCallId);
+				break;
+			case "bash_execution_update":
+				// Of a command that writes on and on only the end is kept, as in its entry.
+				if (this.bash) this.bash.output = (this.bash.output + event.delta).slice(-DEFAULT_MAX_BYTES);
 				break;
 			case "queue_update":
 				this.patchState({ queue: this.queue() });

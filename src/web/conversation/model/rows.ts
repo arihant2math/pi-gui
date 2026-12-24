@@ -325,10 +325,10 @@ class Pass {
 		}
 		const output = state.bashOutput;
 		if (output !== undefined) {
-			this.#push("b:live", [output, activity.bash], (key) => ({
+			this.#push("b:live", [output, state.bashCommand, activity.bash], (key) => ({
 				kind: "bash",
 				key,
-				command: undefined,
+				command: state.bashCommand,
 				output,
 				running: activity.bash,
 				exitCode: undefined,

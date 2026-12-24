@@ -53,6 +53,8 @@ export interface ConversationState {
 	readonly runs: ReadonlyMap<string, ToolRun>;
 	/** What the person's `!` command has written so far; `undefined` when none runs or its message is in the entries. */
 	readonly bashOutput: string | undefined;
+	/** That command, when a snapshot told it: the events of one that starts don't. */
+	readonly bashCommand: string | undefined;
 	/** Why the last compaction failed, until the next run or compaction. */
 	readonly failure: string | undefined;
 	/** The compaction the person stopped last, by what had started it, until the next run or compaction. */
@@ -90,7 +92,8 @@ export function createConversation(snapshot: SessionSnapshot): ConversationState
 				},
 			]),
 		),
-		bashOutput: undefined,
+		bashOutput: snapshot.bash?.output,
+		bashCommand: snapshot.bash?.command,
 		failure: undefined,
 		cancelled: undefined,
 		requests: snapshot.requests,

@@ -219,3 +219,11 @@ test("a `!` command's output gathers until its message is an entry", () => {
 	);
 	assert.equal(done.bashOutput, undefined);
 });
+
+test("a `!` command in the snapshot stands with its output, and goes on", () => {
+	const snapshot = snapshotOf([], { bash: { command: "make", output: "a\n" } });
+	snapshot.state.activity.bash = true;
+	const start = createConversation(snapshot);
+	const running = apply(start, agentEvents(1, { type: "bash_execution_update", delta: "b\n" }));
+	assert.deepEqual([running.bashCommand, running.bashOutput], ["make", "a\nb\n"]);
+});

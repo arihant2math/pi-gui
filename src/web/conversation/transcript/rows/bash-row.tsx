@@ -11,7 +11,7 @@ import { messages } from "../messages.ts";
 import { WorkingMark } from "../working-mark.tsx";
 import styles from "./rows.module.css";
 
-/** The command this page started, while it runs: its events carry only its output. */
+/** The command this page started, while it runs: its events carry only its output, and only a snapshot names it. */
 export const OwnCommandContext = createContext<string | undefined>(undefined);
 
 /** A command of the person's, running or over. */

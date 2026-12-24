@@ -47,7 +47,7 @@ function withSession(
 	const session: SessionState = { ...state.session, ...patch, ...gone };
 	// A `!` command that starts has written nothing yet.
 	const started = session.activity.bash && !state.session.activity.bash;
-	return { ...state, session, bashOutput: started ? "" : state.bashOutput };
+	return started ? { ...state, session, bashOutput: "", bashCommand: undefined } : { ...state, session };
 }
 
 function withActivity(state: ConversationState, patch: Partial<Activity>): ConversationState {
@@ -132,13 +132,15 @@ function appendEntry(state: ConversationState, entry: SessionEntry): Conversatio
 	const at = state.entries.findIndex((each) => each.id === entry.id);
 	if (at >= 0) return { ...state, entries: state.entries.with(at, entry) };
 	const message = entry.type === "message" ? entry.message : undefined;
+	const ran = message?.role === "bashExecution";
 	const written = message?.role === "assistant" && message.timestamp === state.streaming?.timestamp;
 	return {
 		...state,
 		entries: [...state.entries, entry],
 		leafId: entry.id,
 		streaming: written ? undefined : state.streaming,
-		bashOutput: message?.role === "bashExecution" ? undefined : state.bashOutput,
+		bashOutput: ran ? undefined : state.bashOutput,
+		bashCommand: ran ? undefined : state.bashCommand,
 	};
 }
 
