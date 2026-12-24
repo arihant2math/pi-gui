@@ -16,6 +16,7 @@ import {
 	useMemo,
 	useRef,
 	useState,
+	useSyncExternalStore,
 } from "react";
 import type { ConversationId } from "../../../protocol/session.ts";
 import { useCommand } from "../../commands/commands.ts";
@@ -25,6 +26,7 @@ import { errorText } from "../../notices/notices.ts";
 import { offerText, signInOffer } from "../../settings/providers/auth-errors.ts";
 import { useSignInLink } from "../../settings/providers/wanted.ts";
 import { useModels } from "../../stores/models.ts";
+import { useOpenSessions } from "../../stores/open-sessions.ts";
 import { CallInterrupted, useServer } from "../../transport/server.ts";
 import { type ComposerHandle, useConversationPlace } from "../conversation-place.ts";
 import type { ConversationState } from "../model/state.ts";
@@ -78,6 +80,9 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 	const { activity, model } = state.session;
 	const server = useServer();
 	const { emptyEscape } = useConversationPlace();
+	// Any conversation's: the sheet lies over the whole session.
+	const open = useOpenSessions();
+	const behindRequest = useSyncExternalStore(open.subscribe, () => (open.read(session)?.requests.length ?? 0) > 0);
 	const touch = useTouch();
 	const keyboardUp = useKeyboardUp(touch);
 	const actions = useRef<ComposerActions<PasteChip>>(null);
@@ -322,6 +327,7 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 	return (
 		<ComposerRoot
 			actions={actions}
+			behindRequest={behindRequest}
 			draft={draft}
 			historyKey={`${session} ${conversation}`}
 			onAttach={pictures.add}

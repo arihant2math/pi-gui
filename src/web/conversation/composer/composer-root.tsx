@@ -3,7 +3,7 @@
 // typing renders it and the prompt, never `children`.
 
 import { Composer, type ComposerActions, type ComposerSubmitDetails } from "@earendil-works/elanor-react";
-import { memo, type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { memo, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { usePlace } from "../../app/router.ts";
 import { type Stored, useStored } from "../../kit/stored.ts";
 import { type Message, type PasteChip, pastedValue, renderChip, toText } from "./chips.tsx";
@@ -14,24 +14,32 @@ import { isTouch } from "./touch.ts";
 export const ComposerRoot = memo(function ComposerRoot(props: {
 	readonly draft: Stored<Message>;
 	readonly historyKey: string;
+	/** Whether a request waits over the composer's session, which keeps the focus from it. */
+	readonly behindRequest?: boolean;
 	readonly actions: RefObject<ComposerActions<PasteChip> | null>;
 	readonly onSubmit: (message: Message, details: ComposerSubmitDetails) => void;
 	/** Takes files pasted, picked, dropped on the field or handed over by the conversation's view. */
 	readonly onAttach: (files: File[]) => void;
 	readonly children: ReactNode;
 }) {
-	const { actions } = props;
+	const { actions, behindRequest = false } = props;
 	const [value, setValue] = useStored(props.draft);
 	// Settings open as the composer comes (a reload, a link to a section) keep the focus: it comes here as they close.
 	const behindSettings = usePlace().settings !== undefined;
+	// So does a request that waits as the composer comes, unless the person has moved the focus elsewhere since.
+	const [before] = useState(() => document.activeElement);
+	const waited = useRef(false);
 	const came = useRef(false);
 	useEffect(() => {
-		if (behindSettings || came.current) return;
+		if (behindRequest) waited.current = true;
+		if (behindSettings || behindRequest || came.current) return;
 		came.current = true; // Focused once, when the composer comes.
 		// Never raise a touch keyboard unasked or interrupt a field the person focused while the conversation opened.
-		if (isTouch() || document.activeElement?.matches('input, textarea, [aria-busy="true"]')) return;
+		const now = document.activeElement;
+		if (isTouch() || now?.matches('input, textarea, [aria-busy="true"]')) return;
+		if (waited.current && now !== document.body && now !== before) return;
 		actions.current?.focus({ at: "end" });
-	}, [behindSettings, actions]);
+	}, [behindSettings, behindRequest, before, actions]);
 	return (
 		<Composer.Root<PasteChip>
 			actionsRef={actions}
