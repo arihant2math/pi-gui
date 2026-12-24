@@ -1,7 +1,7 @@
 // pi's shared state through the server: settings, key bindings, the model catalog, a sign-in, a folder's resources.
 
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { type Client, type Harness, start } from "./harness.ts";
@@ -50,6 +50,24 @@ test("the key bindings are pi's defaults under the person's file", async () => {
 	const bindings = await page.call("global.keybindings", null);
 	assert.deepEqual(bindings["app.model.select"], ["ctrl+m", "alt+m"]);
 	assert.deepEqual(bindings["app.thinking.cycle"], ["shift+tab"]);
+});
+
+test("every page hears of a change to the key bindings' file, whichever way it was saved", async () => {
+	const file = join(server.agentDir, "keybindings.json");
+	const keys = async () => (await page.call("global.keybindings", null))["app.session.new"];
+	const heard = () => page.pushed("global.changed", ({ data }) => data.what === "keybindings");
+	const before = await keys();
+	writeFileSync(file, JSON.stringify({ "app.session.new": ["alt+y"] }));
+	await heard();
+	assert.deepEqual(await keys(), ["alt+y"]);
+	// As editors save: a new file renamed over the old one.
+	writeFileSync(`${file}.new`, JSON.stringify({ "app.session.new": ["alt+u"] }));
+	renameSync(`${file}.new`, file);
+	await heard();
+	assert.deepEqual(await keys(), ["alt+u"]);
+	rmSync(file);
+	await heard();
+	assert.deepEqual(await keys(), before);
 });
 
 test("models and providers come from pi's catalog without a sign-in", async () => {

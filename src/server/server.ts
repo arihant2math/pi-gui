@@ -20,6 +20,7 @@ import { hasCookie, isOwnHost, offersToken, type Site, serve } from "./http.ts";
 import { Logins } from "./logins.ts";
 import { defaultAfterSignIn } from "./models.ts";
 import { type Page, pageOf, push } from "./page.ts";
+import { watchKeybindings } from "./pi-config.ts";
 import { Ptys } from "./ptys.ts";
 import { SessionIndex } from "./session-index.ts";
 import { migrateSettled } from "./settled-migration.ts";
@@ -95,6 +96,7 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 		hosts.changed(what, from);
 	};
 	const hosts = new Hosts(hostEntry, env, index, changed, broadcast);
+	const unwatchKeybindings = watchKeybindings(agentDir, () => changed("keybindings"));
 	const deviceId = () => settings().getOrCreateDeviceId();
 	const logins = new Logins(runtime, deviceId, async (provider) => {
 		changed("auth");
@@ -184,6 +186,7 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 			http.closeAllConnections();
 			for (const socket of sockets.clients) socket.terminate();
 			index.close();
+			unwatchKeybindings();
 			ptys.closeAll();
 			await hosts.stopAll();
 			await runtime.settleCredentialWrites();
