@@ -2,7 +2,7 @@
 // words are the same.
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
-import { failure } from "../../notices/notices.ts";
+import { failure, reason } from "../../notices/notices.ts";
 
 const NUMBER = new Intl.NumberFormat();
 // The figures' numbers: tokens short (980, 9.3K, 128K, 1.1M), dollars ($0.031, $12.40, $100, $1.2K), a share (99%).
@@ -69,7 +69,7 @@ export const messages = {
 	notSent: (why: string) => `Couldn't send the message. ${sentence(why)}`,
 	notStopped: (why: string) => `Couldn't stop. ${sentence(why)}`,
 	queueNotTaken: (why: string) => `Couldn't take the queued messages back. ${sentence(why)}`,
-	commandFailed: (name: string, why: string) => `/${name} didn't work: ${sentence(why)}`,
+	commandFailed: (name: string, why: string) => `/${name} didn't work: ${sentence(reason(why))}`,
 	bashRunning: "A command is already running.",
 	bashFailed: (why: string) => `Couldn't run the command. ${sentence(why)}`,
 	bashUnsure: (why: string) => `${sentence(why)} The command may not have run.`,

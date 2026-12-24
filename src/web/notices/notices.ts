@@ -74,3 +74,8 @@ export function errorText(error: unknown): string {
 export function failure(what: string, why: string): string {
 	return why.startsWith("Couldn't ") ? why : `${what} ${why}`;
 }
+
+/** The reason alone, for a line that names the command that failed: `why` without the server's "Couldn't …" sentence. */
+export function reason(why: string): string {
+	return why.replace(/^Couldn't [^.]*\. /, "");
+}

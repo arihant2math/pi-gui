@@ -19,8 +19,11 @@ export type Handlers = {
 /** Passes a `session.*` request to its host and answers what the host answered. */
 export type Relay = (request: Request<keyof SessionMethods>) => Promise<Response>;
 
-/** What went wrong, said first; the reason follows. The page knows by the "Couldn't" that it is said (`failure`). */
-const failed: Record<keyof ServerMethods, `Couldn't ${string}`> = {
+/**
+ * What went wrong, said first as one sentence; the reason follows. The page knows it by its "Couldn't" and its full
+ * stop (`failure` and `reason` in web/notices/notices.ts).
+ */
+const failed: Record<keyof ServerMethods, `Couldn't ${string}.`> = {
 	"global.info": "Couldn't read this installation.",
 	"sessions.list": "Couldn't list the sessions.",
 	"sessions.search": "Couldn't search the sessions.",
