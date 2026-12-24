@@ -7,6 +7,7 @@ import { applyEvent } from "./events.ts";
 import { KeptValues } from "./kept.ts";
 import { type Call, conversationRows, type Detail, type Row } from "./rows.ts";
 import { type ConversationState, createConversation } from "./state.ts";
+import { conversationSummary } from "./summary.ts";
 import { agentEvents, assistant, call, chain, restingState, snapshotOf, toolResult, update, user } from "./testing.ts";
 
 function rowsOf(state: ConversationState, detail: Detail = 2): readonly Row[] {
@@ -341,6 +342,37 @@ test("a compaction: what it kept; one the person stopped says so where it said i
 	const stopped = conversationRows(applyEvent(going, events[1]!), 2, kept).at(-1);
 	assert.equal(live?.kind, "compacting");
 	assert.deepEqual(stopped, { kind: "marker", key: live?.key, marker: { type: "uncompacted", auto: false } });
+});
+
+test("a compaction that failed says so where it did, also once a waiting message went on, until the next one", () => {
+	const entries = chain(user(1, "go"), assistant(2, [text("A")]), user(3, "on"), assistant(4, [text("B")]));
+	const start = createConversation(snapshotOf(entries.slice(0, 2)));
+	const events = agentEvents(
+		1,
+		{ type: "compaction_start", reason: "manual" },
+		{
+			type: "compaction_end",
+			reason: "manual",
+			result: undefined,
+			aborted: false,
+			willRetry: false,
+			errorMessage: "refused",
+		},
+		{ type: "agent_start" },
+		{ type: "entry_appended", entry: entries[2]! },
+		{ type: "entry_appended", entry: entries[3]! },
+		{ type: "agent_settled", aborted: false },
+		{ type: "compaction_start", reason: "manual" },
+	);
+	const after = (count: number) => events.slice(0, count).reduce(applyEvent, start);
+	const failed = ["edge", "user(go)", "answer(A)", "failed"];
+	assert.deepEqual(shape(rowsOf(after(2))), failed);
+	assert.equal(conversationSummary(after(2)).status, "failed");
+	assert.deepEqual(shape(rowsOf(after(4))), [...failed, "user(on)", "run()*"]);
+	assert.deepEqual(shape(rowsOf(after(6))), [...failed, "user(on)", "answer(B)"]);
+	// The conversation went on: only the transcript still tells.
+	assert.equal(conversationSummary(after(6)).status, "idle");
+	assert.deepEqual(shape(rowsOf(after(7))), ["edge", "user(go)", "answer(A)", "user(on)", "answer(B)", "compacting"]);
 });
 
 test("messages of other kinds: a custom one only when displayed, the person's bash, a skill's call", () => {

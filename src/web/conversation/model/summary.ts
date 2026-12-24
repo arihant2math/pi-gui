@@ -34,9 +34,13 @@ export function conversationSummary(state: ConversationState): { title: string; 
 		activity.retry !== undefined ||
 		activity.bash !== undefined;
 	if (working) return { title, status: "working" };
-	const last = branchOf(state.entries, state.leafId).findLast((entry) => entry.type === "message");
+	const branch = branchOf(state.entries, state.leafId);
+	const at = branch.findLastIndex((entry) => entry.type === "message");
+	const last = branch[at];
+	const { failure } = state;
 	const failed =
-		state.failure !== undefined ||
+		// A compaction's failure counts until the conversation went on after it.
+		(failure !== undefined && branch.findIndex((entry) => entry.id === failure.after) >= at) ||
 		(last?.type === "message" && last.message.role === "assistant" && last.message.stopReason === "error");
 	return { title, status: failed ? "failed" : "idle" };
 }

@@ -274,7 +274,11 @@ class Pass {
 			);
 		}
 		this.#push("edge", [], (key) => ({ kind: "edge", key }));
-		for (const [index, entry] of branch.entries()) this.#entry(entry, messageAfter(branch, index));
+		this.#uncompacted(null);
+		for (const [index, entry] of branch.entries()) {
+			this.#entry(entry, messageAfter(branch, index));
+			this.#uncompacted(entry.id);
+		}
 		if (state.streaming !== undefined) this.#assistant(state.streaming, undefined, false);
 		// A change made while calls run counts from the next answer: their run goes on, and the change stands after it.
 		const calling =
@@ -284,8 +288,10 @@ class Pass {
 		this.#flush(activity.running);
 		this.#extraUsage();
 
-		// A notice says nothing about where the run stands.
-		const last = this.#rows.findLast((row) => row.kind !== "notice")!;
+		// A notice says nothing about where the run stands, nor does a compaction's failure.
+		const last = this.#rows.findLast(
+			(row) => row.kind !== "notice" && !(row.kind === "failed" && row.reason === "compaction"),
+		)!;
 		// After these the run is over or speaks for itself: the activity flag lags them by an event.
 		const settled =
 			calling ||
@@ -351,16 +357,20 @@ class Pass {
 		for (const [index, text] of queue.followUp.entries()) {
 			this.#push(`q:followUp:${index}`, [text], (key) => ({ kind: "queued", key, mode: "followUp", index, text }));
 		}
-		const failure = state.failure;
-		if (failure !== undefined) {
-			this.#push("fail:compaction", [failure], (key) => ({
-				kind: "failed",
-				key,
-				reason: "compaction",
-				message: failure,
-			}));
-		}
 		return this.#rows;
+	}
+
+	/** The last compaction's failure, if it came right after `entry`: it stays there as the conversation goes on. */
+	#uncompacted(entry: string | null): void {
+		const failure = this.#state.failure;
+		if (failure === undefined || failure.after !== entry) return;
+		this.#flush(false);
+		this.#push("fail:compaction", [failure], (key) => ({
+			kind: "failed",
+			key,
+			reason: "compaction",
+			message: failure.message,
+		}));
 	}
 
 	/** Adds the row of `key` built from `inputs`; a key taken already gets a suffix, so no two rows share one. */

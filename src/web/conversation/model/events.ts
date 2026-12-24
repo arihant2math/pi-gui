@@ -58,7 +58,7 @@ function withActivity(state: ConversationState, patch: Partial<Activity>): Conve
 function applyAgentEvent(state: ConversationState, event: WireAgentEvent): ConversationState {
 	switch (event.type) {
 		case "agent_start":
-			return { ...withActivity(state, { running: true }), failure: undefined, cancelled: undefined };
+			return { ...withActivity(state, { running: true }), cancelled: undefined };
 		case "agent_settled":
 			return { ...withActivity(state, { running: false }), streaming: undefined, streamingArgs: [] };
 		case "message_start":
@@ -108,7 +108,10 @@ function applyAgentEvent(state: ConversationState, event: WireAgentEvent): Conve
 		case "compaction_end":
 			return {
 				...withActivity(state, { compacting: undefined }),
-				failure: event.aborted ? undefined : event.errorMessage,
+				failure:
+					event.aborted || event.errorMessage === undefined
+						? undefined
+						: { message: event.errorMessage, after: state.leafId },
 				cancelled: event.aborted ? event.reason : undefined,
 			};
 		case "entry_appended":

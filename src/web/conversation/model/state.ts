@@ -55,8 +55,8 @@ export interface ConversationState {
 	readonly bashOutput: string | undefined;
 	/** That command. */
 	readonly bashCommand: string | undefined;
-	/** Why the last compaction failed, until the next run or compaction. */
-	readonly failure: string | undefined;
+	/** Why the last compaction failed, and the entry it came after, until the next one: a run may start right after it. */
+	readonly failure: { readonly message: string; readonly after: string | null } | undefined;
 	/** The compaction the person stopped last, by what had started it, until the next run or compaction. */
 	readonly cancelled: NonNullable<SessionState["activity"]["compacting"]> | undefined;
 	/** What the host waits for the person to decide, oldest first. */
