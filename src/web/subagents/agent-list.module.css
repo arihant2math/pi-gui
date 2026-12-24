@@ -180,10 +180,10 @@
 	}
 }
 
-/* Elanor's focus halo, as the icon buttons beside them draw it. */
+/* Elanor's focus halo, inside the row: the rows reach the edges of `.groups`, which would cut off a halo around them. */
 .open:focus-visible {
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
-	outline-offset: 0;
+	outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-halo));
 }
 
 /* A touch's targets at least a finger's size. */
