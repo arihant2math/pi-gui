@@ -63,6 +63,17 @@ export function closeMenu(): void {
 	if (state.open) set({ ...state, open: false, page: undefined });
 }
 
+/**
+ * Close the command menu, then `run` what was picked in it. A page that opens is the same menu turned to it: its
+ * commands stay those of where the focus was before the menu.
+ */
+export function closeMenuFor(run: () => void): void {
+	const { chain } = state;
+	closeMenu();
+	run();
+	if (state.open) set({ ...state, chain });
+}
+
 /** Back from a page to the list of commands. */
 export function leaveMenuPage(): void {
 	set({ ...state, page: undefined, query: "" });

@@ -30,7 +30,7 @@ import { runCommand } from "./key-dispatch.ts";
 import { isImeKey } from "./key-events.ts";
 import styles from "./menu.module.css";
 import { continueRow, MenuGroup, MenuMessage, MenuResult } from "./menu-parts.tsx";
-import { closeMenu, leaveMenuPage, type MenuState, openMenu, useMenuState } from "./menu-store.ts";
+import { closeMenu, closeMenuFor, leaveMenuPage, type MenuState, openMenu, useMenuState } from "./menu-store.ts";
 import { messages } from "./messages.ts";
 import { switchSessionPage } from "./pages/switch-session.tsx";
 import { rankLabel } from "./rank.ts";
@@ -215,11 +215,8 @@ function RootPage({ query, state }: { query: string; state: MenuState }) {
 			project: names.get(session.cwd) ?? session.cwd,
 		}));
 	}, [index]);
-	const pick = (command: Command, handler: CommandHandler) => () => {
-		// Closed first: a handler that opens a page turns the menu to it in the same step.
-		closeMenu();
-		runCommand(command, handler);
-	};
+	// Closed first: a handler that opens a page turns the menu to it in the same step.
+	const pick = (command: Command, handler: CommandHandler) => () => closeMenuFor(() => runCommand(command, handler));
 	const commandRow = ({ command, handler }: (typeof commands)[number]) => (
 		<MenuResult
 			icon={command.icon ?? KeyboardCommandKeyIcon}

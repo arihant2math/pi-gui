@@ -1,5 +1,6 @@
-// The command menu's highlight where a page's rows arrive after it opens, in Chrome on the built page's fixtures: the
-// first row is highlighted as if it had been there from the start, so Enter and Tab act on it.
+// The command menu in Chrome, on the built page's fixtures. Where a page's rows arrive after it opens, the first row is
+// highlighted as if it had been there from the start, so Enter and Tab act on it; and Back from a page shows the
+// commands the menu opened with.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -61,4 +62,19 @@ test("a search the session page opens with highlights its first match, and Enter
 	await opens("switch session, searched");
 	await page.keyboard.press("Enter");
 	await page.locator("[data-command-menu]").waitFor({ state: "detached" });
+});
+
+test("Back from a page picked in the menu lists the session's commands again", async () => {
+	await page.goto(new URL(`/fixtures.html?show=${encodeURIComponent("frame/session")}`, server.url).href);
+	await page.locator("[data-session] [contenteditable=true]").first().click();
+	await page.keyboard.press("ControlOrMeta+k");
+	const rows = page.locator("[data-menu-row]");
+	const rename = rows.filter({ hasText: "Rename session…" });
+	await rename.waitFor();
+	const commands = await rows.allInnerTexts();
+	await rename.click();
+	await page.locator("[data-menu-chip]").click();
+	await page.locator("[data-menu-chip]").waitFor({ state: "detached" });
+	await rows.first().waitFor();
+	assert.deepEqual(await rows.allInnerTexts(), commands);
 });
