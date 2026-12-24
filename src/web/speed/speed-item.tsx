@@ -1,7 +1,8 @@
 // Tokens per second, the last of the figures below the composer and built as they are (conversation/composer/footer/
 // figures-item.tsx, whose look it takes): the rate of the last second while an answer streams, the last answer's
-// after, nothing before the first. A narrow composer leaves it out (speed.module.css). Its popover holds the last
-// answer's figures. The host sends the live rate a few times a second, and only this figure renders then.
+// after (a dash if it came in one piece), nothing before the first. A narrow composer leaves it out
+// (speed.module.css). Its popover holds the last answer's figures. The host sends the live rate a few times a second,
+// and only this figure renders then.
 
 import { memo, type ReactNode } from "react";
 import type { Speed } from "../../protocol/session.ts";
@@ -16,15 +17,15 @@ function SpeedItem({ state, conversation }: FooterItemProps) {
 	return conversation === "side" ? null : <SpeedFigure speed={state.session.speed} />;
 }
 
-/** The figure and its popover; nothing while no answer was measured. */
+/** The figure and its popover; nothing without a live rate or a last answer. */
 const SpeedFigure = memo(function SpeedFigure({ speed: { live, last } }: { speed: Speed }) {
+	if (live === undefined && last === undefined) return null;
 	const rate = live ?? last?.tokensPerSecond;
-	if (rate === undefined) return null;
 	return (
 		<div className={`${figures.figures} ${styles.speed}`} data-composer-speed="">
 			<Popover.Root>
 				<Popover.Trigger
-					aria-label={live === undefined ? messages.nameLast(rate) : messages.nameNow(rate)}
+					aria-label={live === undefined ? messages.nameLast(rate) : messages.nameNow(live)}
 					className={figures.figure}
 					data-figure="speed"
 				>
@@ -43,7 +44,9 @@ const SpeedFigure = memo(function SpeedFigure({ speed: { live, last } }: { speed
 								<dl className={figures.rows}>
 									<Row label={messages.firstToken}>{last && messages.time(last.firstTokenMs)}</Row>
 									<Row label={messages.output}>{last && messages.tokens(last.outputTokens)}</Row>
-									<Row label={messages.streaming}>{last && messages.time(last.seconds * 1000)}</Row>
+									<Row label={messages.streaming}>
+										{last?.seconds === undefined ? undefined : messages.time(last.seconds * 1000)}
+									</Row>
 								</dl>
 							</section>
 						</Popover.Popup>
@@ -54,7 +57,7 @@ const SpeedFigure = memo(function SpeedFigure({ speed: { live, last } }: { speed
 	);
 });
 
-/** One of the last answer's figures; a dash before there is one. */
+/** One of the last answer's figures; a dash where there is none. */
 function Row({ label, children }: { label: string; children: ReactNode }) {
 	return (
 		<div>

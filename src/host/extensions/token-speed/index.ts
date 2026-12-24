@@ -75,7 +75,12 @@ const extension =
 		});
 
 		pi.on("message_end", ({ message }) => {
-			if (message.role !== "assistant" || !stream) return;
+			if (message.role !== "assistant") return;
+			if (!stream) {
+				// Nothing of it streamed, so nothing was measured; the figures of the answer before it aren't its own.
+				host.patchState({ speed: { live: undefined, last: undefined } });
+				return;
+			}
 			const { startedAt, firstTokenMs, tokens } = stream;
 			stream = undefined;
 			const seconds = (performance.now() - startedAt) / 1000;
@@ -87,9 +92,12 @@ const extension =
 			host.patchState({
 				speed: {
 					live: undefined,
-					last: measured
-						? { tokensPerSecond: outputTokens / seconds, outputTokens, seconds, firstTokenMs }
-						: host.state.speed.last,
+					last: {
+						tokensPerSecond: measured ? outputTokens / seconds : undefined,
+						outputTokens,
+						seconds: measured ? seconds : undefined,
+						firstTokenMs,
+					},
 				},
 			});
 		});

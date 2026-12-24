@@ -10,11 +10,14 @@ function rate(tokensPerSecond: number): string {
 }
 
 export const messages = {
-	/** The figure: the rate, or a dash before the first answer ("84 tok/s", "– tok/s"). */
+	/** The figure: the rate, or a dash for an answer without one ("84 tok/s", "– tok/s"). */
 	figure: (tokensPerSecond: number | undefined) =>
 		`${tokensPerSecond === undefined ? "–" : rate(tokensPerSecond)} tok/s`,
 	nameNow: (tokensPerSecond: number) => `Speed: ${rate(tokensPerSecond)} tokens per second`,
-	nameLast: (tokensPerSecond: number) => `Speed of the last answer: ${rate(tokensPerSecond)} tokens per second`,
+	nameLast: (tokensPerSecond: number | undefined) =>
+		tokensPerSecond === undefined
+			? "Speed of the last answer: not measured"
+			: `Speed of the last answer: ${rate(tokensPerSecond)} tokens per second`,
 	title: "Speed, last answer",
 	firstToken: "Time to first token",
 	output: "Output",

@@ -135,8 +135,18 @@ export interface ServiceTier {
 export interface Speed {
 	/** Tokens per second over the last second, while an answer streams. Sent a few times a second. */
 	live: number | undefined;
-	/** Of the last finished answer: its output tokens, the seconds they streamed for, and the wait for the first. */
-	last: { tokensPerSecond: number; outputTokens: number; seconds: number; firstTokenMs: number } | undefined;
+	/**
+	 * Of the last finished answer: its output tokens, the seconds they streamed for, and the wait for the first. One
+	 * that came in one piece has no rate and no seconds; one that streamed nothing leaves this empty.
+	 */
+	last:
+		| {
+				tokensPerSecond: number | undefined;
+				outputTokens: number;
+				seconds: number | undefined;
+				firstTokenMs: number;
+		  }
+		| undefined;
 }
 
 /** A background task of the codemode kernel. */

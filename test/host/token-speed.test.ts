@@ -36,6 +36,7 @@ test("an answer's tokens per second are its own stream's, without the time its t
 		assert.equal(live, undefined, "nothing streams after the run");
 		assert.ok(last, "the last answer was measured");
 		assert.equal(last.outputTokens, output);
+		assert.ok(last.seconds !== undefined, "it streamed long enough for a rate");
 		assert.equal(last.tokensPerSecond, output / last.seconds);
 		// The run also held the tool's whole second, which is none of the answer's.
 		assert.ok(
@@ -73,12 +74,44 @@ test("a stopped answer's speed is what it streamed, not what its usage says", as
 		const [written] = answer.message.content;
 		assert.ok(written.type === "text");
 		const { last } = state.speed;
-		assert.ok(last, "the stopped answer was measured");
+		assert.ok(last?.seconds !== undefined, "the stopped answer was measured");
 		// The scripted model's usage is the whole reply's, however little of it was written.
 		assert.ok(last.outputTokens < answer.message.usage.output, `${last.outputTokens} tokens of a stopped answer`);
 		const words = written.text.match(/\w+/g)?.length ?? 0;
 		assert.ok(last.outputTokens >= words, `${last.outputTokens} tokens for ${words} words`);
 		assert.equal(last.tokensPerSecond, last.outputTokens / last.seconds);
+	} finally {
+		await host.stop();
+	}
+});
+
+test("an answer without a rate doesn't leave the figures of the one before it", async () => {
+	const host = await startHost({
+		tokensPerSecond: 100,
+		// The second comes in one piece, the third streams nothing.
+		replies: [
+			says(ANSWER.slice(0, 200)),
+			says("Hi."),
+			{ content: [], stopReason: "error", errorMessage: "Refused." },
+		],
+	});
+	const speedAfter = async (text: string) => {
+		await host.request("session.prompt", { text });
+		await host.agent("agent_settled");
+		return (await host.request("session.snapshot", {})).state.speed;
+	};
+	try {
+		const long = await speedAfter("Why is the build slow?");
+		assert.ok(long.last?.tokensPerSecond, "the long answer was measured");
+
+		const { live, last } = await speedAfter("Say hi.");
+		assert.equal(live, undefined);
+		assert.ok(last, "the short answer has figures of its own");
+		assert.equal(last.tokensPerSecond, undefined);
+		assert.equal(last.seconds, undefined);
+		assert.ok(last.outputTokens > 0 && last.outputTokens < 5, `${last.outputTokens} tokens for "Hi."`);
+
+		assert.deepEqual(await speedAfter("And now?"), { live: undefined, last: undefined });
 	} finally {
 		await host.stop();
 	}
