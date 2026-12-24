@@ -60,6 +60,11 @@
 	gap: var(--semantic-dimension-space-gap-small);
 }
 
+/* The pane's inset is the line's: none of its own. */
+.words [data-error-line] {
+	padding-inline: 0;
+}
+
 .quiet {
 	color: var(--semantic-color-text-secondary);
 }
