@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { CallInterrupted } from "./server.ts";
 import { connect } from "./socket.ts";
 
 test("a call before the first connection waits for it; one while the connection is down fails at once", async (t) => {
@@ -33,8 +34,10 @@ test("a call before the first connection waits for it; one while the connection 
 	socket.readyState = 3;
 	socket.onclose();
 	await assert.rejects(early, /connection to Pi was lost/);
+	await assert.rejects(early, CallInterrupted, "it went out: the server may have run it");
 	const prompt = server.call("session.prompt", { session: "s", text: "typed while offline" });
 	await assert.rejects(prompt, /connection to Pi was lost/);
+	await assert.rejects(prompt, (error) => !(error instanceof CallInterrupted), "it never went out");
 	// Nothing waits to go out when the server is back.
 	t.mock.timers.tick(500);
 	const [, next] = sockets as [FakeSocket, FakeSocket];

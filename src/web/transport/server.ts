@@ -3,6 +3,9 @@
 import { createContext, use } from "react";
 import type { Events, Methods } from "../../protocol/methods.ts";
 
+/** What a call rejects with when the connection dropped before its answer: the server may have run it, or run it still. */
+export class CallInterrupted extends Error {}
+
 /** The page's connection to the server: typed calls, and events by name. */
 export interface Server {
 	call<M extends keyof Methods>(method: M, params: Methods[M]["params"]): Promise<Methods[M]["result"]>;

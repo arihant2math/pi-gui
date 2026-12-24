@@ -72,6 +72,7 @@ export const messages = {
 	commandFailed: (name: string, why: string) => `/${name} didn't work: ${sentence(why)}`,
 	bashRunning: "A command is already running.",
 	bashFailed: (why: string) => `Couldn't run the command. ${sentence(why)}`,
+	bashUnsure: (why: string) => `${sentence(why)} The command may not have run.`,
 	modelRefused: (name: string, why: string) => `${name} wasn't chosen. ${sentence(why)}`,
 	levelRefused: (level: ThinkingLevel, why: string) =>
 		`Thinking level ${LEVELS[level].toLowerCase()} wasn't set. ${sentence(why)}`,

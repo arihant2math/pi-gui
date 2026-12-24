@@ -8,7 +8,7 @@
 import type { Events, Methods } from "../../protocol/methods.ts";
 import type { ClientMessage, ServerMessage } from "../../protocol/wire.ts";
 import { messages } from "./messages.ts";
-import type { Server } from "./server.ts";
+import { CallInterrupted, type Server } from "./server.ts";
 
 /**
  * Whether the page reaches its server: connecting for the first time, connected, waiting to try again, or refused by
@@ -76,7 +76,7 @@ export function connect(url: string): Connection {
 			for (const [id, call] of waiting) {
 				if (kept.has(id)) continue;
 				waiting.delete(id);
-				call.reject(new Error(messages.connectionLost));
+				call.reject(new CallInterrupted(messages.connectionLost));
 			}
 			// A refusal already told stays told while the tries go on: a sign-in from another tab ends it.
 			if (state !== "refused") setState("waiting");

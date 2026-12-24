@@ -25,7 +25,7 @@ import { errorText } from "../../notices/notices.ts";
 import { offerText, signInOffer } from "../../settings/providers/auth-errors.ts";
 import { useSignInLink } from "../../settings/providers/wanted.ts";
 import { useModels } from "../../stores/models.ts";
-import { useServer } from "../../transport/server.ts";
+import { CallInterrupted, useServer } from "../../transport/server.ts";
 import { type ComposerHandle, useConversationPlace } from "../conversation-place.ts";
 import type { ConversationState } from "../model/state.ts";
 import { sentTexts } from "../model/summary.ts";
@@ -152,7 +152,11 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 							command: sending.command,
 							excludeFromContext: sending.excludeFromContext,
 						})
-						.catch(fail(messages.bashFailed))
+						.catch((error) => {
+							if (!(error instanceof CallInterrupted)) return fail(messages.bashFailed)(error);
+							// The answer comes only as the command ends: one that has started goes on without the connection.
+							if (!latest.current.props.state.session.activity.bash) fail(messages.bashUnsure)(error);
+						})
 						.finally(() => {
 							ownBash.current = false;
 						});
