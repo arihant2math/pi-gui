@@ -1,6 +1,7 @@
 // From Pi Roam's plugins/transcript/list/plain-list.tsx, with its helpers beside it (edges, gesture, glide, keep-row,
 // row-index, rows-above). Changed: the imports; the nearness of gap rows, which this transcript has none of, is gone;
-// `pin` remembers the end it finds the list at; a position the browser reset is put back (see `onScroll`); and a
+// `pin` remembers the end it finds the list at; the page can send the list to its end (`handle`), and the scroller
+// doesn't turn under the glide there (see `turn`); a position the browser reset is put back (see `onScroll`); and a
 // press that opens a part of a row holds the list in place while it opens (see `attach`); `Reveal` is exported. Its notes on the chrome's Back (`data-restoring`, `data-scroll-wanted`) describe attributes nothing sets here yet:
 // without them the list follows its end and the reader.
 //
@@ -35,7 +36,18 @@
 
 import { ArrowDownwardIcon } from "@earendil-works/elanor-icons-react/arrow-downward";
 import { IconButton } from "@earendil-works/elanor-react";
-import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+	memo,
+	type ReactNode,
+	type Ref,
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { flushSync } from "react-dom";
 import column from "../column.module.css";
 import { endTop, fromEnd, reversed, startTop } from "./edges.ts";
@@ -80,6 +92,12 @@ type Visit = { readonly entry: number; readonly resume: boolean; isPlaced(): boo
 /** What the list draws and reports. */
 export type Reveal = { readonly visit: Visit; readonly key: string | undefined };
 
+/** What the page asks of the list. */
+export type ListHandle = {
+	/** Goes to the end and follows it from there, as a press of the to-end button does. */
+	toEnd(): void;
+};
+
 export type PlainListProps<R extends { readonly key: string }> = {
 	readonly rows: readonly R[];
 	/** Draws a row (memoized by the row: an unchanged row is the same object). */
@@ -107,6 +125,7 @@ export type PlainListProps<R extends { readonly key: string }> = {
 	readonly toEndLabel: string;
 	/** The element the list scrolls (for observers that need it as their root). */
 	readonly scrollerRef?: (element: HTMLDivElement | null) => void;
+	readonly handle?: Ref<ListHandle> | undefined;
 };
 
 /**
@@ -475,7 +494,8 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 	const turn = useCallback(() => {
 		const element = scroller.current;
 		const s = state.current;
-		if (element === null || !s.fallback || s.hidden || gestured()) return;
+		// A glide's start is a position from the edge it began on: the scroller turns once it arrived.
+		if (element === null || !s.fallback || s.hidden || gestured() || s.owner.kind === "glide") return;
 		const onEnd = !latest.current.growing;
 		if (reversed(element) === onEnd) return;
 		const fromTop = element.scrollTop - startTop(element);
@@ -775,6 +795,7 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 		if (visit !== undefined && !visit.isPlaced()) visit.placed();
 		const glide = glideToEnd(element, write, () => {
 			own(END);
+			turn();
 			pin();
 			check();
 			const stay =
@@ -784,6 +805,7 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 		});
 		own({ kind: "glide", glide });
 	};
+	useImperativeHandle(props.handle, () => ({ toEnd: goToEnd }));
 
 	// A to-end button fading out with the focus hands it to the list, so the focus isn't lost to the page.
 	useEffect(() => {

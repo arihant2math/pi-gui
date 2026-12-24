@@ -58,6 +58,8 @@ export interface SessionComposerProps {
 	conversation: ConversationId;
 	/** Changes with every event. */
 	state: ConversationState;
+	/** A message or a `!` command is being sent: it and its answer come at the transcript's end. */
+	onSend(): void;
 	/** What the empty field says, where the conversation has words of its own for it. */
 	placeholder?: string;
 	ref?: Ref<ComposerHandle>;
@@ -146,6 +148,8 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 			draft.write(NOTHING);
 			setFailure(undefined);
 			if (text !== "") setSentHere((before) => [...before, text]);
+			// A built-in command puts no message in the conversation: the reader stays where they are.
+			if (sending.kind !== "command") props.onSend();
 			switch (sending.kind) {
 				case "command":
 					// Its rejection, or what it throws at once, shows above the field.

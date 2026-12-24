@@ -1,4 +1,5 @@
-// The conversation pane: the transcript over the composer, the whole of it a drop zone for pictures.
+// The conversation pane: the transcript over the composer, the whole of it a drop zone for pictures. A send in
+// the composer takes the transcript to its end.
 
 import { type ReactNode, useMemo, useRef } from "react";
 import type { ConversationId } from "../../protocol/session.ts";
@@ -10,6 +11,7 @@ import { conversationHandlers } from "./handlers.ts";
 import type { ConversationState } from "./model/state.ts";
 import { AttachDrop } from "./transcript/attach-drop.tsx";
 import { TranscriptDock } from "./transcript/dock.tsx";
+import type { ListHandle } from "./transcript/list/plain-list.tsx";
 import { messages } from "./transcript/messages.ts";
 import { PictureViewer } from "./transcript/pictures.tsx";
 import { Transcript } from "./transcript/transcript.tsx";
@@ -31,6 +33,7 @@ export function ConversationView(props: ConversationViewProps): ReactNode {
 
 function View({ session, conversation, state, placeholder }: ConversationViewProps) {
 	const composer = useRef<ComposerHandle>(null);
+	const list = useRef<ListHandle>(null);
 	const emptyEscape = useRef<(() => void) | null>(null);
 	const { cwd } = state;
 	const place = useMemo<ConversationPlace>(
@@ -42,7 +45,7 @@ function View({ session, conversation, state, placeholder }: ConversationViewPro
 			<PictureViewer>
 				<AttachDrop to={composer}>
 					<section className={styles.view} aria-label={messages.conversation}>
-						<Transcript state={state} />
+						<Transcript state={state} list={list} />
 						<TranscriptDock>
 							{conversation === "main" ? <SubagentsBar session={session} state={state.session} /> : null}
 							<SessionComposer
@@ -50,6 +53,7 @@ function View({ session, conversation, state, placeholder }: ConversationViewPro
 								session={session}
 								conversation={conversation}
 								state={state}
+								onSend={() => list.current?.toEnd()}
 								placeholder={placeholder}
 							/>
 						</TranscriptDock>

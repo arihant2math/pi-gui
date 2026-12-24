@@ -2,7 +2,7 @@
 // event; the cache keeps each unchanged row the same object, so only the rows that changed render. Over the list, while
 // it is open, Find in conversation's bar.
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useConversationPlace } from "../conversation-place.ts";
 import { KeptValues } from "../model/kept.ts";
 import { conversationRows, type Row } from "../model/rows.ts";
@@ -11,7 +11,7 @@ import { publishShown, unpublishShown } from "../steps/shown.ts";
 import { useDetail } from "./detail.ts";
 import { FindBar } from "./find/find-bar.tsx";
 import { useFind } from "./find/use-find.ts";
-import { PlainList } from "./list/plain-list.tsx";
+import { type ListHandle, PlainList } from "./list/plain-list.tsx";
 import { messages } from "./messages.ts";
 import { useNoticeChoice } from "./notice-choice.ts";
 import { openedTexts, Reveals } from "./reveals.ts";
@@ -25,7 +25,8 @@ const notCommitted = () => false;
 const nothing = () => {};
 
 /** The transcript of `state`. */
-export function Transcript({ state }: { readonly state: ConversationState }) {
+export function Transcript(props: { readonly state: ConversationState; readonly list?: Ref<ListHandle> }) {
+	const { state } = props;
 	const { session, conversation, cwd } = useConversationPlace();
 	const detail = useDetail();
 	const [kept] = useState(() => new KeptValues());
@@ -62,6 +63,7 @@ export function Transcript({ state }: { readonly state: ConversationState }) {
 					onEarlier={nothing}
 					reveal={find.reveal}
 					scrollerRef={setScroller}
+					handle={props.list}
 					toEndLabel={messages.toEnd}
 				/>
 				{find.bar === undefined ? null : <FindBar {...find.bar} />}
