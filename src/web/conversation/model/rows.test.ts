@@ -267,6 +267,29 @@ test("markers: a compaction where it happened, a changed model, a stop; a retrie
 	assert.deepEqual(rows.at(-1), { kind: "failed", key: "fail:7", reason: "error", message: "no key" });
 });
 
+test("a model or level changed while a call runs stands after its run, which goes on until the call is over", () => {
+	const entries = chain(
+		{ type: "model_change", provider: "a", modelId: "one" },
+		{ type: "thinking_level_change", thinkingLevel: "high" },
+		user(1, "go"),
+		assistant(2, [call("c1", "bash"), call("c2", "bash")]),
+		toolResult(3, "c1", "one"),
+		{ type: "model_change", provider: "a", modelId: "two" },
+		{ type: "thinking_level_change", thinkingLevel: "low" },
+		toolResult(9, "c2", "two"),
+		assistant(10, [call("c3", "bash")]),
+	);
+	const activity = { ...restingState().activity, running: true };
+	const shapeUpTo = (count: number) =>
+		shape(
+			rowsOf(createConversation(snapshotOf(entries.slice(0, count), { state: { ...restingState(), activity } }))),
+		);
+	const markers = ["marker(model)", "marker(thinking)"];
+	assert.deepEqual(shapeUpTo(7), ["edge", "user(go)", "run(c1 c2)*", ...markers]);
+	assert.deepEqual(shapeUpTo(8), ["edge", "user(go)", "run(c1 c2)", ...markers, "run()*"]);
+	assert.deepEqual(shapeUpTo(9), ["edge", "user(go)", "run(c1 c2)", ...markers, "run(c3)*"]);
+});
+
 test("the live tail: a compaction, a retry in place of its failure, queued messages", () => {
 	const snapshot = snapshotOf(
 		chain(user(1, "go"), assistant(2, [], { stopReason: "error", errorMessage: "overloaded" })),

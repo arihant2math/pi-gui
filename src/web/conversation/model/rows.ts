@@ -276,6 +276,10 @@ class Pass {
 		this.#push("edge", [], (key) => ({ kind: "edge", key }));
 		for (const [index, entry] of branch.entries()) this.#entry(entry, messageAfter(branch, index));
 		if (state.streaming !== undefined) this.#assistant(state.streaming, undefined, false);
+		// A change made while calls run counts from the next answer: their run goes on, and the change stands after it.
+		const calling =
+			activity.running && this.#steps.some((step) => step.kind === "call" && step.endedAt === undefined);
+		if (calling) this.#flush(true);
 		this.#changes();
 		this.#flush(activity.running);
 		this.#extraUsage();
@@ -284,6 +288,7 @@ class Pass {
 		const last = this.#rows.findLast((row) => row.kind !== "notice")!;
 		// After these the run is over or speaks for itself: the activity flag lags them by an event.
 		const settled =
+			calling ||
 			(last.kind === "run" && last.going) ||
 			(last.kind === "answer" && (last.writing || last.final)) ||
 			last.kind === "failed" ||
