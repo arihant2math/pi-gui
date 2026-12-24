@@ -65,7 +65,7 @@ export function TabBar({
 	// A tab that comes into use out of sight (opened, or shown by a key) is scrolled into sight.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the tab in use is what moves the band
 	useEffect(() => {
-		scroller.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+		bringIntoSight(scroller.current, "[data-active]");
 	}, [inUse]);
 	const insert = <span className={styles.insert} data-pane-insert="" />;
 	return (
@@ -91,9 +91,7 @@ export function TabBar({
 					onClose={actions.onClose}
 					onShow={(pane) => {
 						// The tab in use, picked again, comes back into sight too.
-						scroller.current
-							?.querySelector(`[data-pane-tab="${CSS.escape(pane)}"]`)
-							?.scrollIntoView({ block: "nearest", inline: "nearest" });
+						bringIntoSight(scroller.current, `[data-pane-tab="${CSS.escape(pane)}"]`);
 						actions.onShow(pane);
 					}}
 					shown={inUse}
@@ -168,6 +166,18 @@ function Tab({
 
 /** The middle mouse button. */
 const MIDDLE = 1;
+
+/**
+ * Scrolls the tab `selector` names into sight, clear of the fade at each edge (a bit of the next tab shows there). In a
+ * band too narrow for that, the tab stands in the middle; one as wide as the band or wider goes to its edge.
+ */
+function bringIntoSight(scroller: HTMLElement | null, selector: string): void {
+	const tab = scroller?.querySelector<HTMLElement>(selector);
+	if (!scroller || !tab) return;
+	const room = (scroller.clientWidth - tab.offsetWidth) / 2;
+	tab.style.scrollMarginInline = `clamp(0px, ${room}px, var(--semantic-dimension-size-scroll-area-fade))`;
+	tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
 
 /**
  * Marks on `scroller` the edges where a tab is cut (`data-cut`: `left`, `right` or both),
