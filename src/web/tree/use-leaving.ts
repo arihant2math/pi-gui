@@ -28,7 +28,8 @@ export type Aside =
 
 /** The steps of selecting an entry. */
 export interface LeavingSteps {
-	readonly aside: Aside | undefined;
+	/** The move under way, if any, then the question or the note: at most one of each. */
+	readonly asides: readonly Aside[];
 	/** Selects `entry`: moves there, or asks first. */
 	select(entry: SessionEntry): void;
 	/** The answer to the question. */
@@ -47,36 +48,51 @@ export interface LeavingSteps {
 export function useLeaving(session: string, into: "offer" | "insert"): LeavingSteps {
 	const narrow = useNarrowViewport();
 	const open = useOpenSessions();
-	const [aside, setAside] = useState<Aside>();
+	const [asides, setAsides] = useState<readonly Aside[]>([]);
 	const leafNow = useCallback(() => open.read(session)?.conversations.get("main")?.leafId, [open, session]);
+	// A question or a note takes the place of the last one; a move's line stays until the move ends.
+	const show = useCallback(
+		(...next: readonly Aside[]) => setAsides((now) => [...now.filter(({ kind }) => kind === "moving"), ...next]),
+		[],
+	);
 	const say = useCallback(
 		(entryId: string, text: string, failed = false) =>
-			setAside({ kind: "note", entryId, text, failed, leafId: leafNow() }),
-		[leafNow],
+			show({ kind: "note", entryId, text, failed, leafId: leafNow() }),
+		[show, leafNow],
 	);
-	const clearNote = useCallback(() => setAside((now) => (now?.kind === "note" ? undefined : now)), []);
+	const clearNote = useCallback(
+		() =>
+			setAsides((now) =>
+				now.some(({ kind }) => kind === "note") ? now.filter(({ kind }) => kind !== "note") : now,
+			),
+		[],
+	);
+	const moving = asides.find((aside) => aside.kind === "moving");
+	const question = asides.find((aside) => aside.kind === "question");
+	const note = asides.find((aside) => aside.kind === "note");
 	// Read as whether the note is past, not as the leaf: every sent message has these steps, and none of them is to
 	// render for each entry the agent writes.
-	const past = useSyncExternalStore(open.subscribe, () => aside?.kind === "note" && aside.leafId !== leafNow());
-	if (past) setAside(undefined);
+	const past = useSyncExternalStore(open.subscribe, () => note !== undefined && note.leafId !== leafNow());
+	if (past) clearNote();
 	const move = useCallback(
 		async (entryId: string, leaving: Leaving) => {
 			const hold = holdOf(session);
 			if (hold === undefined) return;
-			setAside({ kind: "moving", entryId, summarizing: leaving.summarize });
+			setAsides([{ kind: "moving", entryId, summarizing: leaving.summarize }]);
 			try {
 				const moved = await navigate(hold, entryId, leaving, into);
+				setAsides([]);
 				if (moved.kind === "stopped") say(entryId, messages.summaryCancelled);
 				else if (moved.kind === "refused") say(entryId, messages.navigationRefused);
 				// On a phone the row is about to be hidden, and a line under it with it.
 				else if (moved.offered === false && !narrow) say(entryId, messages.draftKept);
-				else setAside(undefined);
 				if (moved.kind === "moved" && narrow) {
 					const { kind, target } = viewOf(CONVERSATION);
 					hold.panes.open(kind, target);
 					if (moved.offered === false) notify("info", messages.draftKept);
 				}
 			} catch (error) {
+				setAsides([]);
 				say(entryId, errorText(error), true);
 			}
 		},
@@ -93,30 +109,30 @@ export function useLeaving(session: string, into: "offer" | "insert"): LeavingSt
 			if (isHere(tree, entry, state.leafId)) return say(entry.id, messages.alreadyHere);
 			// pi refuses to move while it compacts or writes a branch's summary.
 			if (compacting !== undefined) return say(entry.id, messages.busyCompacting);
-			if (summarizingBranch) return say(entry.id, messages.busySummarizing);
+			if (summarizingBranch || moving?.summarizing) return say(entry.id, messages.busySummarizing);
 			const left = leftBehind(tree, state.leafId, landingOf(entry));
 			// Nothing left behind, nothing to summarize: pi's answer would change nothing.
-			if (left > 0 && !hold.settings().skipPrompt) setAside({ kind: "question", entryId: entry.id });
+			if (left > 0 && !hold.settings().skipPrompt) show({ kind: "question", entryId: entry.id });
 			else void move(entry.id, { summarize: false });
 		},
-		[session, say, move],
+		[session, moving, show, say, move],
 	);
 	const answer = useCallback(
 		(leaving: Leaving) => {
-			if (aside?.kind === "question") void move(aside.entryId, leaving);
+			if (question !== undefined) void move(question.entryId, leaving);
 		},
-		[aside, move],
+		[question, move],
 	);
-	const dismiss = useCallback(() => setAside((now) => (now?.kind === "moving" ? now : undefined)), []);
+	const dismiss = useCallback(() => show(), [show]);
 	const stopSummary = useCallback(() => {
 		const hold = holdOf(session);
-		if (hold === undefined || aside?.kind !== "moving") return;
+		if (hold === undefined || moving === undefined) return;
 		hold.server
 			.call("session.abortWork", { session, what: "branchSummary" })
-			.catch((error: unknown) => say(aside.entryId, errorText(error), true));
-	}, [session, aside, say]);
+			.catch((error: unknown) => say(moving.entryId, errorText(error), true));
+	}, [session, moving, say]);
 	return useMemo(
-		() => ({ aside, select, answer, dismiss, clearNote, stopSummary, say }),
-		[aside, select, answer, dismiss, clearNote, stopSummary, say],
+		() => ({ asides, select, answer, dismiss, clearNote, stopSummary, say }),
+		[asides, select, answer, dismiss, clearNote, stopSummary, say],
 	);
 }

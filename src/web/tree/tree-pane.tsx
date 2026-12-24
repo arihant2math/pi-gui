@@ -368,7 +368,11 @@ const Tree = memo(function Tree(props: {
 		openMenu({ id, anchor: { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) } });
 	};
 
-	const aside = steps.aside;
+	const asidesOf = (id: string) => {
+		const asides = steps.asides.filter((aside) => aside.entryId === id);
+		if (asides.length === 0) return undefined;
+		return asides.map((aside) => <LeaveAside aside={aside} key={aside.kind} onClose={focusList} steps={steps} />);
+	};
 	const menuNode = menu === undefined ? undefined : tree.byId.get(menu.id);
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: only told which control inside has the focus.
@@ -408,11 +412,7 @@ const Tree = memo(function Tree(props: {
 				{rows.rows.map((row) => (
 					<TreeRowView
 						acts={acts}
-						aside={
-							aside?.entryId === row.id ? (
-								<LeaveAside aside={aside} onClose={focusList} steps={steps} />
-							) : undefined
-						}
+						aside={asidesOf(row.id)}
 						cursor={row.id === cursor}
 						cwd={cwd}
 						key={row.id}

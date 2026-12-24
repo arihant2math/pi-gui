@@ -21,7 +21,7 @@ defineMessageActions(function useTreeActions(row) {
 	const [forking, setForking] = useState(false);
 	if (conversation !== "main") return undefined;
 	const id = row.entryId;
-	const busy = forking || steps.aside?.kind === "moving";
+	const busy = forking || steps.asides.some((aside) => aside.kind === "moving");
 	const edit = () => {
 		const entry = holdOf(session)
 			?.state()
@@ -52,13 +52,15 @@ defineMessageActions(function useTreeActions(row) {
 			onPress: fork,
 		});
 	}
-	const { aside } = steps;
+	const { asides } = steps;
 	return {
 		actions,
 		below:
-			aside === undefined ? null : (
+			asides.length === 0 ? null : (
 				<div className={styles.below} data-message-aside="">
-					<LeaveAside aside={aside} steps={steps} />
+					{asides.map((aside) => (
+						<LeaveAside aside={aside} key={aside.kind} steps={steps} />
+					))}
 				</div>
 			),
 	};
