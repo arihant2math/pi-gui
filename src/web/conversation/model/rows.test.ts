@@ -2,7 +2,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SessionEntry, SessionSnapshot } from "../../../protocol/session.ts";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
+import type { ModelRef, SessionEntry, SessionSnapshot, SessionState } from "../../../protocol/session.ts";
 import { applyEvent } from "./events.ts";
 import { KeptValues } from "./kept.ts";
 import { type Call, conversationRows, type Detail, type Row } from "./rows.ts";
@@ -273,12 +274,12 @@ test("a model or level changed while a call runs stands after its run, which goe
 		{ type: "model_change", provider: "a", modelId: "one" },
 		{ type: "thinking_level_change", thinkingLevel: "high" },
 		user(1, "go"),
-		assistant(2, [call("c1", "bash"), call("c2", "bash")]),
+		assistant(2, [call("c1", "bash"), call("c2", "bash")], by("one")),
 		toolResult(3, "c1", "one"),
 		{ type: "model_change", provider: "a", modelId: "two" },
 		{ type: "thinking_level_change", thinkingLevel: "low" },
 		toolResult(9, "c2", "two"),
-		assistant(10, [call("c3", "bash")]),
+		assistant(10, [call("c3", "bash")], by("two")),
 	);
 	const activity = { ...restingState().activity, running: true };
 	const shapeUpTo = (count: number) =>
@@ -289,6 +290,86 @@ test("a model or level changed while a call runs stands after its run, which goe
 	assert.deepEqual(shapeUpTo(7), ["edge", "user(go)", "run(c1 c2)*", ...markers]);
 	assert.deepEqual(shapeUpTo(8), ["edge", "user(go)", "run(c1 c2)", ...markers, "run()*"]);
 	assert.deepEqual(shapeUpTo(9), ["edge", "user(go)", "run(c1 c2)", ...markers, "run(c3)*"]);
+});
+
+/** Rows in short, a model's marker with the model. */
+function models(entries: SessionEntry[], patch: Partial<SessionState> = {}, streaming?: AssistantMessage): string[] {
+	const snapshot = snapshotOf(entries, { streaming });
+	const rows = rowsOf(createConversation({ ...snapshot, state: { ...snapshot.state, ...patch } }));
+	return shape(rows).map((said, index) => {
+		const row = rows[index];
+		return row?.kind === "marker" && row.marker.type === "model" ? `model(${row.marker.modelId})` : said;
+	});
+}
+
+const named = (id: string): ModelRef => ({
+	provider: "a",
+	id,
+	name: id,
+	reasoning: true,
+	images: true,
+	contextWindow: 1,
+});
+const by = (model: string) => ({ provider: "a", model });
+const change = (modelId: string) => ({ type: "model_change" as const, provider: "a", modelId });
+
+test("a changed model: after a move in the tree the answers tell which it is, then the session", () => {
+	const left = chain(
+		change("one"),
+		user(1, "go"),
+		assistant(2, [text("A")], by("one")),
+		change("two"),
+		user(3, "on"),
+		assistant(4, [text("B")], by("two")),
+		change("one"),
+		user(5, "more"),
+		assistant(6, [text("C")], by("one")),
+	);
+	// Back to before "on", whose branch ends in the change to "two", with "one" chosen since.
+	const back = (...items: Parameters<typeof chain>) => [
+		...left,
+		...chain(...items).map((entry, index) => ({
+			...entry,
+			id: `b${index + 1}`,
+			parentId: index === 0 ? "e4" : `b${index}`,
+		})),
+	];
+	const start = ["edge", "user(go)", "answer(A)"];
+	const at = createConversation(snapshotOf(left, { leafId: "e4" }));
+	const landed = rowsOf({ ...at, session: { ...at.session, model: named("one") } });
+	assert.deepEqual(shape(landed), start);
+	assert.deepEqual(models(back(user(7, "again")), { model: named("one") }), [...start, "user(again)"]);
+	const answered = [user(7, "again"), assistant(8, [text("D")], by("one"))];
+	assert.deepEqual(models(back(...answered), { model: named("one") }), [...start, "user(again)", "answer(D)"]);
+	// A real switch to "two" shows, and so does "two" where no entry on the branch says it.
+	const switched = [...start, "user(again)", "answer(D)", "model(two)"];
+	assert.deepEqual(models(back(...answered, change("two")), { model: named("two") }), switched);
+	assert.deepEqual(models(back(...answered), { model: named("two") }), switched);
+	assert.deepEqual(models(back(...answered, user(9, "last"), assistant(10, [text("E")], by("two")))), [
+		...switched,
+		"user(last)",
+		"answer(E)",
+	]);
+});
+
+test("a model picked while an answer is written: its marker comes after that answer", () => {
+	const entries = chain(change("one"), user(1, "go"), change("two"));
+	const answer = assistant(2, [text("A")], by("one"));
+	const patch = { model: named("two") };
+	assert.deepEqual(models(entries, patch, answer), ["edge", "user(go)", "answer(A)"]);
+	assert.deepEqual(models(chain(change("one"), user(1, "go"), change("two"), answer), patch), [
+		"edge",
+		"user(go)",
+		"answer(A)",
+		"model(two)",
+	]);
+	// Another one picked before "two" ever answered: "two" was never in force.
+	const unused = chain(change("one"), user(1, "go"), change("two"), answer);
+	assert.deepEqual(models(unused, { model: named("one") }), ["edge", "user(go)", "answer(A)"]);
+	assert.deepEqual(
+		models(chain(change("one"), user(1, "go"), change("two"), answer, change("three")), { model: named("three") }),
+		["edge", "user(go)", "answer(A)", "model(three)"],
+	);
 });
 
 test("the live tail: a compaction, a retry in place of its failure, queued messages", () => {

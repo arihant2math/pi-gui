@@ -195,6 +195,16 @@ function messageAfter(branch: readonly SessionEntry[], index: number): SessionEn
 	return undefined;
 }
 
+/** A model by its two names. */
+interface ModelName {
+	readonly provider: string;
+	readonly modelId: string;
+}
+
+function sameModel(a: ModelName | undefined, b: ModelName | undefined): boolean {
+	return a?.provider === b?.provider && a?.modelId === b?.modelId;
+}
+
 /** The id of the thought of the answer that began at `at`: the same while it is written and once it is an entry. */
 export function thoughtId(at: number): string {
 	return `t:${at}`;
@@ -235,7 +245,10 @@ class Pass {
 	#misses: ReturnType<typeof cacheMisses> | undefined;
 	/** What the answer before left out of its request, as its provider counted: a higher count is a new loss. */
 	#dropped: Extract<Notice, { type: "reasoningDropped" }> | undefined;
-	#model: string | undefined;
+	/** The branch's answers in order, the one being written last, and how many of them stand above. */
+	readonly #answers: AssistantMessage[] = [];
+	#answered = 0;
+	#model: ModelName | undefined;
 	#level: string | undefined;
 	#modelChange: Extract<SessionEntry, { type: "model_change" }> | undefined;
 	#levelChange: Extract<SessionEntry, { type: "thinking_level_change" }> | undefined;
@@ -257,10 +270,11 @@ class Pass {
 		const { activity, queue, ui } = state.session;
 		const branch = branchOf(state.entries, state.leafId);
 		for (const entry of branch) {
-			if (entry.type === "message" && entry.message.role === "toolResult") {
-				this.#results.set(entry.message.toolCallId, entry.message);
-			}
+			if (entry.type !== "message") continue;
+			if (entry.message.role === "toolResult") this.#results.set(entry.message.toolCallId, entry.message);
+			else if (entry.message.role === "assistant") this.#answers.push(entry.message);
 		}
+		if (state.streaming !== undefined) this.#answers.push(state.streaming);
 		for (const run of state.runs.values()) {
 			if (run.parent === undefined) continue;
 			const siblings = this.#nested.get(run.parent);
@@ -284,7 +298,8 @@ class Pass {
 		const calling =
 			activity.running && this.#steps.some((step) => step.kind === "call" && step.endedAt === undefined);
 		if (calling) this.#flush(true);
-		this.#changes();
+		// So does one made while an answer is written, once that answer is an entry.
+		if (state.streaming === undefined) this.#changes();
 		this.#flush(activity.running);
 		this.#extraUsage();
 
@@ -423,7 +438,7 @@ class Pass {
 				break;
 			case "model_change":
 				if (this.#spoken) this.#modelChange = entry;
-				else this.#model = `${entry.provider}/${entry.modelId}`;
+				else this.#model = entry;
 				break;
 			case "thinking_level_change":
 				if (this.#spoken) this.#levelChange = entry;
@@ -522,6 +537,7 @@ class Pass {
 	#assistant(message: AssistantMessage, endedAt: number | undefined, retried: boolean): void {
 		const writing = endedAt === undefined;
 		this.#changes();
+		this.#answered++;
 		this.#spoken = true;
 		const at = message.timestamp;
 		const { text, thinking } = answerOf(message);
@@ -643,20 +659,24 @@ class Pass {
 		}));
 	}
 
-	/** Shows a model or thinking level the person changed to since the last message, if it differs from the one before. */
+	/** Shows the model that goes on from here and a thinking level the person changed to, if they differ from before. */
 	#changes(): void {
-		const model = this.#modelChange;
+		const model = this.#modelFrom(this.#modelChange ?? this.#model);
 		const level = this.#levelChange;
 		this.#modelChange = undefined;
 		this.#levelChange = undefined;
-		if (model !== undefined && `${model.provider}/${model.modelId}` !== this.#model) {
-			this.#model = `${model.provider}/${model.modelId}`;
-			this.#flush(false);
-			this.#push(`m:${model.id}`, [model], (key) => ({
-				kind: "marker",
-				key,
-				marker: { type: "model", provider: model.provider, modelId: model.modelId },
-			}));
+		if (model !== undefined && !sameModel(model, this.#model)) {
+			this.#model = model;
+			if (this.#spoken) {
+				this.#flush(false);
+				const { provider, modelId } = model;
+				// Keyed by its place: it may show before pi has an entry for the change, or without one.
+				this.#push(`model:${this.#rows.at(-1)!.key}`, [provider, modelId], (key) => ({
+					kind: "marker",
+					key,
+					marker: { type: "model", provider, modelId },
+				}));
+			}
 		}
 		if (level !== undefined && level.thinkingLevel !== this.#level) {
 			this.#level = level.thinkingLevel;
@@ -667,6 +687,19 @@ class Pass {
 				marker: { type: "thinking", level: level.thinkingLevel },
 			}));
 		}
+	}
+
+	/**
+	 * The model that goes on from here; `recorded` is what the entries say. pi writes an entry only when a model is set:
+	 * after a move in the tree the branch may end in a change that is no longer in force, or lack the one that is, and a
+	 * change made while an answer is written stands before that answer. So the next answer tells, and after the last one
+	 * the session.
+	 */
+	#modelFrom(recorded: ModelName | undefined): ModelName | undefined {
+		const answer = this.#answers[this.#answered];
+		if (answer !== undefined) return { provider: answer.provider, modelId: answer.model };
+		const { model } = this.#state.session;
+		return model === undefined ? recorded : { provider: model.provider, modelId: model.id };
 	}
 
 	/** Says `notice` here, or once the run being collected has ended. */
