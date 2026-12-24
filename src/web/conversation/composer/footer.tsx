@@ -44,8 +44,11 @@ function useNarrowPanel(inside: RefObject<Element | null>): boolean {
 	useLayoutEffect(() => {
 		const panel = inside.current?.closest("[data-composer]");
 		if (panel == null) return;
-		const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const measure = () => setNarrow(panel.clientWidth <= NARROW_REM * rem);
+		// The rem is read each time: the page's text size changes it, and the panel's height with it.
+		const measure = () => {
+			const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+			setNarrow(panel.clientWidth <= NARROW_REM * rem);
+		};
 		measure();
 		const observer = new ResizeObserver(measure);
 		observer.observe(panel);

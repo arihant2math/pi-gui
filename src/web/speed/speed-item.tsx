@@ -12,9 +12,10 @@ import { Popover } from "../kit/overlays.ts";
 import { messages } from "./messages.ts";
 import styles from "./speed.module.css";
 
-function SpeedItem({ state, conversation }: FooterItemProps) {
-	// The side chat's answers aren't measured: no figure there.
-	return conversation === "side" ? null : <SpeedFigure speed={state.session.speed} />;
+function SpeedItem({ state, conversation, narrow }: FooterItemProps) {
+	// The side chat's answers aren't measured: no figure there. In a narrow composer the stylesheet hides the figure at
+	// once; leaving it out here takes its open popover along, which would have nothing to stand at.
+	return conversation === "side" || narrow ? null : <SpeedFigure speed={state.session.speed} />;
 }
 
 /** The figure and its popover; nothing without a live rate or a last answer. */
