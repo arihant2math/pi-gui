@@ -31,7 +31,11 @@ export function AppCommands() {
 	useCommand(OpenSettings, () => router.go(hrefOf(router.place().route, SETTINGS_START)));
 	useEffect(() => {
 		// Without pi's keys the commands keep their defaults: nothing to say to the person.
-		const read = () => server.call("global.keybindings", null).then(setPiKeys, () => {});
+		const read = () =>
+			server.call("global.keybindings", null).then(
+				({ keys }) => setPiKeys(keys),
+				() => {},
+			);
 		read();
 		return server.on("global.changed", ({ what }) => {
 			if (what === "keybindings") read();

@@ -78,14 +78,15 @@ test("a settings.json that is no JSON is reported with what is wrong, and refuse
 });
 
 test("the key bindings are pi's defaults under the person's file", async () => {
-	const bindings = await page.call("global.keybindings", null);
-	assert.deepEqual(bindings["app.model.select"], ["ctrl+m", "alt+m"]);
-	assert.deepEqual(bindings["app.thinking.cycle"], ["shift+tab"]);
+	const { keys, error } = await page.call("global.keybindings", null);
+	assert.deepEqual(keys["app.model.select"], ["ctrl+m", "alt+m"]);
+	assert.deepEqual(keys["app.thinking.cycle"], ["shift+tab"]);
+	assert.equal(error, undefined);
 });
 
 test("every page hears of a change to the key bindings' file, whichever way it was saved", async () => {
 	const file = join(server.agentDir, "keybindings.json");
-	const keys = async () => (await page.call("global.keybindings", null))["app.session.new"];
+	const keys = async () => (await page.call("global.keybindings", null)).keys["app.session.new"];
 	const heard = () => page.pushed("global.changed", ({ data }) => data.what === "keybindings");
 	const before = await keys();
 	writeFileSync(file, JSON.stringify({ "app.session.new": ["alt+y"] }));
@@ -120,6 +121,20 @@ test("opening the key bindings' file makes it where there is none, and leaves on
 	await assert.rejects(page.call("fs.open", { path: other }), /doesn't exist/);
 	assert.equal(existsSync(other), false);
 	rmSync(file);
+});
+
+test("a keybindings.json pi can't read is reported with what is wrong, over pi's defaults", async () => {
+	const file = join(server.agentDir, "keybindings.json");
+	try {
+		writeFileSync(file, '{"app.model.select":["alt+m"],}');
+		const { keys, error } = await page.call("global.keybindings", null);
+		assert.deepEqual(keys["app.model.select"], ["ctrl+l"]);
+		assert.match(error ?? "", /^Expected .* JSON at position 30/);
+		writeFileSync(file, "[]");
+		assert.equal((await page.call("global.keybindings", null)).error, "expected a JSON object");
+	} finally {
+		rmSync(file);
+	}
 });
 
 test("models and providers come from pi's catalog without a sign-in", async () => {

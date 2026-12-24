@@ -8,8 +8,11 @@ import { useServer } from "../../transport/server.ts";
 import { useSettingsFolder } from "../folder.ts";
 import type { ExtensionShortcut } from "./key-rows.ts";
 
-/** How far reading pi's keys got. */
-export type PiKeysState = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; keys: Record<string, string[]> };
+/** How far reading pi's keys got; `broken` is what is wrong with `keybindings.json` when pi couldn't read it. */
+export type PiKeysState =
+	| { kind: "loading" }
+	| { kind: "failed" }
+	| { kind: "ready"; keys: Record<string, string[]>; broken: string | undefined };
 
 /** pi's keys, followed, and `read` to read them again. */
 export function usePiKeys(): { state: PiKeysState; read: () => void } {
@@ -19,7 +22,7 @@ export function usePiKeys(): { state: PiKeysState; read: () => void } {
 	const read = useCallback(() => {
 		const mine = ++latest.current;
 		server.call("global.keybindings", null).then(
-			(keys) => mine === latest.current && setState({ kind: "ready", keys }),
+			({ keys, error }) => mine === latest.current && setState({ kind: "ready", keys, broken: error }),
 			() => mine === latest.current && setState({ kind: "failed" }),
 		);
 	}, [server]);

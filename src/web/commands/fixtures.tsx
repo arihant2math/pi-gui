@@ -28,7 +28,11 @@ function menu(id: string, page?: MenuPage, query?: string) {
 		id: `command menu/${id}`,
 		render: () => (
 			<FixtureWorld
-				answers={{ ...BASE, "sessions.list": () => fewProjects(), "global.keybindings": () => SESSION_KEYS }}
+				answers={{
+					...BASE,
+					"sessions.list": () => fewProjects(),
+					"global.keybindings": () => ({ keys: SESSION_KEYS, error: undefined }),
+				}}
 				href="/?folder=/Users/ann/code/webshop"
 			>
 				<App />

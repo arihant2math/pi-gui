@@ -18,7 +18,7 @@ defineSessionBuiltin({
 	offered: (world) => world.state()?.live === true,
 	run: async ({ server, session }) => {
 		await server.call("session.reload", { session });
-		setPiKeys(await server.call("global.keybindings", null));
+		setPiKeys((await server.call("global.keybindings", null)).keys);
 		notify("info", messages.reloaded);
 	},
 });

@@ -21,7 +21,7 @@ export const BASE: Answers = {
 		home: "/Users/ann",
 		extensions: [],
 	}),
-	"global.keybindings": () => ({}),
+	"global.keybindings": () => ({ keys: {}, error: undefined }),
 	"fs.recentFolders": () => [
 		"/Users/ann/code/webshop",
 		"/Users/ann/notes",

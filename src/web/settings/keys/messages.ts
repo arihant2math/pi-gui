@@ -6,6 +6,8 @@ export const messages = {
 	title: "Keyboard shortcuts",
 	loading: "Loading…",
 	couldntLoad: "Couldn't load the keyboard shortcuts.",
+	/** The reason follows in the words of whatever read the file. */
+	fileBroken: (why: string) => `Your own keys aren't in effect, as Pi couldn't read keybindings.json: ${why}`,
 	search: "Search commands",
 	pressKey: "Press a key…",
 	searchByKey: "Search by pressing a key",

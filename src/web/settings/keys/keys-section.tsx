@@ -1,7 +1,8 @@
 // The Keyboard shortcuts section of the settings modal (pi's `/hotkeys`, looking as Pi Roam's keys editor,
 // apps/roam/plugins/commands/keys-editor.tsx, without its editing): every command with its keys in effect as key
 // caps, by area, then the keys of the open session's extensions; searched by title or by pressing a key; and the
-// file pi keeps its keys in. A key a browser never hands to a page says so under its command.
+// file pi keeps its keys in, with what is wrong in it when pi couldn't read it. A key a browser never hands to a page
+// says so under its command.
 
 import { KeyboardIcon } from "@earendil-works/elanor-icons-react/keyboard";
 import { CopyButton } from "@earendil-works/elanor-react";
@@ -12,7 +13,7 @@ import { appleDevice, keyLabel } from "../../commands/key-events.ts";
 import { keyText } from "../../commands/key-names.ts";
 import { shortPath, useInfo } from "../../stores/info.ts";
 import { useServer } from "../../transport/server.ts";
-import { ActionRow, LoadFailed, RowHeading, RowList, RowNote, ValueRow } from "../rows.tsx";
+import { ActionRow, BrokenFile, LoadFailed, RowHeading, RowList, RowNote, ValueRow } from "../rows.tsx";
 import { defineSettingsSection } from "../sections.ts";
 import { type ExtensionShortcut, type KeyRow, type KeySearch, keyGroups, searchedGroups } from "./key-rows.ts";
 import { KeySearchField, NO_SEARCH } from "./key-search.tsx";
@@ -73,6 +74,9 @@ export function KeysView({
 	const searching = search.kind === "text" ? search.text.trim() !== "" : search.pressed !== undefined;
 	return (
 		<>
+			{state.broken === undefined || file === undefined ? null : (
+				<BrokenFile path={file.path} shown={file.short} text={messages.fileBroken(state.broken)} />
+			)}
 			<KeySearchField apple={apple} onSearch={setSearch} search={search} />
 			{shown.length === 0 ? <RowNote>{messages.noMatch}</RowNote> : null}
 			{shown.map((group) => (

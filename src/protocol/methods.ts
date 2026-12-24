@@ -387,7 +387,8 @@ export interface ServerMethods {
 	"global.loginRespond": { params: { flow: string; id: string; response: UiResponse }; result: null };
 	"global.loginCancel": { params: { flow: string }; result: null };
 	"global.logout": { params: { provider: string }; result: null };
-	"global.keybindings": { params: null; result: Record<string, string[]> };
+	/** The keys of each of pi's actions, and what is wrong with `keybindings.json` when pi couldn't read it. */
+	"global.keybindings": { params: null; result: { keys: Record<string, string[]>; error: string | undefined } };
 	"global.trust": {
 		params: { cwd: string };
 		result: {

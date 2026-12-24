@@ -1,6 +1,6 @@
 // The Keyboard shortcuts section's fixtures: pi's keys over the commands (one rebound to a key a browser keeps, one
-// unbound), the same with a session's extension keys, a file that changes while the section shows, loading, and
-// failed.
+// unbound), the same with a session's extension keys, a file that changes while the section shows, one pi couldn't
+// read, loading, and failed.
 
 import { KeyboardIcon } from "@earendil-works/elanor-icons-react/keyboard";
 import { useEffect } from "react";
@@ -44,7 +44,7 @@ function WithExtensions() {
 				{ key: "ctrl+shift+e", description: "Explain the selection" },
 				{ key: "alt+g", description: undefined },
 			]}
-			state={{ kind: "ready", keys: piKeys }}
+			state={{ kind: "ready", keys: piKeys, broken: undefined }}
 		/>
 	);
 }
@@ -61,7 +61,7 @@ function ChangesSoon({ server }: { server: FakeServer }) {
 defineFixture({
 	id: "settings/keys",
 	render: () => (
-		<FixtureWorld answers={answers(() => piKeys)} href={HREF}>
+		<FixtureWorld answers={answers(() => ({ keys: piKeys, error: undefined }))} href={HREF}>
 			<SettingsModal />
 		</FixtureWorld>
 	),
@@ -82,13 +82,31 @@ defineFixture({
 	id: "settings/keys changed",
 	render: () => {
 		let reads = 0;
-		const keys = () => (reads++ === 0 ? piKeys : { ...piKeys, "app.message.dequeue": ["alt+up"] });
+		const keys = () => ({
+			keys: reads++ === 0 ? piKeys : { ...piKeys, "app.message.dequeue": ["alt+up"] },
+			error: undefined,
+		});
 		return (
 			<FixtureWorld answers={answers(keys)} href={HREF}>
 				{(server) => <ChangesSoon server={server} />}
 			</FixtureWorld>
 		);
 	},
+});
+
+defineFixture({
+	id: "settings/keys broken file",
+	render: () => (
+		<FixtureWorld
+			answers={answers(() => ({
+				keys: {},
+				error: "Expected double-quoted property name in JSON at position 36 (line 1 column 37)",
+			}))}
+			href={HREF}
+		>
+			<SettingsModal />
+		</FixtureWorld>
+	),
 });
 
 defineFixture({
