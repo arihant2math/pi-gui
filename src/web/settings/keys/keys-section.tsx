@@ -64,8 +64,8 @@ export function KeysView({
 	const [search, setSearch] = useState<KeySearch>(NO_SEARCH);
 	const keys = state.kind === "ready" ? state.keys : undefined;
 	const groups = useMemo(
-		() => (keys === undefined ? [] : keyGroups(declaredCommands(), keys, shortcuts)),
-		[keys, shortcuts],
+		() => (keys === undefined ? [] : keyGroups(declaredCommands(), keys, shortcuts, apple)),
+		[keys, shortcuts, apple],
 	);
 	if (state.kind === "loading") return <RowNote>{messages.loading}</RowNote>;
 	if (state.kind === "failed") return <LoadFailed onRetry={onRead} text={messages.couldntLoad} />;

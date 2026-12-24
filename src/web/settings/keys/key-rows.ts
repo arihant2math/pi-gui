@@ -4,6 +4,7 @@
 // shows, by a command's title or by a key pressed.
 
 import type { Command } from "../../commands/commands.ts";
+import { isControlCopy } from "../../commands/copy-key.ts";
 import { type Pressed, stepMatches } from "../../commands/key-events.ts";
 import { type KeySteps, parseKey } from "../../commands/key-names.ts";
 import { AREAS, type Area, areaOf } from "./areas.ts";
@@ -44,16 +45,21 @@ function parsed(keys: readonly string[]): KeySteps[] {
 
 /**
  * Every row by area, the areas in their order, one without rows left out. `piKeys` is pi's key for each of its
- * actions; `shortcuts` the open session's extension keys, none without an open session.
+ * actions; `shortcuts` the open session's extension keys, none without an open session; `apple` whether this device
+ * is Apple's: elsewhere Control+C stays Copy, so it is no key of Clear message.
  */
 export function keyGroups(
 	commands: readonly Command[],
 	piKeys: Readonly<Record<string, string[]>>,
 	shortcuts: readonly ExtensionShortcut[] | undefined,
+	apple: boolean,
 ): KeyGroup[] {
 	const rows = new Map<Area, KeyRow[]>(AREAS.map((area) => [area, []]));
-	for (const { id, title, keys } of commands)
-		rows.get(areaOf(id))?.push({ id, title, keys: parsed(piKeys[id] ?? keys ?? []) });
+	for (const { id, title, keys } of commands) {
+		const bound = parsed(piKeys[id] ?? keys ?? []);
+		const works = id === "app.clear" ? bound.filter((steps) => !isControlCopy(steps, apple)) : bound;
+		rows.get(areaOf(id))?.push({ id, title, keys: works });
+	}
 	for (const { id, title, description, keys } of FIXED_KEYS)
 		rows.get("writing")?.push({ id, title, description, keys: parsed(keys) });
 	for (const { key, description } of shortcuts ?? [])

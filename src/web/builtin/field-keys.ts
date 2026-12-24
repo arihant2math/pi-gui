@@ -5,8 +5,9 @@
 
 import type { KeyboardEvent } from "react";
 import { type Command, type CommandHandler, defineCommand } from "../commands/commands.ts";
+import { isControlCopy } from "../commands/copy-key.ts";
 import { runCommand } from "../commands/key-dispatch.ts";
-import { appleDevice, isImeKey } from "../commands/key-events.ts";
+import { appleDevice, isImeKey, pressedOf, pressedStep } from "../commands/key-events.ts";
 import { conversationDraft, isKeyOf, toText } from "../conversation/index.ts";
 import { messages } from "./messages.ts";
 import { setLevel } from "./model.ts";
@@ -17,6 +18,12 @@ import { worldOf } from "./world.ts";
 const CycleThinking: Command = defineCommand({ id: "app.thinking.cycle", title: messages.cycleThinking });
 const ClearDraft: Command = defineCommand({ id: "app.clear", title: messages.clearDraft });
 const Exit: Command = defineCommand({ id: "app.exit", title: messages.exit });
+
+/** Whether `event` is Control+C where that is the browser's Copy, which it stays. */
+function isCopy(event: KeyboardEvent): boolean {
+	const apple = appleDevice();
+	return isControlCopy([pressedStep(pressedOf(event.nativeEvent), apple)], apple);
+}
 
 /**
  * For the `onKeyDown` of what holds a session's main conversation: runs the message field's key that `event` is, if
@@ -38,8 +45,7 @@ export function onFieldKey(event: KeyboardEvent, session: string): void {
 			if (next === undefined) throw new Error(messages.noThinking);
 			return setLevel(world, next);
 		});
-	} else if (isKeyOf(ClearDraft, event) && appleDevice()) {
-		// Where Control+C is the browser's Copy, it stays that.
+	} else if (isKeyOf(ClearDraft, event) && !isCopy(event)) {
 		take(ClearDraft, () => draft.write([]));
 	} else if (isKeyOf(Exit, event) && toText(draft.read()) === "") {
 		take(Exit, () => quit(worldOf(session)));
