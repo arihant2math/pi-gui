@@ -8,4 +8,5 @@ import "./mcp/section.tsx";
 import "./resources/resources.tsx";
 import "./keys/keys-section.tsx";
 import "../conversation/transcript/detail-settings.tsx";
+import "./notifications.tsx";
 import "./appearance.tsx";

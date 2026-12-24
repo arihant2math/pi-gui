@@ -2,15 +2,18 @@
 // "blocked" and "done" to its terminal; a page has its tab and the system's notifications). A session that starts
 // waiting for an answer, or ends its run, while the window is out of sight shows a system notification where the
 // person allowed them, and the tab's title carries a mark: while any session waits, and after a run ended out of
-// sight until the person is back. The first time a run ended that way and notifications were never asked about, the
-// person is offered them on return, which is the one place the page brings them up by itself.
+// sight until the person is back. A run that ends pings (kit/ping.ts), unless the app's notification sounded for it.
+// The first time a run ended that way and notifications were never asked about, the person is offered them on return,
+// which is the one place the page brings them up by itself.
 
 import { useEffect, useState } from "react";
 import type { SessionSummary } from "../../protocol/methods.ts";
 import { notificationPermission, showNotification } from "../kit/notification.ts";
+import { ping } from "../kit/ping.ts";
 import { stored } from "../kit/stored.ts";
 import { notify } from "../notices/notices.ts";
 import { useSessionIndexStore } from "../stores/session-index.ts";
+import { hasHost } from "./host-bridge.ts";
 import { messages } from "./messages.ts";
 import { hrefOf, useRouter } from "./router.ts";
 
@@ -52,16 +55,22 @@ export function useAttention(allow: () => Promise<void>): boolean {
 				const before = statuses.get(session.id);
 				statuses.set(session.id, session.status);
 				const what = attentionOf(before, session.status);
-				if (what === undefined || !away()) continue;
-				if (what !== "waiting") setMissed(true);
-				const name = (session.name ?? session.firstMessage ?? messages.newSession).replace(/\s+/g, " ").trim();
-				showNotification({
-					title: name,
-					body: messages.attention[what],
-					tag: session.id,
-					session: session.id,
-					onPress: () => router.go(hrefOf({ screen: "session", session: session.id })),
-				});
+				if (what === undefined) continue;
+				const ended = what !== "waiting";
+				let notified = false;
+				if (away()) {
+					if (ended) setMissed(true);
+					const name = (session.name ?? session.firstMessage ?? messages.newSession).replace(/\s+/g, " ").trim();
+					notified = showNotification({
+						title: name,
+						body: messages.attention[what],
+						tag: session.id,
+						session: session.id,
+						onPress: () => router.go(hrefOf({ screen: "session", session: session.id })),
+					});
+				}
+				// The app's notifications make their own sound.
+				if (ended && !(notified && hasHost)) ping();
 			}
 			setWaiting(index.sessions.some((session) => session.status === "waiting"));
 		};

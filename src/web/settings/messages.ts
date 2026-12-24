@@ -1,4 +1,4 @@
-// The words of the settings modal, its rows and the Appearance section.
+// The words of the settings modal, its rows, and the Notifications and Appearance sections.
 
 const percent = new Intl.NumberFormat(undefined, { style: "percent" });
 
@@ -9,6 +9,9 @@ export const messages = {
 	back: "Back",
 	retry: "Retry",
 	clearSearch: "Clear search",
+	notifications: "Notifications",
+	ping: "Ping when a run finishes",
+	pingMeans: "Plays a short sound as a session finishes or stops with an error.",
 	appearance: "Appearance",
 	theme: "Theme",
 	themes: { system: "System", light: "Light", dark: "Dark" },
