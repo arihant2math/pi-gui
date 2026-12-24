@@ -116,6 +116,7 @@ function KeysRow({ row, apple }: { row: KeyRow; apple: boolean }) {
 			}
 			description={kept.length === 0 ? row.description : messages.browserKeeps(kept)}
 			label={row.title}
+			wholeLabel
 		/>
 	);
 }

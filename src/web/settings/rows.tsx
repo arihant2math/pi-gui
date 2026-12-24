@@ -111,6 +111,7 @@ function Item({
 	expanded,
 	current,
 	text,
+	wholeLabel,
 	refused,
 }: {
 	Icon: ComponentType | undefined;
@@ -128,6 +129,8 @@ function Item({
 	current?: boolean;
 	/** A text row: its text takes the row, two lines of it or the whole. */
 	text?: "clamped" | "whole";
+	/** Its label wraps beside the end instead of being cut. */
+	wholeLabel?: boolean;
 	refused?: string;
 }) {
 	const narrow = useNarrowViewport();
@@ -140,6 +143,7 @@ function Item({
 		"aria-current": current === true ? ("true" as const) : undefined,
 		"data-text": text === undefined ? undefined : "",
 		"data-whole": text === "whole" ? "" : undefined,
+		"data-whole-label": wholeLabel === true ? "" : undefined,
 	};
 	const content = (
 		<>
@@ -275,11 +279,23 @@ export interface ValueRowProps {
 	onChoose?: () => void;
 	/** Makes the whole row a link ending with ›. Never with `onChoose`. */
 	href?: string;
+	/** Shows the whole label, on as many lines as it takes beside the end, never cut. Never with `Icon`. */
+	wholeLabel?: boolean;
 	Icon?: ComponentType;
 }
 
 /** A label and its value, or a control of the caller's, at the end (see the file's head). */
-export function ValueRow({ label, description, value, control, refused, onChoose, href, Icon }: ValueRowProps) {
+export function ValueRow({
+	label,
+	description,
+	value,
+	control,
+	refused,
+	onChoose,
+	href,
+	wholeLabel,
+	Icon,
+}: ValueRowProps) {
 	return (
 		<Item
 			as={href !== undefined ? "link" : onChoose === undefined ? "div" : "button"}
@@ -287,6 +303,7 @@ export function ValueRow({ label, description, value, control, refused, onChoose
 			Icon={Icon}
 			onClick={onChoose}
 			refused={refused}
+			wholeLabel={wholeLabel}
 		>
 			<Label description={description} label={label} />
 			<span className={styles.end} data-control={control === undefined ? undefined : ""}>

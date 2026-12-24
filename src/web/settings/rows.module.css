@@ -79,6 +79,11 @@
 	grid-template-columns: var(--semantic-dimension-size-icon) minmax(0, 1fr) fit-content(50%);
 }
 
+/* `wholeLabel`: the end is as wide as it is, up to 70% of the row, and the label wraps in all the rest (below). */
+.row[data-whole-label] {
+	grid-template-columns: minmax(0, 1fr) fit-content(70%);
+}
+
 /* A text row's text takes the row, the › after it. */
 .row[data-text] {
 	grid-template-columns: minmax(0, 1fr) max-content;
@@ -155,6 +160,16 @@ a.row {
 	white-space: nowrap;
 }
 
+/* `wholeLabel`: wrapped, never cut. */
+.row[data-whole-label] .label {
+	white-space: normal;
+	overflow-wrap: break-word;
+}
+
+.row[data-whole-label] > .label {
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+}
+
 /* A label with its muted line under it (a row's `description`). */
 .labelLines {
 	display: flex;
@@ -198,6 +213,11 @@ a.row {
 /* A control at the end keeps its focus ring: nothing of it is cut. */
 .end[data-control] {
 	overflow: visible;
+}
+
+/* Beside a whole label a control that wraps is never narrower than its widest part, which would run over the label. */
+.row[data-whole-label] > .end[data-control] {
+	min-inline-size: min-content;
 }
 
 /* A row's buttons as its control (a provider's, a server's sign-in): from the end, wrapping where they don't fit. */
