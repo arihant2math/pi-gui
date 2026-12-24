@@ -26,7 +26,8 @@ export interface RowActs {
 	toggleFold(id: string): void;
 	openMenu(id: string, anchor: Element): void;
 	saveLabel(id: string, label: string | undefined): void;
-	endLabel(): void;
+	/** `byKey`: the focus was in the field, and goes to the tree. */
+	endLabel(byKey: boolean): void;
 }
 
 /** What a row is given. */

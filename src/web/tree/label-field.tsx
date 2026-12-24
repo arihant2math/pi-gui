@@ -1,13 +1,16 @@
-// A label edited in place of its row's words: pi's bookmark on an entry. Enter saves it, an empty one removes it,
-// Escape leaves it as it was.
+// A label edited in place of its row's words: pi's bookmark on an entry. Enter or leaving the field saves it, an
+// empty one removes it, Escape leaves it as it was.
 
 import { Input } from "@earendil-works/elanor-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { isImeKey } from "../commands/key-events.ts";
 import { messages } from "./messages.ts";
 import styles from "./tree.module.css";
 
-/** The field of an entry's `label`; `onSave` is given the new one (`undefined` for none), `onEnd` ends the edit. */
+/**
+ * The field of an entry's `label`; `onSave` is given the new one (`undefined` for none), `onEnd` ends the edit, told
+ * whether a key did: the focus was still in the field then.
+ */
 export function LabelField({
 	label,
 	onSave,
@@ -15,28 +18,35 @@ export function LabelField({
 }: {
 	readonly label: string | undefined;
 	readonly onSave: (label: string | undefined) => void;
-	readonly onEnd: () => void;
+	readonly onEnd: (byKey: boolean) => void;
 }) {
 	const [value, setValue] = useState(label ?? "");
+	// A key's end moves the focus on, which blurs the field while it still stands: that must not save again.
+	const ended = useRef(false);
+	const end = (by: "enter" | "escape" | "blur") => {
+		if (ended.current) return;
+		ended.current = true;
+		const next = value.trim();
+		if (by !== "escape" && next !== (label ?? "")) onSave(next === "" ? undefined : next);
+		onEnd(by !== "blur");
+	};
 	return (
 		<Input
 			aria-label={messages.labelField}
 			autoFocus
 			className={styles.labelField}
 			data-tree-label-field=""
-			onBlur={onEnd}
+			onBlur={() => end("blur")}
 			onClick={(event) => event.stopPropagation()}
 			onFocus={(event) => event.currentTarget.select()}
 			onKeyDown={(event) => {
 				if (isImeKey(event.nativeEvent)) return;
 				if (event.key === "Enter") {
 					event.preventDefault();
-					const next = value.trim();
-					if (next !== (label ?? "")) onSave(next === "" ? undefined : next);
-					onEnd();
+					end("enter");
 				} else if (event.key === "Escape") {
 					event.preventDefault();
-					onEnd();
+					end("escape");
 				}
 			}}
 			onValueChange={setValue}

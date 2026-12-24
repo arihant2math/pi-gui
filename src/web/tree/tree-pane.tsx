@@ -191,9 +191,9 @@ const Tree = memo(function Tree(props: {
 					.call("session.setLabel", { session, entryId: id, label })
 					.catch((error: unknown) => latest.current.steps.say(id, messages.couldntLabel(errorText(error)), true));
 			},
-			endLabel: () => {
+			endLabel: (byKey) => {
 				setLabeling(undefined);
-				focusList();
+				if (byKey) focusList();
 			},
 		}),
 		[session, fold, openMenu, focusList, entryOf],
