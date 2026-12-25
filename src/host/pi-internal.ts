@@ -51,6 +51,11 @@ export const { defaultModelPerProvider, findInitialModel } = await load<{
 	}): Promise<{ model: Model<Api> | undefined }>;
 }>("./core/model-resolver.js", { defaultModelPerProvider: "object", findInitialModel: "function" });
 
+/** pi's reader of `models.json`: what is wrong with the file, or nothing, also where there is none. */
+export const { ModelConfig } = await load<{
+	ModelConfig: { load(path: string): Promise<{ getError(): string | undefined }> };
+}>("./core/model-config.js", { ModelConfig: "function" });
+
 /** How pi's session picker reads what was typed into its search. */
 export interface ParsedSearch {
 	tokens: { kind: "fuzzy" | "phrase"; value: string }[];

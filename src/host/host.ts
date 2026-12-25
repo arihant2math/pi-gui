@@ -42,6 +42,7 @@ import type {
 	SessionHandlers,
 	UiQuestion,
 } from "./feature.ts";
+import { updateModels } from "./find-model.ts";
 import { watchBranch } from "./git.ts";
 import { Held, type HeldMessage } from "./held.ts";
 import { ownMethods } from "./methods.ts";
@@ -539,7 +540,13 @@ export class Host implements HostContext {
 							provider === settingsManager.getDefaultProvider() && id === settingsManager.getDefaultModel(),
 					);
 				if (saved && (!session.model || session.model.provider === "unknown")) await session.setModel(saved);
-				this.patchState(readModel(session));
+				updateModels(session);
+				this.patchState({
+					...readModel(session),
+					scopedModels: readScope(session),
+					// The context's use is measured against the model's window.
+					stats: session.getSessionStats(),
+				});
 				break;
 			}
 			case "keybindings":

@@ -1,9 +1,10 @@
-// What pi is configured with that the Settings screen shows but leaves to the person to write: key bindings.
+// What pi is configured with that the Settings screen shows but leaves to the person to write: key bindings, and the
+// models of `models.json`.
 
 import { unwatchFile, watchFile } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { Keybindings } from "../host/pi-internal.ts";
+import { Keybindings, ModelConfig } from "../host/pi-internal.ts";
 import type { ServerMethods } from "../protocol/methods.ts";
 
 /**
@@ -30,7 +31,23 @@ export async function makeKeybindings(agentDir: string, path: string): Promise<v
 
 /** Call `changed` whenever the person's `keybindings.json` is written, made or removed; the result stops it. */
 export function watchKeybindings(agentDir: string, changed: () => void): () => void {
-	const file = join(agentDir, "keybindings.json");
+	return watch(join(agentDir, "keybindings.json"), changed);
+}
+
+/**
+ * Call `changed` whenever `models.json` is written, made or removed; the result stops it. Not for a file pi can't
+ * read, as one saved half-written: pi takes it for an empty one, and every open session would lose the models it is at
+ * work with.
+ */
+export function watchModels(agentDir: string, changed: () => void): () => void {
+	const file = join(agentDir, "models.json");
+	return watch(file, async () => {
+		if (!(await ModelConfig.load(file)).getError()) changed();
+	});
+}
+
+/** Call `changed` whenever `file` is written, made or removed; the result stops it. */
+function watch(file: string, changed: () => void): () => void {
 	// Looked at once a second rather than watched: the file may not be there yet, an editor may replace it, and a link
 	// to it from a folder of dotfiles changes where a watch of the agent directory sees nothing.
 	const listener = () => changed();

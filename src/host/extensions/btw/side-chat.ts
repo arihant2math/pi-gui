@@ -37,7 +37,7 @@ import type {
 import { equal } from "../../equal.ts";
 import { toStateEvent, toWireEvent, WrittenArgs } from "../../events.ts";
 import type { Conversation, EventBody, HostContext } from "../../feature.ts";
-import { findModel } from "../../find-model.ts";
+import { currentModel, findModel } from "../../find-model.ts";
 import { emptyState, statsOf } from "../../snapshot.ts";
 import { modelRef } from "../../state.ts";
 import { createChild, SIDE_PROMPT, SUMMARY_PROMPT, TOOLS } from "./child.ts";
@@ -216,7 +216,10 @@ export class SideChat {
 	private settings(): { model: Model<Api> | undefined; thinkingLevel: ThinkingLevel } {
 		const main = this.host.session;
 		// Its own model without a sign-in falls back to the main one, as in pi-btw.
-		const own = this.model && main.modelRuntime.hasConfiguredAuth(this.model.provider) ? this.model : undefined;
+		const own =
+			this.model && main.modelRuntime.hasConfiguredAuth(this.model.provider)
+				? currentModel(main, this.model)
+				: undefined;
 		return { model: own ?? main.model, thinkingLevel: this.thinkingLevel ?? main.thinkingLevel };
 	}
 
@@ -250,7 +253,7 @@ export class SideChat {
 	}
 
 	/** Tell the page what of the state changed, in the side chat's own state and in the main conversation's. */
-	private sync(): void {
+	sync(): void {
 		const next = this.read();
 		const changed = Object.fromEntries(
 			Object.entries(next).filter(([key, value]) => !equal(this.state[key as keyof SessionState], value)),
@@ -361,8 +364,7 @@ export class SideChat {
 		if (!model) throw new Error("No model is chosen.");
 		const context = this.mode === "tangent" ? null : `${contextOf(main.sessionManager)} ${this.callEvents}`;
 		const now = this.child;
-		const same = now?.model.provider === model.provider && now.model.id === model.id;
-		if (now && same && now.context === context && now.thinkingLevel === thinkingLevel) return now;
+		if (now && equal(now.model, model) && now.context === context && now.thinkingLevel === thinkingLevel) return now;
 		this.retire();
 		const { messages, threadStart } = seedMessages(
 			main.sessionManager.buildSessionContext().messages,

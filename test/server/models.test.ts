@@ -145,6 +145,22 @@ test("a broken models.json is reported with what is wrong", async () => {
 	}
 });
 
+test("pages and hosts hear of a change to models.json, but not while pi can't read the file", async () => {
+	const file = join(server.agentDir, "models.json");
+	const good = readFileSync(file, "utf8");
+	const heard = () => page.pushed("global.changed", ({ data }) => data.what === "models");
+	// The file is looked at once a second: after the wait, what the tests above wrote is told too.
+	writeFileSync(file, `${good}\n`);
+	await heard();
+	await new Promise((resolve) => setTimeout(resolve, 3000));
+	page.forget();
+	writeFileSync(file, "{ not json");
+	await new Promise((resolve) => setTimeout(resolve, 2500));
+	assert.deepEqual(page.received("global.changed"), []);
+	writeFileSync(file, good);
+	await heard();
+});
+
 test("MCP servers are listed from mcp.json and switched in the file that defines them, or for a trusted project alone", async () => {
 	const { servers, userFile, projectFile, errors } = await page.call("global.mcpServers", {});
 	assert.equal(userFile, join(server.agentDir, "mcp.json"));

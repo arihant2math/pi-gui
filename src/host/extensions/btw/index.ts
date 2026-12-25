@@ -30,4 +30,5 @@ export const btw: Feature = {
 			return null;
 		},
 	}),
+	changed: (host) => chatOf(host).sync(),
 };
