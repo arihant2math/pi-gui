@@ -28,18 +28,21 @@ export function canNotify(): boolean {
 /** Who follows whether a notification would show: told when the browser's answer is in. */
 const followers = new Set<() => void>();
 
+/** One function for every render: following anew would ask the browser again, which blocks the page. */
+function followCanNotify(changed: () => void): () => void {
+	followers.add(changed);
+	const unfollow = notificationsOn.subscribe(changed);
+	const unfollowHost = hostNotifications.subscribe(changed);
+	return () => {
+		followers.delete(changed);
+		unfollow();
+		unfollowHost();
+	};
+}
+
 /** Whether a notification would show now, followed. */
 export function useCanNotify(): boolean {
-	return useSyncExternalStore((changed) => {
-		followers.add(changed);
-		const unfollow = notificationsOn.subscribe(changed);
-		const unfollowHost = hostNotifications.subscribe(changed);
-		return () => {
-			followers.delete(changed);
-			unfollow();
-			unfollowHost();
-		};
-	}, canNotify);
+	return useSyncExternalStore(followCanNotify, canNotify);
 }
 
 /** Asks the browser's permission and turns notifications on; call it from a press. Answers whether they may show. */
