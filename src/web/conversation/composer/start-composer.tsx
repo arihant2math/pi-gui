@@ -46,6 +46,19 @@ function subscribeStarting(changed: () => void): () => void {
 	return () => listeners.delete(changed);
 }
 
+/**
+ * Takes the page's selection out of a message field that hasn't the focus, before its words are rewritten. The browser
+ * would put it at the field's start, and Elanor's editor take that for the caret to restore when the focus comes back,
+ * as when Settings close; without it, the editor keeps the caret it had, at most at the end of the new words.
+ */
+function releaseCaret(): void {
+	const selection = document.getSelection();
+	const at = selection?.anchorNode;
+	const field = (at instanceof Element ? at : at?.parentElement)?.closest("[data-message]");
+	if (field == null || (document.hasFocus() && document.activeElement === field)) return;
+	selection?.removeAllRanges();
+}
+
 /** What the session to make starts on, as the footer's pickers show it, and how a pick changes it. */
 export interface StartChoice {
 	/** None where no provider is signed in. */
@@ -105,7 +118,10 @@ export function StartComposer(props: {
 				const added = addedSince(value, draft.read());
 				actions.current?.clearHistory();
 				for (const { id } of sent) pictures.remove(id);
-				if (goingTo === undefined) return draft.write(added);
+				if (goingTo === undefined) {
+					releaseCaret();
+					return draft.write(added);
+				}
 				// Before the page goes there, so the session's composer comes with it and has the caret at its end.
 				const theirs = conversationDraft(goingTo, "main");
 				theirs.write(added);
