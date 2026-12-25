@@ -9,7 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import type { Kernel, SessionEvent } from "../../src/protocol/session.ts";
-import { calls, messagesOf, says, startHost, type TestHost } from "./harness.ts";
+import { calls, installExtension, messagesOf, says, startHost, type TestHost } from "./harness.ts";
 
 type Output = Extract<SessionEvent, { type: "kernel_output" }>;
 
@@ -48,6 +48,27 @@ async function kernelState(host: TestHost, match: (kernel: Kernel) => boolean): 
 		await sleep(10);
 	}
 }
+
+/** An extension whose provider has a classifier and an image model, which cost what they say. */
+const PAID_PROVIDER = `
+const usage = (total) => ({
+	input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15,
+	cost: { input: 0, output: total, cacheRead: 0, cacheWrite: 0, total },
+});
+const answer = ({ api, provider, id }, rest) =>
+	Promise.resolve({ api, provider, model: id, stopReason: "stop", timestamp: Date.now(), ...rest });
+const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+export default (pi) => pi.registerProvider("paid", {
+	baseUrl: "http://localhost",
+	apiKey: "none",
+	classifiers: { judging: { classify: (model) => answer(model, { answers: {}, usage: usage(0.25) }) } },
+	images: { painting: { generateImages: (model) => answer(model, { output: [], usage: usage(2) }) } },
+	models: [
+		{ type: "classifier", id: "judge", name: "Judge", api: "judging", input: ["text"], cost, contextWindow: 1000 },
+		{ type: "image", id: "painter", name: "Painter", api: "painting", input: ["text"], output: ["image"], cost },
+	],
+});
+`;
 
 test("scripts share one kernel, and its terminal shows each with its output; typing and a reset reach it", async () => {
 	const host = await startHost({
@@ -208,6 +229,41 @@ test("a call to a tool of an MCP server that is still connecting waits for it", 
 		await host.request("session.prompt", { text: "Add a note" });
 		assert.match(await result(host), /^Script completed\n[\s\S]*done true/);
 		await host.agent("agent_settled");
+	} finally {
+		await host.stop();
+	}
+});
+
+test("what models.classify and models.generateImages used is in the session's cost, waited for or not", async () => {
+	const classify = `models.classify({ provider: "paid", id: "judge" }, { state: {}, questions: {} })`;
+	const paint = `models.generateImages({ provider: "paid", id: "painter" }, { input: [{ type: "text", text: "A cat" }] })`;
+	const host = await startHost({
+		replies: [
+			calls("codemode", { code: `return (await ${classify}).stopReason + " " + (await ${paint}).stopReason` }),
+			calls("codemode", { code: `background("later", async () => (await ${classify}).stopReason)` }),
+			says("It runs."),
+			says("It finished."),
+		],
+		prepare: ({ agentDir }) => installExtension(agentDir, PAID_PROVIDER),
+	});
+	try {
+		await host.request("session.prompt", { text: "Judge and paint" });
+		assert.match(await result(host), /stop stop/);
+		await host.agent("agent_settled");
+		// The report of the background task starts the next run.
+		await host.agent("agent_settled");
+		const { entries, state } = await host.request("session.snapshot", {});
+		assert.deepEqual(
+			entries.flatMap((entry) =>
+				entry.type === "usage" ? [[entry.kind, entry.provider, entry.model, entry.usage.cost.total]] : [],
+			),
+			[
+				["classifier", "paid", "judge", 0.25],
+				["image", "paid", "painter", 2],
+				["classifier", "paid", "judge", 0.25],
+			],
+		);
+		assert.equal(state.stats.cost, 2.5);
 	} finally {
 		await host.stop();
 	}

@@ -270,8 +270,10 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 					name === "classify"
 						? await registry.classify(model as never, args[1] as never, { signal })
 						: await registry.generateImages(model as never, args[1] as never, { signal });
-				const { stopReason } = result as { stopReason?: string };
+				const { stopReason, usage } = result;
 				done(stopReason === "stop" ? "ok" : stopReason === "aborted" ? "cancelled" : "error");
+				// An entry of its own, not the tool result's `usage`: a background task's call outlives that result.
+				if (usage) pi.appendUsage({ kind, provider: model.provider, model: model.id, usage });
 				return result;
 			}
 		}

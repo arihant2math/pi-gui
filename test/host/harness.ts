@@ -30,6 +30,19 @@ export function calls(name: string, args: ToolCall["arguments"]): Reply {
 	return { content: [{ type: "toolCall", id: `call-${name}`, name, arguments: args }], stopReason: "toolUse" };
 }
 
+/** The settings that name the package `installExtension` puts in place. */
+export const PACKAGES = { packages: ["npm:pi-ghostty"] };
+
+/** Put an extension in the place of an allowed package, installed as pi's settings name it: the lock loads it. */
+export function installExtension(agentDir: string, source: string): void {
+	const dir = join(agentDir, "npm", "node_modules", "pi-ghostty");
+	mkdirSync(dir, { recursive: true });
+	const manifest = { name: "pi-ghostty", version: "1.0.0", pi: { extensions: ["./index.js"] } };
+	writeFileSync(join(dir, "package.json"), JSON.stringify(manifest));
+	writeFileSync(join(dir, "index.js"), source);
+	writeFileSync(join(agentDir, "settings.json"), JSON.stringify(PACKAGES));
+}
+
 type Params<M extends keyof SessionMethods> = Omit<SessionMethods[M]["params"], "session">;
 type Changed = Events["global.changed"]["what"];
 

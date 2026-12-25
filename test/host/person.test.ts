@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { ProjectTrustStore } from "@earendil-works/pi-coding-agent";
 import type { StyledText } from "../../src/protocol/session.ts";
-import { startHost, type TestHost } from "./harness.ts";
+import { installExtension, PACKAGES, startHost, type TestHost } from "./harness.ts";
 
 test("a ! command streams its output and joins the transcript", async () => {
 	const host = await startHost();
@@ -90,18 +90,6 @@ export default function (pi) {
 }
 `;
 
-const PACKAGES = { packages: ["npm:pi-ghostty"] };
-
-/** Put `EXTENSION` in the place of an allowed package, installed as pi's settings name it: the lock loads it. */
-function installExtension(agentDir: string): void {
-	const dir = join(agentDir, "npm", "node_modules", "pi-ghostty");
-	mkdirSync(dir, { recursive: true });
-	const manifest = { name: "pi-ghostty", version: "1.0.0", pi: { extensions: ["./index.js"] } };
-	writeFileSync(join(dir, "package.json"), JSON.stringify(manifest));
-	writeFileSync(join(dir, "index.js"), EXTENSION);
-	writeFileSync(join(agentDir, "settings.json"), JSON.stringify(PACKAGES));
-}
-
 /** The next `pick` status an extension shows. */
 async function nextStatus(host: TestHost): Promise<StyledText | undefined> {
 	const shown = await host.until((event) => event.type === "state" && event.patch.ui !== undefined);
@@ -110,7 +98,7 @@ async function nextStatus(host: TestHost): Promise<StyledText | undefined> {
 }
 
 test("an extension's question reaches the person and takes the answer", async () => {
-	const host = await startHost({ prepare: ({ agentDir }) => installExtension(agentDir) });
+	const host = await startHost({ prepare: ({ agentDir }) => installExtension(agentDir, EXTENSION) });
 	try {
 		const { state } = await host.request("session.snapshot", {});
 		assert.ok(state.commands.some((command) => command.name === "pick" && command.kind === "extension"));
@@ -145,7 +133,7 @@ test("an extension's shortcut runs, coloured by pi's theme setting as it is and 
 		writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ ...PACKAGES, theme, compaction: { enabled } }));
 	const host = await startHost({
 		prepare: ({ agentDir }) => {
-			installExtension(agentDir);
+			installExtension(agentDir, EXTENSION);
 			settings(agentDir, "light");
 		},
 	});
