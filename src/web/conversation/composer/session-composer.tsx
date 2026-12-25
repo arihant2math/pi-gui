@@ -34,7 +34,7 @@ import { sentTexts } from "../model/summary.ts";
 import { type Message, type PasteChip, toText } from "./chips.tsx";
 import styles from "./composer.module.css";
 import { Dequeue, isKeyOf, Stop } from "./composer-keys.ts";
-import { ComposerRoot } from "./composer-root.tsx";
+import { ComposerRoot, focusEnd } from "./composer-root.tsx";
 import { conversationDraft, withInFront } from "./draft.ts";
 import footerStyles from "./footer.module.css";
 import { ComposerFooter } from "./footer.tsx";
@@ -112,7 +112,7 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 		(value: Message, focus: "always" | "unless-touch" | "never") => {
 			draft.write(value);
 			if (focus === "always" || (focus === "unless-touch" && !isTouch()))
-				requestAnimationFrame(() => actions.current?.focus({ at: "end" }));
+				requestAnimationFrame(() => focusEnd(actions.current));
 		},
 		[draft],
 	);

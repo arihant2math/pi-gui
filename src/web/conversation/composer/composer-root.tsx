@@ -10,6 +10,18 @@ import { type Message, type PasteChip, pastedValue, renderChip, toText } from ".
 import { messages } from "./messages.ts";
 import { isTouch } from "./touch.ts";
 
+/** Focuses the text with the caret at its end, in view: Elanor's `focus` leaves a text longer than the field unscrolled. */
+export function focusEnd(actions: ComposerActions<PasteChip> | null): void {
+	actions?.focus({ at: "end" });
+	const text = document.activeElement;
+	// Something over the page may have kept the focus.
+	if (!text?.matches("[data-message]")) return;
+	let scroller = text.parentElement;
+	while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY))
+		scroller = scroller.parentElement;
+	if (scroller !== null) scroller.scrollTop = scroller.scrollHeight;
+}
+
 /** The composer's root over `draft`; `historyKey` names the draft, so each has its own undo history. */
 export const ComposerRoot = memo(function ComposerRoot(props: {
 	readonly draft: Stored<Message>;
@@ -38,7 +50,7 @@ export const ComposerRoot = memo(function ComposerRoot(props: {
 		const now = document.activeElement;
 		if (isTouch() || now?.matches('input, textarea, [aria-busy="true"]')) return;
 		if (waited.current && now !== document.body && now !== before) return;
-		actions.current?.focus({ at: "end" });
+		focusEnd(actions.current);
 	}, [behindSettings, behindRequest, before, actions]);
 	return (
 		<Composer.Root<PasteChip>
