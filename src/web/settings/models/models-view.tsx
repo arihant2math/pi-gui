@@ -10,6 +10,7 @@ import { MoreHorizIcon } from "@earendil-works/elanor-icons-react/more-horiz";
 import { Button, ButtonLink, IconButton, Switch } from "@earendil-works/elanor-react";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { memo, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { type ListedModel, type ModelGroup, rankedModels } from "../../conversation/composer/footer/model-list.ts";
 import { isTouch } from "../../conversation/composer/touch.ts";
 import { ErrorLine } from "../../kit/error-line.tsx";
@@ -103,6 +104,21 @@ export function ModelsView(props: ModelsViewProps) {
 			setDefault: (model) => now().onDefault(model),
 		};
 	}, []);
+
+	/**
+	 * Shows all the models of a provider that isn't signed in. Their rows have no controls, so the first one brought takes
+	 * the focus of the "Show all" that goes: Tab goes on from there, and a key still held presses nothing.
+	 */
+	const showRest = (provider: string) => {
+		const pressed = document.activeElement?.closest("li");
+		const last = pressed?.previousElementSibling;
+		// Drawn at once: the modal takes a focus left on nothing.
+		flushSync(() => setWhole(new Set(whole).add(provider)));
+		const brought = last?.nextElementSibling?.firstElementChild;
+		if (pressed?.isConnected !== false || !(brought instanceof HTMLElement)) return;
+		brought.tabIndex = -1;
+		brought.focus();
+	};
 
 	const row = (
 		model: ListedModel,
@@ -297,27 +313,38 @@ export function ModelsView(props: ModelsViewProps) {
 					/>
 					{!restOpen
 						? null
-						: listing.rest.map((group) => (
-								<ProviderFold
-									count={group.models.length}
-									group={group}
-									key={group.provider}
-									onToggle={() => setOpen(flipped(open, group.provider ?? ""))}
-									open={open.has(group.provider ?? "")}
-								>
-									<ValueRow
-										control={
-											<ButtonLink density="compact" hierarchy="secondary" href={props.providersHref}>
-												{messages.signIn}
-											</ButtonLink>
-										}
-										label={<span className={styles.mark}>{messages.signInFor(group.providerLabel)}</span>}
-									/>
-									{group.models.slice(0, FOLD_SHOWN).map((model) => (
-										<ValueRow key={model.key} label={model.info.name} />
-									))}
-								</ProviderFold>
-							))}
+						: listing.rest.map((group) => {
+								const shown = whole.has(group.provider ?? "")
+									? group.models
+									: group.models.slice(0, FOLD_SHOWN);
+								return (
+									<ProviderFold
+										count={group.models.length}
+										group={group}
+										key={group.provider}
+										onToggle={() => setOpen(flipped(open, group.provider ?? ""))}
+										open={open.has(group.provider ?? "")}
+									>
+										<ValueRow
+											control={
+												<ButtonLink density="compact" hierarchy="secondary" href={props.providersHref}>
+													{messages.signIn}
+												</ButtonLink>
+											}
+											label={<span className={styles.mark}>{messages.signInFor(group.providerLabel)}</span>}
+										/>
+										{shown.map((model) => (
+											<ValueRow key={model.key} label={model.info.name} />
+										))}
+										{shown.length === group.models.length ? null : (
+											<ActionRow
+												label={messages.showAll(group.models.length)}
+												onChoose={() => showRest(group.provider ?? "")}
+											/>
+										)}
+									</ProviderFold>
+								);
+							})}
 				</RowList>
 			)}
 		</>
