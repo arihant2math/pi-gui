@@ -41,13 +41,13 @@ import { ComposerFooter } from "./footer.tsx";
 import { type FooterHost, FooterHostContext, type ModelPickerHandle } from "./footer-host.ts";
 import { recallHistory } from "./history.ts";
 import { useKeyboardUp } from "./keyboard.ts";
-import { MessagePrompt } from "./message-prompt.tsx";
+import { bashMode, Field, MessagePrompt } from "./message-prompt.tsx";
 import { messages } from "./messages.ts";
 import { FieldNotice, keepFocusOnControls, type NoticeAction } from "./notices.tsx";
 import { PictureStrip } from "./picture-strip.tsx";
 import { ACCEPT, imageInputs, takeLeftAttached, usePictures } from "./pictures.ts";
 import { SendOrStop } from "./send-button.tsx";
-import { type Behavior, isBash, sendingOf, stoppingOf } from "./sending.ts";
+import { type Behavior, sendingOf, stoppingOf } from "./sending.ts";
 import { type CommandSource, MessageSuggestions } from "./suggestions.tsx";
 import { isTouch, useTouch } from "./touch.ts";
 import { Widgets } from "./widgets.tsx";
@@ -70,11 +70,6 @@ const NO_TEXTS: readonly string[] = [];
 
 /** The last text an extension put into each draft, by its number: a composer that comes back never takes it twice. */
 const putsTaken = new WeakMap<Stored<Message>, number>();
-
-/** Whether what is written is the person's own command. */
-function bashMode(value: Message): boolean {
-	return typeof value[0] === "string" && isBash(value[0]);
-}
 
 /** A conversation's composer: see the file's head. */
 export function SessionComposer(props: SessionComposerProps): ReactNode {
@@ -392,15 +387,5 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 			</Composer.Panel>
 			<MessageSuggestions commands={commands} cwd={state.cwd} />
 		</ComposerRoot>
-	);
-}
-
-/** The field's frame, marked while what is written is the person's own command. */
-function Field({ children }: { children: ReactNode }) {
-	const bash = Composer.useValue(bashMode);
-	return (
-		<Composer.InputGroup data-bash={bash ? "" : undefined} data-composer-field="">
-			{children}
-		</Composer.InputGroup>
 	);
 }

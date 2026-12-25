@@ -70,6 +70,7 @@ export const messages = {
 	notStopped: (why: string) => `Couldn't stop. ${sentence(why)}`,
 	queueNotTaken: (why: string) => `Couldn't take the queued messages back. ${sentence(why)}`,
 	commandFailed: (name: string, why: string) => `/${name} didn't work: ${sentence(reason(why))}`,
+	commandNeedsSession: (name: string) => `/${name} runs only in a session. Start one with a message first.`,
 	bashRunning: "A command is already running.",
 	bashFailed: (why: string) => `Couldn't run the command. ${sentence(why)}`,
 	bashUnsure: (why: string) => `${sentence(why)} The command may not have run.`,

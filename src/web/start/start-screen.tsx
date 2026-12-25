@@ -1,20 +1,19 @@
 // After Pi Roam's start screen (apps/roam/plugins/coding/start.tsx): one centred block in the conversation's column.
 // The heading, the folder as a sentence with Change folder, and the composer, whose footer picks the model and the
 // thinking level. Sending makes the session on them, hands it the message as its first input, and goes to it
-// unless the person went elsewhere meanwhile.
+// unless the person went elsewhere meanwhile. A `!` line runs there as the person's own command.
 
 import { Button, Heading } from "@earendil-works/elanor-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { ImageInput } from "../../protocol/methods.ts";
 import { hrefOf, useRouter } from "../app/router.ts";
 import { useCommand } from "../commands/commands.ts";
 import { openMenu } from "../commands/menu-store.ts";
-import { StartComposer, useStartAttached } from "../conversation/index.ts";
+import { type FirstInput, StartComposer, useStartAttached } from "../conversation/index.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
 import { errorText, notify } from "../notices/notices.ts";
 import { shortPath, useInfo } from "../stores/info.ts";
 import { openAhead, useOpenSessions } from "../stores/open-sessions.ts";
-import { useServer } from "../transport/server.ts";
+import { CallInterrupted, useServer } from "../transport/server.ts";
 import { ChangeFolder, folderPage } from "./folder-page.tsx";
 import { messages } from "./messages.ts";
 import { useStartChoice } from "./start-choice.ts";
@@ -40,14 +39,15 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 		// A refusal is about the folder it was said for: it goes once another is chosen.
 		setRefused(undefined);
 	}, [cwd]);
-	const send = async (text: string, images: ImageInput[], onStarted: (goingTo: string | undefined) => void) => {
+	const send = async (first: FirstInput, onStarted: (goingTo: string | undefined) => void) => {
 		if (cwd === undefined) return;
 		setRefused(undefined);
 		const address = () => hrefOf(router.place().route, router.place().settings);
 		const sentFrom = address();
 		try {
 			const { sessionId } = await server.call("sessions.create", { cwd, ...picked });
-			await server.call("session.prompt", { session: sessionId, text, images });
+			if (first.kind === "prompt")
+				await server.call("session.prompt", { session: sessionId, text: first.text, images: first.images });
 			lastFolder.write(cwd);
 			// Starting takes seconds. Who left this screen meanwhile, also for a new one at the same address, or opened
 			// the settings over it, stays there: the session is in the rail.
@@ -55,6 +55,19 @@ export function StartScreen({ folder }: { folder: string | undefined }) {
 			// This field stays until the session's can take its place: a key typed between the two would be lost.
 			const letGo = stayed() ? await openAhead(open, sessionId) : undefined;
 			const goes = stayed();
+			if (first.kind === "bash") {
+				// The rail lists a session once it has a message: a command run for who left would be out of their reach.
+				if (!goes) {
+					letGo?.();
+					server.call("sessions.stop", { session: sessionId }).catch(() => {});
+					return notify("warning", messages.notRun);
+				}
+				const { command, excludeFromContext } = first;
+				server.call("session.bash", { session: sessionId, command, excludeFromContext }).catch((error) => {
+					// The answer comes only as the command ends: whether one goes on without the connection, its session shows.
+					if (!(error instanceof CallInterrupted)) notify("error", messages.couldntRun(errorText(error)));
+				});
+			}
 			onStarted(goes ? sessionId : undefined);
 			if (goes) router.go(hrefOf({ screen: "session", session: sessionId }));
 			// Once the session's screen is drawn, which follows it from then on.

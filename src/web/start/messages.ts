@@ -9,6 +9,9 @@ export const messages = {
 	changeFolder: "Change folder",
 	changeFolderCommand: "Change folder…",
 	couldntStart: (why: string) => failure("Couldn't start the session.", why),
+	couldntRun: (why: string) => failure("Couldn't run the command.", why),
+	notRun:
+		"The command didn't run: you left the start screen before its session had started. It's still in the field there.",
 	couldntFindFolder: "Couldn't find a folder to work in.",
 	folderChip: "Folder",
 	folderPlaceholder: "Search recent folders, or type a path",
