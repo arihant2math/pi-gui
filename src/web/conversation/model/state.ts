@@ -24,10 +24,10 @@ export interface ToolRun {
 	readonly durationMs: number | undefined;
 }
 
-/** Text an extension put into the composer; `seq` tells one put from the next. */
+/** Text the host put into the composer; `seq` tells one put from the next. */
 export interface EditorPut {
 	readonly seq: number;
-	readonly op: "set" | "paste";
+	readonly op: "set" | "paste" | "front";
 	readonly text: string;
 }
 

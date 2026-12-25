@@ -11,6 +11,8 @@ export interface ComposerHandle {
 	insert(text: string): void;
 	/** Puts `text` into the draft if nothing is written, as pi's editor takes a message gone back to; answers whether it did. */
 	offer(text: string): boolean;
+	/** Puts messages that were queued back in front of the draft. */
+	takeBack(texts: readonly string[]): void;
 	/** Attaches the pictures among `files`. */
 	attach(files: readonly File[]): void;
 	focus(): void;

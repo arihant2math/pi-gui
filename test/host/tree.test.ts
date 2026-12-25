@@ -197,7 +197,7 @@ test("moving during a run stops the run and hands back what was queued", async (
 		const moved = await host.request("session.navigate", { entryId: first.entryId, summarize: false });
 		assert.deepEqual(moved, { cancelled: false, aborted: false, editorText: "first" });
 		const put = host.events.find((event) => event.type === "editor");
-		assert.deepEqual(put?.type === "editor" && [put.op, put.text], ["paste", "and then this"]);
+		assert.deepEqual(put?.type === "editor" && [put.op, put.text], ["front", "and then this"]);
 		const after = await nextSnapshot(host);
 		assert.deepEqual([after.state.activity.running, after.state.queue], [false, { steering: [], followUp: [] }]);
 	} finally {

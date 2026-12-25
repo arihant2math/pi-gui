@@ -398,8 +398,8 @@ export type SessionEvent = { conversation: ConversationId; seq: number } & (
 	/** A request is over: it was answered (in any window), it timed out, or its asker gave up. */
 	| { type: "ui_dismiss"; id: string }
 	| { type: "notify"; level: "info" | "warning" | "error"; message: string }
-	/** An extension put text into the composer. */
-	| { type: "editor"; op: "set" | "paste"; text: string }
+	/** An extension put text into the composer, or queued messages come back: `front`, before what is written. */
+	| { type: "editor"; op: "set" | "paste" | "front"; text: string }
 	/** What the codemode kernel's terminal shows next. `at`: how much it showed before, as `session.kernelReplay` counts. */
 	| { type: "kernel_output"; data: string; at: number }
 	/** The agent tells the person something they may not be looking at. The server sends it to every page. */

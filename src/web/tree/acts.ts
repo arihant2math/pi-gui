@@ -24,7 +24,8 @@ export interface Leaving {
 /**
  * Moves the leaf to entry `entryId` as pi's tree does. A message gone back to is put into the composer: into an
  * empty one as pi's editor takes it (`offer`), or in front of what is written (`insert`), for an act that asks to
- * edit it.
+ * edit it. A run going on is stopped first, as Stop does it: the queue comes back to this page alone, and at once,
+ * not in every window that shows the session, nor only after the summary.
  */
 export async function navigate(
 	hold: TreeHold,
@@ -32,7 +33,12 @@ export async function navigate(
 	leaving: Leaving,
 	into: "offer" | "insert" = "offer",
 ): Promise<Moved> {
-	const { session, server, composer } = hold;
+	const { session, server } = hold;
+	const composer = hold.composer.current;
+	if (hold.state().session.activity.running) {
+		const queued = await server.call("session.abort", { session });
+		composer?.takeBack([...queued.steering, ...queued.followUp]);
+	}
 	const instructions = leaving.summarize ? leaving.instructions?.trim() || undefined : undefined;
 	const result = await server.call("session.navigate", {
 		session,
@@ -45,10 +51,10 @@ export async function navigate(
 	const text = result.editorText;
 	if (text === undefined || text === "") return { kind: "moved", offered: undefined };
 	if (into === "insert") {
-		composer.current?.insert(text);
+		composer?.insert(text);
 		return { kind: "moved", offered: true };
 	}
-	return { kind: "moved", offered: composer.current?.offer(text) ?? false };
+	return { kind: "moved", offered: composer?.offer(text) ?? false };
 }
 
 /** What a new session's composer starts with, by session, until its conversation shows and takes it. */

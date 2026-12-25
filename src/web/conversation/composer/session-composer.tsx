@@ -240,14 +240,16 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 	}, [server, takeBack, fail]);
 	useCommand(Dequeue, queued === 0 ? undefined : dequeue);
 
-	// An extension's text: a new one replaces the draft or goes in at the caret.
+	// An extension's text: a new one replaces the draft or goes in at the caret. Queued messages the host gives back
+	// unasked go in front.
 	const put = state.editor;
 	useEffect(() => {
 		if (put === undefined || putsTaken.get(draft) === put.seq) return;
 		putsTaken.set(draft, put.seq);
 		if (put.op === "set") write(put.text === "" ? NOTHING : [put.text], "unless-touch");
+		else if (put.op === "front") takeBack([put.text]);
 		else if (actions.current?.insert(put.text)) focusText();
-	}, [put, draft, write, focusText]);
+	}, [put, draft, write, takeBack, focusText]);
 
 	useImperativeHandle(
 		props.ref,
@@ -259,10 +261,11 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 				write([text], "unless-touch");
 				return true;
 			},
+			takeBack,
 			attach: (files) => actions.current?.attach([...files]),
 			focus: focusText,
 		}),
-		[draft, write, focusText],
+		[draft, write, takeBack, focusText],
 	);
 
 	const modelPicker = useRef<ModelPickerHandle>(null);

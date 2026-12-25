@@ -207,7 +207,8 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			const session = host.session;
 			// Refused before anything is touched: the summary being written keeps its mark on the page.
 			if (session.isCompacting) throw new Error("Wait for the compaction or the branch summary to end.");
-			// pi refuses to move during a run. As in its tree view, the run is stopped and what was queued goes back.
+			// pi refuses to move during a run. As in its tree view, the run is stopped and what was queued goes back. A page
+			// stops the run it knows of before it asks: this is for one that began since.
 			if (session.isStreaming) host.restore(await host.stop());
 			host.setActivity({ summarizingBranch: summarize });
 			try {

@@ -371,10 +371,10 @@ export class Host implements HostContext {
 		return queue;
 	}
 
-	/** Put messages that were queued back into the composer. */
+	/** Put messages that were queued back into the composer, where no page asked for the stop and gets them as its answer. */
 	restore(queue: Queue): void {
 		const text = [...queue.steering, ...queue.followUp].join("\n\n");
-		if (text) this.emit({ type: "editor", op: "paste", text });
+		if (text) this.emit({ type: "editor", op: "front", text });
 	}
 
 	patchState(patch: Partial<SessionState>): void {
