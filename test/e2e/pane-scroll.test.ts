@@ -1,5 +1,6 @@
 // A reader keeps their place in the conversation as the pane grid splits around it and closes again, in Chrome with a
 // live session: the grid moves the conversation's element in the document, where the browser forgets how far it scrolled.
+// And they keep it as the pane's width changes alone, which wraps the text above them anew.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -56,10 +57,15 @@ function reading(): Promise<{ paragraph: string; width: number }> {
 	});
 }
 
+/** Waits until two frames have been drawn. */
+async function frames(): Promise<void> {
+	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
 /** Waits until the grid has `count` groups and two frames have been drawn since. */
 async function groups(count: number): Promise<void> {
 	await page.waitForFunction((count) => document.querySelectorAll("[data-pane-group]").length === count, count);
-	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+	await frames();
 }
 
 async function send(text: string): Promise<void> {
@@ -96,4 +102,35 @@ test("a reader up in the conversation stays at their row as the first pane opens
 	await pane.click({ button: "middle" });
 	await groups(1);
 	assert.deepEqual(await reading(), before);
+});
+
+test("they stay at their row as the pane is zoomed and back, and in the phone's form", async () => {
+	await send("/session");
+	await groups(2);
+	const beside = await reading();
+	assert.notEqual(beside.paragraph, "Paragraph 1");
+
+	await page.getByRole("tab", { name: "Chat" }).click();
+	const zoom = async () => {
+		await page.keyboard.press("Control+;");
+		await page.keyboard.press("z");
+	};
+	await zoom();
+	await page.locator("[data-pane-group][data-zoomed]").waitFor();
+	await frames();
+	const zoomed = await reading();
+	assert.ok(zoomed.width > beside.width, "the text wraps anew in the zoomed pane");
+	assert.equal(zoomed.paragraph, beside.paragraph);
+
+	await page.setViewportSize({ width: 500, height: 800 });
+	await frames();
+	const phone = await reading();
+	assert.ok(phone.width < zoomed.width, "the text wraps anew in the phone's form");
+	assert.equal(phone.paragraph, beside.paragraph);
+
+	await page.setViewportSize({ width: 1000, height: 800 });
+	await zoom();
+	await page.locator("[data-pane-group][data-zoomed]").waitFor({ state: "detached" });
+	await frames();
+	assert.deepEqual(await reading(), beside);
 });

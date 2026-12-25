@@ -2,8 +2,10 @@
 // row-index, rows-above). Changed: the imports; the nearness of gap rows, which this transcript has none of, is gone;
 // `pin` remembers the end it finds the list at; the page can send the list to its end (`handle`), and the scroller
 // doesn't turn under the glide there (see `turn`); a position the browser reset is put back (see `onScroll`); and a
-// press that opens a part of a row holds the list in place while it opens (see `attach`); `Reveal` is exported. Its notes on the chrome's Back (`data-restoring`, `data-scroll-wanted`) describe attributes nothing sets here yet:
-// without them the list follows its end and the reader.
+// press that opens a part of a row holds the list in place while it opens (see `attach`); the reader's place is put back
+// as the list's width changes (see `keepPlace`); `Reveal` is exported. Its notes on the chrome's Back
+// (`data-restoring`, `data-scroll-wanted`) describe attributes nothing sets here yet: without them the list follows its
+// end and the reader.
 //
 // The transcript's list: every row drawn is plain DOM, laid out by the browser, and no row is placed by hand. A row is
 // laid out whole once as it is drawn (its own height, no estimate), then skipped while off screen at that height
@@ -33,6 +35,10 @@
 // message folding, move nothing, with no write, also during a flick), on its top while a run goes on (an answer growing
 // below the reader moves nothing; rows above are drawn only at rest then). It turns at rest, with one write. What still
 // moves the reader is put back at rest by a small fallback (`keep-row.ts`), with one write.
+//
+// A new width wraps the text above the reader anew, and no browser keeps their row through every one: the column's
+// padding changes at a width, and scroll anchoring sits out a layout in which a padding around its row changed. So the
+// list puts what the reader saw first back itself then, within a row too: one answer can be screens high.
 
 import { ArrowDownwardIcon } from "@earendil-works/elanor-icons-react/arrow-downward";
 import { IconButton } from "@earendil-works/elanor-react";
@@ -49,6 +55,7 @@ import {
 	useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { movedBy, type Seen, seenFirst } from "../../../panes/scroll-places.ts";
 import column from "../column.module.css";
 import { endTop, fromEnd, reversed, startTop } from "./edges.ts";
 import { listenToReader, ScrollGesture } from "./gesture.ts";
@@ -195,6 +202,8 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 		fallback: false,
 		/** The reader's first visible rows as read at rest, for the fallback. */
 		kept: [] as readonly KeptRow[],
+		/** What the reader saw first when last read, and the list's width then (`keepPlace`). */
+		place: undefined as { readonly seen: Seen; readonly width: number } | undefined,
 		/** The scroll position at the last scroll event or write: a gesture whose list still moves goes on. */
 		lastTop: 0,
 		/** Where the list's last pin moved from: a scroll back there undoes the pin (Safari's rubber band settling). */
@@ -283,6 +292,33 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 		readKept();
 	}, [readKept, write]);
 
+	/** Reads what the reader sees first; at a new width not before the observer put them back (`keepPlace`). */
+	const readPlace = useCallback(() => {
+		const element = scroller.current;
+		const s = state.current;
+		if (element === null || content.current === null || element.clientHeight === 0 || s.owner.kind !== "place")
+			return;
+		const width = element.clientWidth;
+		if (s.place !== undefined && s.place.width !== width) return;
+		// The row at the edge first: finding it by halves is a fraction of the walk, which runs at every scroll.
+		s.place = { seen: seenFirst(element, visibleRows(element, content.current)[0]?.element), width };
+	}, []);
+
+	/** After a layout, puts the reader back to what they saw first where the list's width changed; then reads it again. */
+	const keepPlace = useCallback(() => {
+		const element = scroller.current;
+		const s = state.current;
+		if (element === null || s.owner.kind !== "place") return;
+		if (s.place === undefined || s.place.width === element.clientWidth) keepRow();
+		else {
+			const moved = gestured() ? 0 : movedBy(element, s.place.seen);
+			if (Math.abs(moved) >= 0.5) write(element.scrollTop + moved);
+			s.place = undefined;
+			readKept();
+		}
+		readPlace();
+	}, [gestured, keepRow, readKept, readPlace, write]);
+
 	/** Draws from row `at` on (1 or less: every row, the edge first), from the next render on. */
 	const drawFrom = useCallback((at: number) => {
 		state.current.cut = at <= 1 ? undefined : indexRef.current.anchors[at];
@@ -305,18 +341,23 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 	}, [gestured, write]);
 
 	/** `owner` moves the scroll position from now on. */
-	const own = useCallback((owner: Owner) => {
-		const s = state.current;
-		if (s.owner === owner) return;
-		if (s.owner.kind === "glide") s.owner.glide.stop();
-		s.owner = owner;
-		if (owner.kind === "end" || owner.kind === "glide") setAway(false);
-		else if (owner.kind !== "reveal") {
-			setAway(true);
-			clearTimeout(s.stay);
-			setStaying(false);
-		}
-	}, []);
+	const own = useCallback(
+		(owner: Owner) => {
+			const s = state.current;
+			if (s.owner === owner) return;
+			if (s.owner.kind === "glide") s.owner.glide.stop();
+			s.owner = owner;
+			s.place = undefined;
+			readPlace();
+			if (owner.kind === "end" || owner.kind === "glide") setAway(false);
+			else if (owner.kind !== "reveal") {
+				setAway(true);
+				clearTimeout(s.stay);
+				setStaying(false);
+			}
+		},
+		[readPlace],
+	);
 
 	/**
 	 * Whether the list may ask for earlier entries now (`reading`: the reader scrolls): a visit's message placed first,
@@ -553,12 +594,15 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 				// The chrome's restore or a reveal over: the reader's place, or the end where the list stands at it.
 				if (s.owner.kind === "restore" || s.owner.kind === "reveal") own(fromEnd(element) <= AT_END ? END : PLACE);
 				if (s.owner.kind === "end") pin();
-				else keepRow();
+				else {
+					keepRow();
+					readPlace();
+				}
 			}
 			check();
 			seek();
 		},
-		[check, keepRow, turn, own, pin, seek, steer],
+		[check, keepRow, readPlace, turn, own, pin, seek, steer],
 	);
 
 	/**
@@ -622,9 +666,9 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 			// layout effect, and the rows drawn meanwhile are marked seen there.
 			if (wasHidden) nextStep((n) => n + 1);
 			if (s.owner.kind === "end") pin();
-			else keepRow();
+			else keepPlace();
 		});
-	}, [keepRow, pin]);
+	}, [keepPlace, pin]);
 	useEffect(() => () => observer?.disconnect(), [observer]);
 	// Unmounted, nothing of the list waits: a queued frame would keep the list's callbacks, and through `latest` the props
 	// and what they close over (after an apply, the code of the generation the list was rendered by).
@@ -778,6 +822,7 @@ export function PlainList<R extends { readonly key: string }>(props: PlainListPr
 		// Not on our own write's scroll: the fallback read the reader's rows as it wrote, and a row above changing height
 		// before this event came (a long message folding under Show more) is what it still has to put back.
 		if (!ours) readKept();
+		readPlace();
 		if (bouncedBack) s.gesture?.rested();
 		check(reader && element.dataset.restoring === undefined && s.owner.kind !== "glide");
 	};
