@@ -48,6 +48,8 @@ export interface ConversationState {
 	/** The whole tree in file order. */
 	readonly entries: readonly SessionEntry[];
 	readonly leafId: string | null;
+	/** The leaf as the last run began; `undefined` when none has begun since the snapshot. */
+	readonly runFrom: string | null | undefined;
 	readonly session: SessionState;
 	/** The assistant message being written, or just ended and not yet an entry. */
 	readonly streaming: AssistantMessage | undefined;
@@ -77,6 +79,7 @@ export function createConversation(snapshot: SessionSnapshot): ConversationState
 		seq: snapshot.seq,
 		entries: snapshot.entries,
 		leafId: snapshot.leafId,
+		runFrom: undefined,
 		session: snapshot.state,
 		streaming: snapshot.streaming,
 		streamingArgs: Object.assign([], snapshot.streamingArgs),

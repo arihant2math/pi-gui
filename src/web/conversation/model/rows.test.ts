@@ -151,6 +151,30 @@ test("a call's status follows its result, then its execution, then the run", () 
 	]);
 });
 
+test("a call its run left without a result stays stopped in later runs", () => {
+	const statuses = (state: ConversationState) =>
+		rowsOf(state).flatMap((row) => (row.kind === "run" ? row.steps.map((step) => (step as Call).status) : []));
+	const cut = [user(1, "go"), assistant(2, [call("c1", "bash")])];
+	// The later run has started, its message is still to come.
+	const started = agentEvents(1, { type: "agent_start" }).reduce(
+		applyEvent,
+		createConversation(snapshotOf(chain(...cut))),
+	);
+	assert.deepEqual(statuses(started), ["stopped"]);
+	const asked = snapshotOf(chain(...cut, user(3, "go on")));
+	assert.deepEqual(statuses(createConversation(running(asked))), ["stopped"]);
+
+	// Its own run's calls may still be about to run, while their answer is written and after.
+	const streaming = assistant(4, [call("c2", "bash")]);
+	assert.deepEqual(statuses(createConversation(running({ ...asked, streaming }))), ["stopped", "running"]);
+	const entries = chain(...cut, user(3, "go on"), streaming);
+	assert.deepEqual(statuses(createConversation(running(snapshotOf(entries)))), ["stopped", "running"]);
+
+	// An extension's message can start a run as well.
+	const woken = chain(...cut, { type: "custom_message", customType: "note", content: "wake", display: false });
+	assert.deepEqual(statuses(createConversation(running(snapshotOf(woken)))), ["stopped"]);
+});
+
 test("a script's calls are steps of its call, never rows", () => {
 	const entries = chain(user(1, "go"), assistant(2, [call("s", "codemode", { code: "…" })]));
 	const state = agentEvents(

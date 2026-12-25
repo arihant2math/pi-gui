@@ -98,7 +98,7 @@ function withActivity(state: ConversationState, patch: Partial<Activity>): Conve
 function applyAgentEvent(state: ConversationState, event: WireAgentEvent): ConversationState {
 	switch (event.type) {
 		case "agent_start":
-			return { ...withActivity(state, { running: true }), cancelled: undefined };
+			return { ...withActivity(state, { running: true }), runFrom: state.leafId, cancelled: undefined };
 		case "agent_settled":
 			return { ...withActivity(state, { running: false }), streaming: undefined, streamingArgs: [] };
 		case "message_start":

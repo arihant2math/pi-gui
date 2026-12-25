@@ -236,6 +236,8 @@ class Pass {
 	readonly #keys = new Set<string>();
 	readonly #results = new Map<string, ToolResultMessage>();
 	readonly #nested = new Map<string, ToolRun[]>();
+	/** The answer whose calls may still be about to run: the latest message, if it came in the run going on. */
+	#latest: AgentMessage | undefined;
 	#steps: Step[] = [];
 	/** The calls made since the person's last message. */
 	#turn: Call[] = [];
@@ -270,11 +272,18 @@ class Pass {
 		const { activity, queue, ui } = state.session;
 		const branch = branchOf(state.entries, state.leafId);
 		for (const entry of branch) {
-			if (entry.type !== "message") continue;
-			if (entry.message.role === "toolResult") this.#results.set(entry.message.toolCallId, entry.message);
-			else if (entry.message.role === "assistant") this.#answers.push(entry.message);
+			if (entry.type === "message") {
+				if (entry.message.role === "toolResult") this.#results.set(entry.message.toolCallId, entry.message);
+				else this.#latest = entry.message;
+				if (entry.message.role === "assistant") this.#answers.push(entry.message);
+			} else if (entry.type === "custom_message") this.#latest = undefined;
+			// The message that starts a run comes a moment after its start.
+			if (entry.id === state.runFrom) this.#latest = undefined;
 		}
-		if (state.streaming !== undefined) this.#answers.push(state.streaming);
+		if (state.streaming !== undefined) {
+			this.#answers.push(state.streaming);
+			this.#latest = state.streaming;
+		}
 		for (const run of state.runs.values()) {
 			if (run.parent === undefined) continue;
 			const siblings = this.#nested.get(run.parent);
@@ -587,7 +596,8 @@ class Pass {
 		}
 		for (const [index, part] of message.content.entries()) {
 			if (part.type !== "toolCall") continue;
-			const call = this.#call(part, at, writing ? this.#state.streamingArgs[index] : undefined);
+			const argsText = writing ? this.#state.streamingArgs[index] : undefined;
+			const call = this.#call(part, at, argsText, message === this.#latest);
 			this.#turn.push(call);
 			if (this.#detail === 4) this.#push(`s:${call.id}`, [call], (key) => ({ kind: "step", key, call }));
 			else this.#steps.push(call);
@@ -606,13 +616,16 @@ class Pass {
 		if (calls.length === 0 || message.stopReason === "aborted" || message.stopReason === "error") this.#flush(false);
 	}
 
-	/** The call of `part`, with its result, else what its execution has so far; `argsText` while it is written. */
-	#call(part: ToolCall, at: number, argsText: string | undefined): Call {
+	/**
+	 * The call of `part`, with its result, else what its execution has so far; `argsText` while it is written. `latest`:
+	 * its answer is `#latest`. A call before that without a result was cut off with its run (a crash).
+	 */
+	#call(part: ToolCall, at: number, argsText: string | undefined, latest: boolean): Call {
 		const id = part.id;
 		const result = this.#results.get(id);
 		const run = this.#state.runs.get(id);
 		const nested = this.#nested.get(id);
-		const running = this.#state.session.activity.running;
+		const running = latest && this.#state.session.activity.running;
 		return this.#kept.keep(`call:${id}`, [part, argsText, result, run, running, ...(nested ?? [])], () => ({
 			kind: "call",
 			id,
