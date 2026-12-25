@@ -9,6 +9,8 @@ import type { ConversationId } from "../../protocol/session.ts";
 export interface ComposerHandle {
 	/** Puts `text` in front of the draft and focuses the field. */
 	insert(text: string): void;
+	/** Puts `text` in the draft's place and focuses the field, the caret after it. */
+	replace(text: string): void;
 	/** Puts `text` into the draft if nothing is written, as pi's editor takes a message gone back to; answers whether it did. */
 	offer(text: string): boolean;
 	/** Puts messages that were queued back in front of the draft. */

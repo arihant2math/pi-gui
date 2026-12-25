@@ -254,6 +254,7 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 		() => ({
 			// As the person asked to edit: the focus on a touch screen too.
 			insert: (text) => write(withInFront([text], draft.read()), "always"),
+			replace: (text) => write(text === "" ? NOTHING : [text], "always"),
 			offer: (text) => {
 				if (toText(draft.read()).trim() !== "") return false;
 				write([text], "unless-touch");

@@ -1,7 +1,7 @@
 // The command menu in Chrome, on the built page's fixtures. Where a page's rows arrive after it opens, the first row is
 // highlighted as if it had been there from the start, so Enter and Tab act on it; Back from a page shows the
 // commands the menu opened with; from a phone's rail drawer it is the menu of the screen behind the drawer; and a
-// phone's bigger text cuts no command's name.
+// phone's bigger text cuts no command's name. The larger editor it opens leaves the caret at the end of the message.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -145,4 +145,33 @@ test("on a phone the drawer's Search closes the drawer and offers the session's 
 	} finally {
 		if (size !== null) await page.setViewportSize(size);
 	}
+});
+
+test("after Done in the larger editor, writing goes on at the end of the message", async () => {
+	await page.goto(new URL(`/fixtures.html?show=${encodeURIComponent("frame/session")}`, server.url).href);
+	const field = page.locator("[data-session] [contenteditable=true]").first();
+	await field.click();
+	await page.keyboard.press("ControlOrMeta+a");
+	await page.keyboard.type("a draft");
+	/** Adds `more` in the larger editor, then waits for the composer to have the focus again. */
+	const edit = async (more: string) => {
+		await page.keyboard.press("ControlOrMeta+k");
+		await page.locator("[data-menu-row]").filter({ hasText: "Edit message in a larger editor…" }).click();
+		const sheet = page.locator("[data-draft-editor] textarea:focus");
+		await sheet.waitFor();
+		await page.keyboard.type(more);
+		await page.keyboard.press("ControlOrMeta+Enter");
+		await sheet.waitFor({ state: "detached" });
+		await field.and(page.locator(":focus")).waitFor();
+		// The caret is placed in the next frame.
+		await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+	};
+	await edit(" and more");
+	await page.keyboard.type("!");
+	assert.equal(await field.innerText(), "a draft and more!");
+	// Also where nothing was changed.
+	await page.keyboard.press("Home");
+	await edit("");
+	await page.keyboard.type("!");
+	assert.equal(await field.innerText(), "a draft and more!!");
 });

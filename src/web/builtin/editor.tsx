@@ -1,14 +1,20 @@
 // pi's "external editor" key (Ctrl+G in pi) in a page: the message being written, in a sheet with room for a long
-// one. Done puts the text back into the composer; a long paste shown short there is its whole text here, as pi hands
-// its editor the expanded text. The session draws the sheet and opens it on the main conversation's message, from any
-// pane; the side chat handles the command itself, for its own. A lost connection takes the side chat away until it is
-// read again, so a sheet drawn there would go with what was written in it.
+// one. Done puts the text back into the composer, the caret after it; a long paste shown short there is its whole
+// text here, as pi hands its editor the expanded text. The session draws the sheet and opens it on the main
+// conversation's message, from any pane; the side chat handles the command itself, for its own. A lost connection
+// takes the side chat away until it is read again, so a sheet drawn there would go with what was written in it.
 
 import { Button, TextArea } from "@earendil-works/elanor-react";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ConversationId } from "../../protocol/session.ts";
 import { defineCommand, useCommand } from "../commands/commands.ts";
-import { conversationDraft, defineConversationHandlers, toText, useConversationPlace } from "../conversation/index.ts";
+import {
+	type ComposerHandle,
+	conversationDraft,
+	defineConversationHandlers,
+	toText,
+	useConversationPlace,
+} from "../conversation/index.ts";
 import { Modal } from "../kit/overlays.ts";
 import { defineSessionBuiltin } from "./builtin.ts";
 import styles from "./editor.module.css";
@@ -24,6 +30,9 @@ const EditDraft = defineCommand({
 /** What opens the sheet of each session showing, on the message of one of its conversations. */
 const openers = new Map<string, (conversation: ConversationId) => void>();
 
+/** The composer of each conversation showing, by its draft. */
+const composers = new Map<object, RefObject<ComposerHandle | null>>();
+
 function DraftEditor({ world: { session } }: { world: SessionWorld }) {
 	const [edited, setEdited] = useState<ConversationId>();
 	useLayoutEffect(() => {
@@ -38,9 +47,19 @@ function DraftEditor({ world: { session } }: { world: SessionWorld }) {
 	);
 }
 
-/** The command where the focus is in another conversation than the main one: for the message written there. */
+/**
+ * Names the conversation's composer to the sheet, and handles the command where the focus is in another conversation
+ * than the main one: for the message written there.
+ */
 function EditOwnDraft() {
-	const { session, conversation } = useConversationPlace();
+	const { session, conversation, composer } = useConversationPlace();
+	useLayoutEffect(() => {
+		const draft = conversationDraft(session, conversation);
+		composers.set(draft, composer);
+		return () => {
+			if (composers.get(draft) === composer) composers.delete(draft);
+		};
+	}, [session, conversation, composer]);
 	useCommand(EditDraft, conversation === "main" ? undefined : () => openers.get(session)?.(conversation));
 	return null;
 }
@@ -64,7 +83,10 @@ function EditorSheet({
 		element?.setSelectionRange(element.value.length, element.value.length);
 	}, []);
 	const done = () => {
-		draft.write(text === "" ? [] : [text]);
+		// Written by the composer, which moves its caret too; one that is away (a lost connection) finds the draft.
+		const composer = composers.get(draft)?.current;
+		if (composer) composer.replace(text);
+		else draft.write(text === "" ? [] : [text]);
 		onClose();
 	};
 	return (
