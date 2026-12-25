@@ -9,6 +9,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CommandScope } from "../commands/scope.ts";
+import { keepFocus, putBackFocus } from "./kept-focus.ts";
 import type { PanesById } from "./pane.ts";
 import styles from "./pane-hosts.module.css";
 import { keepPlaces, putBackPlaces, watchScrollers } from "./scroll-places.ts";
@@ -97,13 +98,18 @@ export function PaneBody({
 			elements.add(element);
 			element.hidden = pane !== shown;
 			if (element.parentElement === own) continue;
-			if (element.isConnected) keepPlaces(element);
+			if (element.isConnected) {
+				keepPlaces(element);
+				keepFocus(element);
+			}
 			own.prepend(element);
 			putBackPlaces(element);
+			putBackFocus(element);
 		}
 		for (const child of paneElementsIn(own)) {
 			if (elements.has(child)) continue;
 			keepPlaces(child);
+			keepFocus(child);
 			child.remove();
 		}
 	});
@@ -112,7 +118,11 @@ export function PaneBody({
 	useLayoutEffect(() => {
 		const own = body.current;
 		return () => {
-			if (own !== null) for (const child of paneElementsIn(own)) keepPlaces(child);
+			if (own === null) return;
+			for (const child of paneElementsIn(own)) {
+				keepPlaces(child);
+				keepFocus(child);
+			}
 		};
 	}, []);
 	useEffect(() => {
