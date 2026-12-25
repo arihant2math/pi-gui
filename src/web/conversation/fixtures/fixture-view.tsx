@@ -99,7 +99,7 @@ export function ConversationFixtureView({ fixture }: { readonly fixture: Convers
 					</div>
 					{steps === undefined || StepsPane === undefined ? null : (
 						<aside className={styles.side}>
-							<StepsPane session={state.sessionId} target={steps} />
+							<StepsPane session={state.sessionId} shown target={steps} />
 						</aside>
 					)}
 				</div>

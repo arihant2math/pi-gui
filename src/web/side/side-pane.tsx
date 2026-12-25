@@ -4,7 +4,8 @@
 
 import { ForumIcon } from "@earendil-works/elanor-icons-react/forum";
 import { Button, Text } from "@earendil-works/elanor-react";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { isTouch } from "../conversation/composer/touch.ts";
 import { type ConversationState, ConversationView, InColumn } from "../conversation/index.ts";
 import { ConfirmPopover } from "../kit/index.ts";
 import { definePane, type PaneProps } from "../panes/panes.ts";
@@ -16,7 +17,7 @@ import "./side-commands.tsx";
 import styles from "./side-pane.module.css";
 
 /** The side chat of `session`. */
-function SidePane({ session }: PaneProps) {
+function SidePane({ session, shown }: PaneProps) {
 	const { status } = useOpenSession(session);
 	const state = useConversation(session, "side");
 	const chat = useSideChat(session);
@@ -30,6 +31,12 @@ function SidePane({ session }: PaneProps) {
 		takeFocusAsked(session);
 		root.current?.querySelector<HTMLElement>("[data-message]")?.focus({ preventScroll: true });
 	}, [session, focusAsked, ready]);
+	// Back from behind another tab its composer takes the keys, as a composer does when it mounts: not on a touch
+	// screen, where the focus would raise the keyboard unasked.
+	useEffect(() => {
+		if (shown && !isTouch())
+			root.current?.querySelector<HTMLElement>("[data-message]")?.focus({ preventScroll: true });
+	}, [shown]);
 	if (state === undefined) {
 		// Without its host a session has no side chat, nor where it was refused; a short wait for one draws nothing.
 		if (refused || status === "stopped" || status === "failed")
@@ -94,4 +101,11 @@ function useMainAtWork(session: string): boolean {
 	);
 }
 
-definePane({ kind: "side", title: messages.sideChat, icon: ForumIcon, component: SidePane });
+definePane({
+	kind: "side",
+	title: messages.sideChat,
+	icon: ForumIcon,
+	component: SidePane,
+	// The Steps pane draws a run of the transcript here, in the same group of tabs: behind it this one stays.
+	keepMounted: true,
+});

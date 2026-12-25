@@ -29,6 +29,8 @@ export interface PaneProps {
 	session: string;
 	/** What the opener passed, e.g. which run the Steps pane shows. */
 	target: string | undefined;
+	/** Whether the pane is in sight: false for a view kept mounted while another tab of its group shows. */
+	shown: boolean;
 }
 
 const views = new Map<string, PaneView>();

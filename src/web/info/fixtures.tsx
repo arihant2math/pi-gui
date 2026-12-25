@@ -139,6 +139,8 @@ defineFixture({
 	id: "info/loading",
 	render: () => {
 		const View = paneView("info")?.component;
-		return <FixtureWorld>{View === undefined ? null : <View session="s-gone" target={undefined} />}</FixtureWorld>;
+		return (
+			<FixtureWorld>{View === undefined ? null : <View session="s-gone" shown target={undefined} />}</FixtureWorld>
+		);
 	},
 });

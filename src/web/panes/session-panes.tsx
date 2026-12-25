@@ -42,10 +42,12 @@ function Grid({ session, conversation }: { session: string; conversation: ReactN
 	const root = useRef<HTMLDivElement>(null);
 	const order = panesOf(tree);
 	const targets = usePaneTargets(session);
-	const panes = new Map(order.map((pane) => [pane, drawn(pane, session, conversation, targets)]));
 	// Shown: on a phone the focused pane alone, else each group's tab in use; a pane not shown is mounted only where
 	// it is kept.
 	const shown = narrow ? [focused] : groupsOf(tree).map((group) => group.active);
+	const panes = new Map(
+		order.map((pane) => [pane, drawn(pane, session, conversation, targets, shown.includes(pane))]),
+	);
 	const mounted = order.filter((pane) => shown.includes(pane) || panes.get(pane)?.keepMounted === true);
 	const elementOf = usePaneElements(mounted);
 	usePaneCommands(layout, panes, !narrow);
@@ -89,6 +91,7 @@ function drawn(
 	session: string,
 	conversation: ReactNode,
 	targets: ReadonlyMap<string, readonly PaneTarget[]>,
+	shown: boolean,
 ): Pane {
 	// The conversation's draft and place live in the page: it stays mounted behind another tab.
 	if (pane === CONVERSATION) {
@@ -109,7 +112,7 @@ function drawn(
 		keepMounted: view.keepMounted === true,
 		content: (
 			<ViewBoundary code={[pane]}>
-				<view.component session={session} target={target} />
+				<view.component session={session} shown={shown} target={target} />
 			</ViewBoundary>
 		),
 	};
