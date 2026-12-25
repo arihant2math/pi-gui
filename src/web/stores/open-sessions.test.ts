@@ -123,6 +123,24 @@ test("a stopped session is back with the snapshot of the host another page start
 	assert.equal(store.read(SESSION)?.conversations.get("main")?.entries.at(-1)?.id, later.id);
 });
 
+test("with its host gone nothing goes on in any of a session's conversations, and what was queued stays", async () => {
+	const { server, answer, closed } = fakeServer();
+	const store = openSessions(server);
+	store.follow(SESSION);
+	const queue = { steering: ["and the tests"], followUp: [] };
+	const state = { ...MAIN.state, activity: activity({ running: true }), queue };
+	await answer("sessions.open", { ...MAIN, state });
+	store.load(SESSION, "side");
+	await answer("session.snapshot", { ...SIDE, state });
+	closed("killed");
+	const { status, conversations } = store.read(SESSION)!;
+	assert.equal(status, "stopped");
+	for (const id of ["main", "side"] as const) {
+		assert.deepEqual(conversations.get(id)?.session.activity, activity({}));
+		assert.deepEqual(conversations.get(id)?.session.queue, queue);
+	}
+});
+
 test("a session is marked as working while the person's own command runs, as the host's index marks it", async () => {
 	const { server, push, answer } = fakeServer();
 	const store = openSessions(server);

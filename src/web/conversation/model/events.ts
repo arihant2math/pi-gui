@@ -9,6 +9,7 @@ import type {
 	WireAgentEvent,
 	WireAssistantEvent,
 } from "../../../protocol/session.ts";
+import { parsePartialJson } from "./partial-json.ts";
 import { type ConversationState, createConversation, type ToolRun } from "./state.ts";
 
 /** `state` after `event`. Events of another conversation, and those the state already has, change nothing. */
@@ -35,6 +36,45 @@ export function applyEvent(state: ConversationState, event: SessionEvent): Conve
 		default:
 			return next;
 	}
+}
+
+/**
+ * `state` once its host is gone, at the time `at`: nothing goes on, and what was under way stands as far as it came.
+ * The queue stays as it is: its texts are the person's.
+ */
+export function withoutHost(state: ConversationState, at: number): ConversationState {
+	const runs = new Map(state.runs);
+	for (const run of state.runs.values()) {
+		if (run.status === "running") runs.set(run.id, { ...run, status: "stopped", stoppedAt: at });
+	}
+	const session: SessionState = {
+		...state.session,
+		activity: { running: false, compacting: undefined, summarizingBranch: false, retry: undefined, bash: undefined },
+		kernel: { running: false, tasks: [] },
+		// The next host lists them as failed too.
+		subagents: state.session.subagents.map((agent) =>
+			agent.status === "running" ? { ...agent, status: "failed", endedAt: at } : agent,
+		),
+	};
+	const next = { ...state, session, runs };
+	const { streaming, streamingArgs } = state;
+	if (streaming === undefined) return next;
+	// No entry will come for the answer being written: it ends here as one the person stopped does.
+	const content = streaming.content.map((part, index) => {
+		const args = streamingArgs[index];
+		if (part.type !== "toolCall" || args === undefined) return part;
+		return { ...part, arguments: parsePartialJson(args) as ToolCall["arguments"] };
+	});
+	return appendEntry(
+		{ ...next, streamingArgs: [] },
+		{
+			type: "message",
+			id: `cut:${streaming.timestamp}`,
+			parentId: state.leafId,
+			timestamp: new Date(at).toISOString(),
+			message: { ...streaming, content, stopReason: "aborted" },
+		},
+	);
 }
 
 function withSession(

@@ -19,9 +19,12 @@ export interface ToolRun {
 	readonly args: unknown;
 	/** The call that made this one (a codemode script's), if any. */
 	readonly parent: string | undefined;
-	readonly status: "running" | "done" | "failed";
+	/** `stopped`: its host was gone before it ended. */
+	readonly status: "running" | "done" | "failed" | "stopped";
 	readonly result: AgentToolResult<unknown> | undefined;
 	readonly durationMs: number | undefined;
+	/** When its host was gone, for a `stopped` one: no result will say when it ended. */
+	readonly stoppedAt?: number;
 }
 
 /** Text the host put into the composer; `seq` tells one put from the next. */

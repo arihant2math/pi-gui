@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionEvent, SessionSnapshot } from "../../../protocol/session.ts";
-import { applyEvent } from "./events.ts";
+import { applyEvent, withoutHost } from "./events.ts";
 import { type ConversationState, createConversation } from "./state.ts";
 import { agentEvents, assistant, call, chain, restingState, snapshotOf, toolResult, update, user } from "./testing.ts";
 
@@ -244,4 +244,46 @@ test("a `!` command in the snapshot stands with its output, and goes on", () => 
 	const start = createConversation(snapshot);
 	const running = apply(start, agentEvents(1, { type: "bash_execution_update", delta: "b\n" }));
 	assert.deepEqual([running.bashCommand, running.bashOutput], ["make", "a\nb\n"]);
+});
+
+test("without its host the calls that ran are stopped with what they gave, those that ended stay", () => {
+	const result = { content: [{ type: "text" as const, text: "a" }], details: undefined };
+	const start = apply(
+		createConversation(snapshotOf([])),
+		agentEvents(
+			1,
+			{ type: "agent_start" },
+			{ type: "tool_execution_start", toolCallId: "c1", toolName: "bash", args: {} },
+			{ type: "tool_execution_end", toolCallId: "c1", toolName: "bash", result, isError: false, durationMs: 4 },
+			{ type: "tool_execution_update", toolCallId: "c2", toolName: "bash", args: {}, partialResult: result },
+		),
+	);
+	const gone = withoutHost(start, 9);
+	assert.equal(gone.session.activity.running, false);
+	assert.equal(gone.runs.get("c1"), start.runs.get("c1"));
+	assert.deepEqual(gone.runs.get("c2"), { ...start.runs.get("c2"), status: "stopped", stoppedAt: 9 });
+});
+
+test("without its host the answer being written ends as far as it came", () => {
+	const start = apply(
+		createConversation(snapshotOf(chain(user(1, "hi")))),
+		agentEvents(
+			1,
+			{ type: "message_start", message: assistant(2, [], { stopReason: "pending" }) },
+			update({ type: "text_start", contentIndex: 0 }),
+			update({ type: "text_delta", contentIndex: 0, delta: "Read" }),
+			update({ type: "toolcall_start", contentIndex: 1, id: "c1", toolName: "read" }),
+			update({ type: "toolcall_delta", contentIndex: 1, delta: '{"path":"a.' }),
+		),
+	);
+	const gone = withoutHost(start, 9);
+	assert.equal(gone.streaming, undefined);
+	const last = gone.entries.at(-1);
+	assert.equal(gone.leafId, last?.id);
+	assert.ok(last?.type === "message" && last.message.role === "assistant");
+	assert.equal(last.message.stopReason, "aborted");
+	assert.deepEqual(last.message.content, [
+		{ type: "text", text: "Read" },
+		{ type: "toolCall", id: "c1", name: "read", arguments: { path: "a." } },
+	]);
 });

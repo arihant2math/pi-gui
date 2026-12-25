@@ -8,7 +8,7 @@
 
 import { createContext, use, useEffect, useSyncExternalStore } from "react";
 import type { ConversationId, SessionEvent, SessionSnapshot, UiRequest, UiResponse } from "../../protocol/session.ts";
-import { applyEvent } from "../conversation/model/events.ts";
+import { applyEvent, withoutHost } from "../conversation/model/events.ts";
 import { type ConversationState, createConversation } from "../conversation/model/state.ts";
 import { conversationSummary } from "../conversation/model/summary.ts";
 import { errorText, notify } from "../notices/notices.ts";
@@ -203,7 +203,10 @@ export function openSessions(server: Server): OpenSessions {
 	});
 	server.on("session.closed", ({ error }, session) => {
 		const now = session === undefined ? undefined : sessions.get(session);
-		if (session !== undefined && now !== undefined) set(session, { ...now, status: "stopped", error, requests: [] });
+		if (session === undefined || now === undefined) return;
+		const at = Date.now();
+		const conversations = new Map([...now.conversations].map(([id, state]) => [id, withoutHost(state, at)]));
+		set(session, { ...now, status: "stopped", error, conversations, requests: [] });
 	});
 
 	return {

@@ -24,7 +24,7 @@ export type Detail = 1 | 2 | 3 | 4;
 
 /**
  * Where a tool call stands: its arguments still being written, running (or about to), over, failed, or left without
- * a result because its run was stopped.
+ * a result because its run was stopped or its host was gone.
  */
 export type CallStatus = "writing" | "running" | "done" | "failed" | "stopped";
 
@@ -637,7 +637,7 @@ class Pass {
 					? nested.map((each) => this.#nestedRun(each, at))
 					: (result?.nestedCalls?.calls.map((record) => recordedCall(record, at)) ?? NO_CALLS),
 			at,
-			endedAt: result?.timestamp,
+			endedAt: result?.timestamp ?? run?.stoppedAt,
 		}));
 	}
 
