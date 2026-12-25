@@ -37,9 +37,17 @@ export function PaneChips({
 	const open = panesOf(layout.tree).flatMap((pane) => panes.get(pane) ?? []);
 	const shown = layout.focused;
 	const chips = useRef<HTMLDivElement>(null);
+	// The chip of the pane shown is scrolled into sight, and it stays in sight as the row gets narrower (a phone turned
+	// upright): the observer reports once as it begins, then at each new size of the row.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the pane shown is what moves the row
 	useEffect(() => {
-		chips.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+		const row = chips.current;
+		if (row === null) return;
+		const resized = new ResizeObserver(() => {
+			row.querySelector("[data-active]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+		});
+		resized.observe(row);
+		return () => resized.disconnect();
 	}, [shown]);
 	const group = groupOf(layout.tree, shown)?.paneGroup;
 	return (
