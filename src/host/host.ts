@@ -384,6 +384,9 @@ export class Host implements HostContext {
 		if (Object.keys(changed).length === 0) return;
 		Object.assign(this.state, changed);
 		this.emit(toStateEvent(changed));
+		if ("scopedModels" in changed || "autoCompaction" in changed) {
+			for (const conversation of this.conversations.values()) conversation.settingsChanged?.();
+		}
 		this.report();
 	}
 

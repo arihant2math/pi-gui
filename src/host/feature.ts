@@ -62,6 +62,8 @@ export interface ConversationSource {
 	cycleModel?(direction: Params<"session.cycleModel">["direction"]): Promise<Result<"session.cycleModel">>;
 	/** Change its thinking level (`session.setThinkingLevel`). */
 	setThinkingLevel?(level: Params<"session.setThinkingLevel">["level"], persist: boolean): void | Promise<void>;
+	/** `scopedModels` or `autoCompaction` of the main conversation's state changed: they are the whole session's. */
+	settingsChanged?(): void;
 	/** The image one of its entries names by `blob` (`session.blob`). */
 	blob?(blob: string): Result<"session.blob"> | Promise<Result<"session.blob">>;
 }

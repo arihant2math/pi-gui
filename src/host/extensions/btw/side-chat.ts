@@ -133,6 +133,8 @@ export class SideChat {
 			setModel: (provider, id) => this.setModel(provider, id),
 			cycleModel: (direction) => this.cycleModel(direction),
 			setThinkingLevel: (level) => this.setThinkingLevel(level),
+			// Also how it first hears of them: the host reads them only after `session_start`.
+			settingsChanged: () => this.sync(),
 		});
 	}
 

@@ -293,6 +293,29 @@ test("cycling the side chat's model leaves the main conversation's alone, and br
 	}
 });
 
+test("the side chat's state has the models chosen for cycling and auto-compaction, and follows their changes", async () => {
+	const host = await startHost({
+		prepare: ({ agentDir }) =>
+			writeFileSync(
+				join(agentDir, "settings.json"),
+				JSON.stringify({ enabledModels: ["faux/faux-2"], compaction: { enabled: false } }),
+			),
+	});
+	try {
+		const { state } = await host.request("session.snapshot", { conversation: "side" });
+		assert.deepEqual([state.scopedModels.map(({ id }) => id), state.autoCompaction], [["faux-2"], false]);
+
+		await host.request("session.setScopedModels", { models: [{ provider: "faux", id: "faux-1" }] });
+		await side(host, (event) => event.type === "state" && event.patch.scopedModels?.[0]?.id === "faux-1");
+
+		writeFileSync(join(host.agentDir, "settings.json"), JSON.stringify({ compaction: { enabled: true } }));
+		host.changed("settings");
+		await side(host, (event) => event.type === "state" && event.patch.autoCompaction === true);
+	} finally {
+		await host.stop();
+	}
+});
+
 test("stopping an answer gives the waiting questions back and records nothing", async () => {
 	const host = await startHost({ tokensPerSecond: 50, replies: [says(LONG), says("Never said.")] });
 	try {
