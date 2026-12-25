@@ -45,7 +45,7 @@ import { MessagePrompt } from "./message-prompt.tsx";
 import { messages } from "./messages.ts";
 import { FieldNotice, keepFocusOnControls, type NoticeAction } from "./notices.tsx";
 import { PictureStrip } from "./picture-strip.tsx";
-import { ACCEPT, imageInputs, takeLeftPictures, usePictures } from "./pictures.ts";
+import { ACCEPT, imageInputs, takeLeftAttached, usePictures } from "./pictures.ts";
 import { SendOrStop } from "./send-button.tsx";
 import { type Behavior, isBash, sendingOf, stoppingOf } from "./sending.ts";
 import { type CommandSource, MessageSuggestions } from "./suggestions.tsx";
@@ -93,9 +93,12 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 	const [failure, setFailure] = useState<string>();
 	const pictures = usePictures(setFailure);
 	const { restore } = pictures;
-	// What was attached on the start screen while this session started.
+	// What was attached on the start screen while this session started, and its notice for what wasn't.
 	useEffect(() => {
-		takeLeftPictures(draft)?.then(restore);
+		takeLeftAttached(draft)?.then(({ pictures, failure }) => {
+			restore(pictures);
+			if (failure !== undefined) setFailure(failure);
+		});
 	}, [draft, restore]);
 	// What this page sent, for the arrow keys: slash commands and `!` lines never reach the conversation's entries.
 	const [sentHere, setSentHere] = useState(NO_TEXTS);

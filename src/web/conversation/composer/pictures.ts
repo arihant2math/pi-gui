@@ -72,18 +72,24 @@ export function imageInputs(list: readonly Picture[]): ImageInput[] {
 	return list.map(({ mimeType, data }) => ({ mimeType, data }));
 }
 
-const left = new WeakMap<Stored<Message>, Promise<readonly Picture[]>>();
-
-/** Leaves `pictures` for the composer of `draft`, which isn't there yet. */
-export function leavePictures(draft: Stored<Message>, pictures: Promise<readonly Picture[]>): void {
-	left.set(draft, pictures);
+/** What one composer leaves another: its pictures, and the words of its notice, such as for a file not attached. */
+export interface LeftAttached {
+	readonly pictures: readonly Picture[];
+	readonly failure: string | undefined;
 }
 
-/** Takes the pictures left for the composer of `draft`, if any were. */
-export function takeLeftPictures(draft: Stored<Message>): Promise<readonly Picture[]> | undefined {
-	const pictures = left.get(draft);
+const left = new WeakMap<Stored<Message>, Promise<LeftAttached>>();
+
+/** Leaves `attached` for the composer of `draft`, which isn't there yet. */
+export function leaveAttached(draft: Stored<Message>, attached: Promise<LeftAttached>): void {
+	left.set(draft, attached);
+}
+
+/** Takes what was left for the composer of `draft`, if anything was. */
+export function takeLeftAttached(draft: Stored<Message>): Promise<LeftAttached> | undefined {
+	const attached = left.get(draft);
 	left.delete(draft);
-	return pictures;
+	return attached;
 }
 
 /** A composer's attached pictures; `onRefused` takes the words for a file that wasn't attached. */

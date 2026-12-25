@@ -24,7 +24,7 @@ import { MessagePrompt } from "./message-prompt.tsx";
 import { messages } from "./messages.ts";
 import { FieldNotice, keepFocusOnControls } from "./notices.tsx";
 import { PictureStrip } from "./picture-strip.tsx";
-import { ACCEPT, imageInputs, leavePictures, type Pictures, usePictures } from "./pictures.ts";
+import { ACCEPT, imageInputs, type LeftAttached, leaveAttached, type Pictures, usePictures } from "./pictures.ts";
 import { SendOrStop } from "./send-button.tsx";
 import { MessageSuggestions } from "./suggestions.tsx";
 import { isTouch } from "./touch.ts";
@@ -77,13 +77,23 @@ export interface StartAttached {
 	readonly pictures: Pictures;
 	readonly failure: string | undefined;
 	setFailure(text: string | undefined): void;
+	/** Both once every file being read is attached or refused, also when the screen is gone by then. */
+	settled(): Promise<LeftAttached>;
 }
 
 /** The start screen's attached pictures: held by the screen, as another folder brings another composer. */
 export function useStartAttached(): StartAttached {
-	const [failure, setFailure] = useState<string>();
+	const [failure, show] = useState<string>();
+	// The failure as it is before the next render, and after the last.
+	const now = useRef<string>(undefined);
+	const setFailure = useCallback((text: string | undefined) => {
+		now.current = text;
+		show(text);
+	}, []);
 	const pictures = usePictures(setFailure);
-	return { pictures, failure, setFailure };
+	const { ready } = pictures;
+	const settled = useCallback(async () => ({ pictures: await ready(), failure: now.current }), [ready]);
+	return { pictures, failure, setFailure, settled };
 }
 
 /**
@@ -98,7 +108,7 @@ export function StartComposer(props: {
 	attached: StartAttached;
 }): ReactNode {
 	const { choice } = props;
-	const { pictures, failure, setFailure } = props.attached;
+	const { pictures, failure, setFailure, settled } = props.attached;
 	const actions = useRef<ComposerActions<PasteChip>>(null);
 	const draft = startDraft();
 	const blocked = useSyncExternalStore(subscribeStarting, () => starting);
@@ -125,12 +135,12 @@ export function StartComposer(props: {
 				// Before the page goes there, so the session's composer comes with it and has the caret at its end.
 				const theirs = conversationDraft(goingTo, "main");
 				theirs.write(added);
-				leavePictures(theirs, pictures.ready());
+				leaveAttached(theirs, settled());
 				draft.write(NOTHING);
 			});
 			setStarting(false);
 		},
-		[draft, setFailure],
+		[draft, setFailure, settled],
 	);
 	const send = useCallback(() => actions.current?.submit(), []);
 	const modelPicker = useRef<ModelPickerHandle>(null);
