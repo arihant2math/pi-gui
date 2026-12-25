@@ -199,7 +199,8 @@
 }
 
 .text,
-.lead {
+.lead,
+.ending {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -210,6 +211,12 @@
 	flex: 1 0 50%;
 	max-inline-size: max-content;
 	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+/* The text before it gives way first; cut only where the row hasn't room for it alone. */
+.ending {
+	flex: none;
+	max-inline-size: 100%;
 }
 
 /* A call's verb at the row's own weight: here only what the person wrote is stressed. */

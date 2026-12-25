@@ -189,7 +189,7 @@ function SwitchedTo({ provider, id }: { provider: string; id: string }) {
 
 /** An entry's words on one line, cut short where the row ends. */
 function Words({ words, session, cwd }: { words: EntryWords; session: string; cwd: string }) {
-	const { kind, lead, text } = words;
+	const { kind, lead, text, end } = words;
 	if (words.call !== undefined) {
 		const label = callLabel(words.call, { session, cwd });
 		return (
@@ -215,6 +215,7 @@ function Words({ words, session, cwd }: { words: EntryWords; session: string; cw
 					<SwitchedTo id={words.model.id} provider={words.model.provider} />
 				)}
 			</span>
+			{end === undefined ? null : <span className={styles.ending}>{end}</span>}
 		</span>
 	);
 }

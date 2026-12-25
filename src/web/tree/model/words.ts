@@ -23,6 +23,8 @@ export interface EntryWords {
 	readonly lead: string | undefined;
 	/** The entry's text on one line; a tool's name for a call. */
 	readonly text: string;
+	/** Words after the text, which stay whole where the text is cut short: how a background task ended. */
+	readonly end: string | undefined;
 	/** The text is why an answer failed. */
 	readonly failed: boolean;
 	/** A tool's result: its call, drawn in the transcript's words. */
@@ -54,12 +56,14 @@ function proseLine(text: string): string {
 }
 
 function words(kind: EntryKind, text: string, lead?: string): EntryWords {
-	return { kind, lead, text, failed: false, call: undefined, model: undefined };
+	return { kind, lead, text, end: undefined, failed: false, call: undefined, model: undefined };
 }
 
 /** An extension's message: its text, or for a background task's report what the transcript's marker says of it. */
 function extensionWords(type: string, content: string | (TextContent | ImageContent)[], details: unknown): EntryWords {
-	return words("extension", type === REPORT_TYPE ? reportWords(details).join(" ") : oneLine(textOf(content)));
+	if (type !== REPORT_TYPE) return words("extension", oneLine(textOf(content)));
+	const [what, how] = reportWords(details);
+	return { ...words("extension", what), end: how };
 }
 
 /** The file lists pi ends a summary with, between tags of its own. */
@@ -169,8 +173,8 @@ function partsText(content: string | readonly (TextContent | ImageContent)[]): s
 
 /** What the search reads of `entry`, in lower case: its row's words and its whole text, a call's arguments too. */
 export function searchText(entry: SessionEntry, tree: SessionTree, label: string | undefined): string {
-	const { lead, text } = entryWords(entry, tree);
-	const parts = [label, lead, text];
+	const { lead, text, end } = entryWords(entry, tree);
+	const parts = [label, lead, text, end];
 	if (entry.type === "message") {
 		const message = entry.message;
 		if (message.role === "toolResult") {

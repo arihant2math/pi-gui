@@ -292,13 +292,14 @@ test("a background task's report says once which task and how it ended; the sear
 	];
 	const tree = treeOf(entries);
 	assert.deepEqual(
-		entries.map((each) => entryWords(each, tree)).map(({ lead, text }) => [lead, text]),
+		entries.map((each) => entryWords(each, tree)).map(({ lead, text, end }) => [lead, text, end]),
 		[
-			[undefined, "Background task ticker failed · 20.7s"],
-			[undefined, "2 background tasks ended"],
-			[undefined, "The kernel kept its state"],
+			[undefined, "Background task ticker", "failed · 20.7s"],
+			[undefined, "2 background tasks ended", undefined],
+			[undefined, "The kernel kept its state", undefined],
 		],
 	);
+	assert.equal(treeRows(tree, null, view("default", "ticker failed ·")).rows.length, 1);
 	assert.equal(treeRows(tree, null, view("default", "no such table")).rows.length, 3);
 	assert.equal(copyText(entries[0] as SessionEntry), told);
 });
