@@ -569,6 +569,8 @@ export class Host implements HostContext {
 		// An extension waiting for an answer would keep its run from ending.
 		this.requests.cancelAll();
 		await this.started?.dispose();
+		// A subagent's parent counts what it used from its entries, and its end adds some: the usage of agents it stopped.
+		if (this.unattended && this.ready) this.flush();
 	}
 
 	private onEvent(event: AgentSessionEvent): void {

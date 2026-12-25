@@ -464,27 +464,25 @@ test("a running agent is stopped, and says so", async () => {
 	}
 });
 
-/** The tokens the assistant wrote in a conversation, by its own messages. */
+/** The tokens written in a conversation, by its own messages and those of the agents below it. */
 async function written(host: TestHost, conversation: ConversationId = "main"): Promise<number> {
-	const { entries } = await host.request("session.snapshot", { conversation });
-	return entries.reduce(
+	const { entries, state } = await host.request("session.snapshot", { conversation });
+	const own = entries.reduce(
 		(sum, entry) =>
 			entry.type === "message" && entry.message.role === "assistant" ? sum + entry.message.usage.output : sum,
 		0,
 	);
+	assert.ok(own > 0);
+	const path = conversation === "main" ? "agent:" : `${conversation}/`;
+	const below = await Promise.all(state.subagents.map(({ id }) => written(host, `${path}${id}` as ConversationId)));
+	return below.reduce((sum, tokens) => sum + tokens, own);
 }
 
-/** Checks that the session counts what it wrote itself and what each of its subagents did, once. */
+/** Checks that the session counts what it wrote itself and what every subagent below it did, once. */
 async function assertAllCounted(host: TestHost, agents: number): Promise<void> {
 	const { state } = await host.request("session.snapshot", {});
 	assert.equal(state.subagents.length, agents);
-	const own = await written(host);
-	const theirs = await Promise.all(state.subagents.map(({ id }) => written(host, `agent:${id}`)));
-	assert.ok(theirs.every((tokens) => tokens > 0));
-	assert.equal(
-		state.stats.tokens.output,
-		theirs.reduce((sum, tokens) => sum + tokens, own),
-	);
+	assert.equal(state.stats.tokens.output, await written(host));
 }
 
 /** Waits until a subagent of the session runs a command. */
@@ -540,6 +538,46 @@ test("what a subagent used before it was stopped, or a reload ended it, is in th
 		await working(host);
 		await host.request("session.reload", {});
 		await assertAllCounted(host, 2);
+	} finally {
+		await host.stop();
+	}
+});
+
+test("what a subagent's own subagents used is in the session's totals once, at any depth", async () => {
+	const nested = (prompt: string) => calls("agent", { description: "Nested", prompt });
+	const host = await startHost({
+		replies: [nested("Outer task"), says("Done.")],
+		subagents: {
+			"Outer task": [nested("Middle task"), says("Outer done.")],
+			"Middle task": [nested("Inner task"), says("Middle done.")],
+			"Inner task": [says("Inner done. ".repeat(100))],
+		},
+	});
+	try {
+		await host.request("session.prompt", { text: "Go" });
+		await host.agent("agent_settled");
+		await assertAllCounted(host, 1);
+	} finally {
+		await host.stop();
+	}
+});
+
+test("what a subagent's own subagent used before both were stopped is in the session's totals", async () => {
+	const host = await startHost({
+		replies: [calls("agent", { description: "Outer", prompt: "Outer task" }), says("Done.")],
+		subagents: {
+			"Outer task": [calls("agent", { description: "Inner", prompt: "Inner task" })],
+			"Inner task": [calls("bash", { command: "sleep 60" })],
+		},
+	});
+	try {
+		await host.request("session.prompt", { text: "Go" });
+		const inner = (event: SessionEvent) =>
+			event.conversation.includes("/") && event.type === "agent" && event.event.type === "tool_execution_start";
+		while (!host.others.some(inner)) await new Promise((resolve) => setTimeout(resolve, 20));
+		await host.request("session.abort", { conversation: "main" });
+		await host.until((event) => event.type === "state" && event.patch.subagents?.[0]?.status === "failed");
+		await assertAllCounted(host, 1);
 	} finally {
 		await host.stop();
 	}

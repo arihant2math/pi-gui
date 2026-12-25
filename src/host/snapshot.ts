@@ -6,6 +6,7 @@
 
 import { readFile } from "node:fs/promises";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
+import type { Usage } from "@earendil-works/pi-ai";
 import {
 	type FileEntry,
 	migrateSessionEntries,
@@ -84,6 +85,14 @@ function bareModel(provider: string, id: string): ModelRef {
 	return { provider, id, name: id, reasoning: false, images: false, contextWindow: 0 };
 }
 
+/** What an entry adds to pi's totals; nothing for an entry that used no model. */
+export function usageOf(entry: SessionEntry): Usage | undefined {
+	if (entry.type === "usage" || entry.type === "branch_summary" || entry.type === "compaction") return entry.usage;
+	if (entry.type !== "message") return undefined;
+	const { message } = entry;
+	return message.role === "assistant" || message.role === "toolResult" ? message.usage : undefined;
+}
+
 /** What pi's `getSessionStats` counts, for entries no session holds. */
 export function statsOf(
 	entries: readonly SessionEntry[],
@@ -101,34 +110,23 @@ export function statsOf(
 		tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 		cost: 0,
 	};
-	const add = (usage: {
-		input: number;
-		output: number;
-		cacheRead: number;
-		cacheWrite: number;
-		cost: { total: number };
-	}) => {
-		stats.tokens.input += usage.input;
-		stats.tokens.output += usage.output;
-		stats.tokens.cacheRead += usage.cacheRead;
-		stats.tokens.cacheWrite += usage.cacheWrite;
-		stats.cost += usage.cost.total;
-	};
 	for (const entry of entries) {
-		if ((entry.type === "usage" || entry.type === "branch_summary" || entry.type === "compaction") && entry.usage) {
-			add(entry.usage);
+		const usage = usageOf(entry);
+		if (usage) {
+			stats.tokens.input += usage.input;
+			stats.tokens.output += usage.output;
+			stats.tokens.cacheRead += usage.cacheRead;
+			stats.tokens.cacheWrite += usage.cacheWrite;
+			stats.cost += usage.cost.total;
 		}
 		if (entry.type !== "message") continue;
 		stats.totalMessages++;
 		const message = entry.message;
 		if (message.role === "user") stats.userMessages++;
-		else if (message.role === "toolResult") {
-			stats.toolResults++;
-			if (message.usage) add(message.usage);
-		} else if (message.role === "assistant") {
+		else if (message.role === "toolResult") stats.toolResults++;
+		else if (message.role === "assistant") {
 			stats.assistantMessages++;
 			stats.toolCalls += message.content.filter((part) => part.type === "toolCall").length;
-			add(message.usage);
 		}
 	}
 	const { input, output, cacheRead, cacheWrite } = stats.tokens;

@@ -4,13 +4,14 @@
 import { realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { AgentToolResult, AgentToolUpdateCallback } from "@earendil-works/pi-agent-core";
-import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { SubagentStart } from "../../../protocol/host.ts";
 import type { SubagentRun, WireAgentEvent } from "../../../protocol/session.ts";
 import type { Agents } from "./agents.ts";
 import { type AgentLaunch, STOPPED, sessionFile, writeLaunch } from "./files.ts";
 import { describeToolCall, formatDuration, head } from "./text.ts";
+import { Used } from "./used.ts";
 import { createWorktree, settleWorktree } from "./worktree.ts";
 
 /** How deep this process is nested below the person's session, which is 0. */
@@ -44,17 +45,6 @@ function stats(run: SubagentRun): string {
 	const duration = formatDuration((run.endedAt ?? Date.now()) - run.startedAt);
 	const cost = run.cost ? ` · $${run.cost.toFixed(2)}` : "";
 	return `agent ${run.id} · ${run.agentType} · ${run.toolCalls} tool calls · ${duration}${cost}`;
-}
-
-function add(into: Usage, usage: Usage): void {
-	into.input += usage.input;
-	into.output += usage.output;
-	into.cacheRead += usage.cacheRead;
-	into.cacheWrite += usage.cacheWrite;
-	into.totalTokens += usage.totalTokens;
-	for (const part of ["input", "output", "cacheRead", "cacheWrite", "total"] as const) {
-		into.cost[part] += usage.cost[part];
-	}
 }
 
 /**
@@ -99,29 +89,20 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 		args.onUpdate({ content: [{ type: "text", text: run.lastAction ?? "" }], details: { ...run } });
 	};
 
-	const usage: Usage = {
-		input: 0,
-		output: 0,
-		cacheRead: 0,
-		cacheWrite: 0,
-		totalTokens: 0,
-		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-	};
-	/** The model that answers, as its latest message names it. */
-	let answering: Pick<AssistantMessage, "provider" | "model"> | undefined;
+	const used = new Used(ctx.model && { provider: ctx.model.provider, model: ctx.model.id });
 	let lastText = "";
 	// Of the latest assistant message only: a later success clears an earlier failed attempt.
 	let error: string | undefined;
 	const onEvent = (event: WireAgentEvent) => {
 		if (event.type === "message_end" && event.message.role === "assistant") {
 			const message = event.message as AssistantMessage;
-			add(usage, message.usage);
-			answering = { provider: message.provider, model: message.responseModel ?? message.model };
-			run.cost += message.usage.cost.total;
 			const failed = message.stopReason === "error" || message.stopReason === "aborted";
 			error = failed ? message.errorMessage || message.stopReason : undefined;
 			const text = message.content.flatMap((part) => (part.type === "text" ? [part.text] : []));
 			lastText = text.join("\n").trim() || lastText;
+		} else if (event.type === "entry_appended") {
+			used.count(event.entry);
+			run.cost = used.cost;
 			update();
 		} else if (event.type === "auto_retry_end" && !event.success) {
 			error = event.finalError || error || "provider error (retries exhausted)";
@@ -164,9 +145,9 @@ export async function launch({ agents, ctx, spec, signal, ...args }: Launch): Pr
 	};
 	update(true);
 	const ending = await agents.run(agent, start, signal, onEvent);
-	// An entry of its own, not the result's `usage`: pi counts that only while the call that made this one is waited
+	// Entries of their own, not the result's `usage`: pi counts that only while the call that made this one is waited
 	// for, and a codemode script that went to the background, or was stopped, no longer is.
-	if (answering) args.pi.appendUsage({ kind: "subagent", ...answering, usage, note: spec.agentType });
+	for (const sum of used.byModel()) args.pi.appendUsage({ kind: "subagent", ...sum, note: spec.agentType });
 	if (ending.stopped || signal?.aborted) error = STOPPED;
 	else if (!ending.finished) error = `exit ${ending.code}: ${ending.stderr.trim().split("\n").pop()?.slice(-300)}`;
 
