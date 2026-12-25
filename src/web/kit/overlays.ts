@@ -2,7 +2,9 @@
 // popup.ts): `Menu`, `ContextMenu` and `Popover` are Elanor's namespaces with two of the page's rules added. A root
 // closes when the page moves Back or Forward, so no popup follows onto the screen the page lands on; a popup is a
 // modal command scope, so a key pressed inside it never runs a command of the view under it. `Modal` and `Drawer`
-// have the second rule alone: what opens one decides when it closes. Use these everywhere, never Elanor's directly.
+// have the second rule alone: what opens one decides when it closes. A menu has a third: the repeats of a held key
+// press no item, so the Enter that opened it doesn't also take the item the focus lands on. Use these everywhere,
+// never Elanor's directly.
 
 import {
 	type ContextMenuRootProps,
@@ -21,17 +23,17 @@ import {
 import { type ComponentType, createElement, type Ref, type RefObject, useCallback, useEffect, useRef } from "react";
 import { ScopeContext, useScope } from "../commands/scope.ts";
 
-/** Elanor's `Menu`, closing on Back and Forward, its popup a modal command scope. */
+/** Elanor's `Menu`, closing on Back and Forward, its popup a modal command scope whose items take a new press. */
 export const Menu: Omit<typeof ElanorMenu, "Root" | "Popup"> & {
 	Root: ComponentType<MenuRootProps>;
 	Popup: ComponentType<MenuPopupProps>;
-} = { ...ElanorMenu, Root: rootOf(ElanorMenu.Root), Popup: popupOf(ElanorMenu.Popup) };
+} = { ...ElanorMenu, Root: rootOf(ElanorMenu.Root), Popup: menuPopupOf(ElanorMenu.Popup) };
 
-/** Elanor's `ContextMenu`, closing on Back and Forward, its popup a modal command scope. */
+/** Elanor's `ContextMenu`, with the same rules as `Menu`. */
 export const ContextMenu: Omit<typeof ElanorContextMenu, "Root" | "Popup"> & {
 	Root: ComponentType<ContextMenuRootProps>;
 	Popup: ComponentType<MenuPopupProps>;
-} = { ...ElanorContextMenu, Root: rootOf(ElanorContextMenu.Root), Popup: popupOf(ElanorContextMenu.Popup) };
+} = { ...ElanorContextMenu, Root: rootOf(ElanorContextMenu.Root), Popup: menuPopupOf(ElanorContextMenu.Popup) };
 
 /** Elanor's `Popover`, closing on Back and Forward, its popup a modal command scope. */
 export const Popover: Omit<typeof ElanorPopover, "Root" | "Popup"> & {
@@ -88,5 +90,18 @@ function popupOf<P extends { ref?: Ref<HTMLDivElement> | undefined }>(Popup: Com
 			[mark, theirs],
 		);
 		return createElement(ScopeContext, { value: scope }, createElement(Popup, { ...props, ref }));
+	};
+}
+
+/** A menu's popup: a modal command scope in which a held key's repeats press no item. */
+function menuPopupOf(Popup: ComponentType<MenuPopupProps>): ComponentType<MenuPopupProps> {
+	const Scoped = popupOf(Popup);
+	return function PressedPopup(props: MenuPopupProps) {
+		// Caught before the item has it; Base UI presses no item for a key whose default is prevented.
+		const onKeyDownCapture: MenuPopupProps["onKeyDownCapture"] = (event) => {
+			if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+			props.onKeyDownCapture?.(event);
+		};
+		return createElement(Scoped, { ...props, onKeyDownCapture });
 	};
 }
