@@ -1,9 +1,10 @@
 // The transcript's text reveal (Elanor's `TextReveal`): text arriving while the reader watches is written in letter by
-// letter; text there before shows at once. One `Reveals` per shown conversation keeps each text's handle by its key,
-// so a row drawn again (scrolled back, the written answer become an entry) goes on where its reveal was. From Pi
-// Roam's plugins/transcript/reveals.ts, over this transcript's rows.
+// letter; text there before shows at once, as all text does with reduced motion. One `Reveals` per shown conversation
+// keeps each text's handle by its key, so a row drawn again (scrolled back, the written answer become an entry) goes on
+// where its reveal was. From Pi Roam's plugins/transcript/reveals.ts, over this transcript's rows.
 
 import { TextReveal, type TextRevealFrom, type TextRevealHandle } from "@earendil-works/elanor-react";
+import { reducedMotion } from "../../intro/motion.ts";
 import type { Row } from "../model/rows.ts";
 
 /** A text's reveal: its handle, and where it starts when no Root showed it yet. */
@@ -29,12 +30,14 @@ export class Reveals {
 
 	/**
 	 * Text `key`'s reveal, made at its first ask: from its start, or, for a text there as the transcript opened, from
-	 * what shows when its first Root mounts.
+	 * what shows when its first Root mounts. With reduced motion it is revealed already: Elanor's reveal would keep the
+	 * text unseen until all of it arrived, an empty space that grows.
 	 */
 	of(key: string): Reveal {
 		let reveal = this.#reveals.get(key);
 		if (reveal === undefined) {
-			reveal = { handle: TextReveal.createHandle(), from: this.#there.has(key) ? "now" : "start" };
+			const handle = TextReveal.createHandle({ revealed: reducedMotion() });
+			reveal = { handle, from: this.#there.has(key) ? "now" : "start" };
 			this.#reveals.set(key, reveal);
 		}
 		return reveal;
