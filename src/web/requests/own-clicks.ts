@@ -4,7 +4,7 @@
 // belongs to, began on this card and after the card had stood for a moment.
 
 /** How long a card stands before a press on it counts, in ms: the time most systems give a double-click. */
-const SETTLES_AFTER = 500;
+export const SETTLES_AFTER = 500;
 
 /** What is read of a mouse event: its place in a run of clicks (0 for a click made by a key), and when it happened. */
 type Press = Pick<MouseEvent, "detail" | "timeStamp">;

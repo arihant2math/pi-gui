@@ -10,6 +10,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { type RunningServer, startServer } from "../../src/server/server.ts";
+import { SETTLES_AFTER } from "../../src/web/requests/own-clicks.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const temp = mkdtempSync(join(tmpdir(), "pi-gui-form-"));
@@ -43,6 +44,9 @@ after(async () => {
 test("arrow keys in the field under Other leave the choice, and on the options they move it", async () => {
 	await page.goto(new URL("/fixtures.html?show=requests%2Fform", server.url).href);
 	const other = page.getByRole("radio", { name: "Other" });
+	// A press on a card that has just appeared is ignored, so the click waits until the card has stood long enough.
+	await other.waitFor();
+	await page.waitForTimeout(SETTLES_AFTER);
 	await other.click();
 	const field = page.getByRole("textbox", { name: "Your answer" });
 	await field.waitFor();
