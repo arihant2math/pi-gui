@@ -187,6 +187,16 @@ test("filters: what each shows, and a hidden entry leaves no gap", () => {
 	// The leaf always shows, so the position is never lost.
 	assert.deepEqual(ids("default", "c2"), ["u1", "t1", "a1", "u2", "c2"]);
 
+	// So does an answer that only calls tools once it has a label, so the label can be found and removed.
+	const labeled = (filter: TreeFilter, query = "") =>
+		treeRows(treeOf([...entries, label("l2", "l1", "c1", "slow")]), "l2", view(filter, query)).rows.map(
+			(row) => row.id,
+		);
+	assert.deepEqual(labeled("labeled-only"), ["u1", "c1"]);
+	assert.deepEqual(labeled("default"), ["u1", "c1", "t1", "a1", "u2"]);
+	assert.deepEqual(labeled("default", "slow"), ["c1"]);
+	assert.deepEqual(labeled("user-only"), ["u1", "u2"]);
+
 	// Only the person's messages: the branch point is a1, hidden, so its two messages hang on u1.
 	assert.deepEqual(drawn(branched(), "a4", view("user-only")), ["•u1", "├•u2", "│ •u4", "└u3"]);
 });

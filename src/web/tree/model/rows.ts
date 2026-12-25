@@ -74,12 +74,15 @@ function ordered(tree: SessionTree, path: ReadonlySet<string>): TreeNode[] {
 	return all;
 }
 
-/** Whether `filter` shows `node`. An answer that only calls tools shows nowhere, unless it failed or is the leaf. */
+/**
+ * Whether `filter` shows `node`. An answer that only calls tools shows nowhere, unless it failed, is the leaf or has a
+ * label: pi hides a labeled one too, but then its label can't be found or removed.
+ */
 function passes(node: TreeNode, filter: TreeFilter, leafId: string | null): boolean {
 	const { entry } = node;
 	if (entry.type === "usage") return false;
 	const message = entry.type === "message" ? entry.message : undefined;
-	if (message?.role === "assistant" && entry.id !== leafId) {
+	if (message?.role === "assistant" && entry.id !== leafId && node.label === undefined) {
 		const text = message.content.some((part) => part.type === "text" && part.text.trim() !== "");
 		const ended = message.stopReason === "stop" || message.stopReason === "toolUse";
 		if (!text && ended) return false;
