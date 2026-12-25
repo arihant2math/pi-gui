@@ -106,3 +106,14 @@ test("notices stand above a waiting request's card, and a tall card leaves them 
 	await page.locator("[data-request-card=form]").waitFor();
 	await clear();
 });
+
+test("a long error with a detail shows three lines while a request waits", async () => {
+	await page.setViewportSize({ width: 844, height: 390 });
+	await page.goto(new URL("/fixtures.html?show=requests%2Fnotices%20long%20error", server.url).href);
+	await page.locator("[data-request-card]").waitFor();
+	const words = page.locator("[data-notice]").getByRole("button", { name: /^Provider said/ });
+	const lines = await words.evaluate(
+		(element) => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight),
+	);
+	assert.ok(lines <= 3.01, `${lines} lines`);
+});

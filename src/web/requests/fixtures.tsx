@@ -165,6 +165,14 @@ function Said() {
 	return null;
 }
 
+/** A long error an extension threw before another asks. */
+function Threw() {
+	useEffect(() => {
+		notify("error", `Provider said: ${"no route to the model, ".repeat(60)}`, { detail: "review.ts (agent_end)" });
+	}, []);
+	return null;
+}
+
 defineFixture({ id: "requests/select", render: () => <Session waiting={[MERGE]} /> });
 defineFixture({ id: "requests/trust", render: () => <Session waiting={[TRUST]} /> });
 defineFixture({ id: "requests/select many options", render: () => <Session waiting={[BRANCH]} /> });
@@ -184,6 +192,15 @@ defineFixture({
 		<>
 			<Session waiting={[REMOVE, MIGRATION]} />
 			<Said />
+		</>
+	),
+});
+defineFixture({
+	id: "requests/notices long error",
+	render: () => (
+		<>
+			<Session waiting={[REMOVE]} />
+			<Threw />
 		</>
 	),
 });

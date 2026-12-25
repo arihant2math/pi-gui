@@ -43,7 +43,7 @@
 }
 
 /* Fewer lines while a request waits: its card needs the room. */
-:root:has([data-request-card]) :is(.title, .detail) {
+:root:has([data-request-card]) :is(.title, .trigger, .detail) {
 	max-block-size: 3lh;
 }
 
