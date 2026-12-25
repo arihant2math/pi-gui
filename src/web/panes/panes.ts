@@ -11,6 +11,8 @@ export interface PaneView {
 	component: ComponentType<PaneProps>;
 	/** Hide the view instead of unmounting it while another tab of its group shows (a terminal's scrollback). */
 	keepMounted?: boolean;
+	/** One pane a session, whatever its target: opening another target takes the place of the one open. */
+	single?: boolean;
 	/**
 	 * For a view with one pane per target (a canvas): the hook answering the targets a session has, each with its
 	 * pane's title. The "+" offers them in place of the view itself.

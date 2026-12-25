@@ -4,12 +4,14 @@
 
 import {
 	activatePane,
+	closePanes,
 	groupOf,
 	groupsOf,
 	openPane,
 	type PaneGroupId,
 	type PaneId,
 	type PaneNode,
+	panesOf,
 	paneTree,
 } from "./tree.ts";
 
@@ -47,6 +49,13 @@ export function withPaneOpen(tree: PaneNode, pane: PaneId, preferred: PaneGroupI
 	const opened = openPane(tree, pane, CONVERSATION, into?.paneGroup);
 	if (into !== undefined || opened.kind !== "split") return opened;
 	return { ...opened, sizes: [CONVERSATION_SHARE, 1 - CONVERSATION_SHARE] };
+}
+
+/** `tree` without the other panes of the kind of `pane`: what opening a view with one pane a session leaves. */
+export function withoutOthersOfKind(tree: PaneNode, pane: PaneId): PaneNode {
+	const { kind } = viewOf(pane);
+	const others = panesOf(tree).filter((each) => each !== pane && viewOf(each).kind === kind);
+	return others.length === 0 ? tree : closePanes(tree, others, undefined).tree;
 }
 
 /**

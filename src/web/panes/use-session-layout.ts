@@ -4,7 +4,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { stored, useStored } from "../kit/stored.ts";
 import { type KeptLayout, keepLayout, layoutOf, parseKeptLayouts } from "./kept-layouts.ts";
-import { CONVERSATION, focusedPane, withPaneOpen } from "./session-layout.ts";
+import { paneView } from "./panes.ts";
+import { CONVERSATION, focusedPane, viewOf, withoutOthersOfKind, withPaneOpen } from "./session-layout.ts";
 import {
 	activatePane,
 	applyPaneEdit,
@@ -25,7 +26,10 @@ export interface SessionLayout {
 	change(edit: PaneEdit): void;
 	/** Shows `pane` in its group and gives it the focus. */
 	focus(pane: PaneId): void;
-	/** Opens `pane` with the focus, `from` being the group whose "+" asked (none: wherever the last view went). */
+	/**
+	 * Opens `pane` with the focus, `from` being the group whose "+" asked (none: wherever the last view went). A view
+	 * with one pane a session (`single`) loses the one it had.
+	 */
 	open(pane: PaneId, from?: PaneGroupId): void;
 	/** Closes `panes`, never the conversation; the focus moves on where its pane closed. */
 	close(panes: readonly PaneId[]): void;
@@ -65,7 +69,10 @@ export function useSessionLayout(session: string): SessionLayout {
 			},
 			open: (pane: PaneId, from?: PaneGroupId) => {
 				const group = groupOf(
-					edit((before) => withPaneOpen(before, pane, from ?? beside.current)),
+					edit((before) => {
+						const opened = withPaneOpen(before, pane, from ?? beside.current);
+						return paneView(viewOf(pane).kind)?.single === true ? withoutOthersOfKind(opened, pane) : opened;
+					}),
 					pane,
 				);
 				if (group !== undefined && !group.tabs.includes(CONVERSATION)) beside.current = group.paneGroup;

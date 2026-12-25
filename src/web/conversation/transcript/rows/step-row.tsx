@@ -14,7 +14,7 @@ import { CallLineWords } from "./run-row.tsx";
 /** A call's line. */
 export const StepRow = memo(function StepRow({ row }: { readonly row: RowOf<"step"> }) {
 	const { session, conversation, cwd } = useConversationPlace();
-	const openSteps = useOpenSteps(session, conversation);
+	const openSteps = useOpenSteps(conversation);
 	const { call } = row;
 	const running = call.status === "running" || call.status === "writing";
 	const open = useRunShown(session, conversation, call.id);

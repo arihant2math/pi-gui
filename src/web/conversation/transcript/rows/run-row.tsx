@@ -27,7 +27,7 @@ import styles from "./rows.module.css";
 export const RunRow = memo(function RunRow({ row }: { readonly row: RowOf<"run"> }) {
 	const { session, conversation, cwd } = useConversationPlace();
 	const reveals = useReveals();
-	const openSteps = useOpenSteps(session, conversation);
+	const openSteps = useOpenSteps(conversation);
 	const { steps, going, id } = row;
 	// Whether this element saw its run going on: only then are its new steps and its end happening before the reader.
 	// State set during render, React's way.

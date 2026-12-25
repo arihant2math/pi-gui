@@ -23,7 +23,7 @@ import * as Timeline from "./timeline.tsx";
 
 /** The conversation's pane views: the Steps pane. */
 export const conversationPanes: PaneView[] = [
-	{ kind: "steps", title: messages.steps, icon: StepsIcon, component: StepsPane },
+	{ kind: "steps", title: messages.steps, icon: StepsIcon, component: StepsPane, single: true },
 ];
 
 /** The steps of the run `target` names, or what to press when it names none the conversation shows. */
