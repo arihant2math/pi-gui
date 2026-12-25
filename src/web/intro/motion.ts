@@ -6,6 +6,8 @@
 // press) stays fast (100-250 ms). With reduced motion nothing travels, scales or blurs: arrivals and exits
 // are 160 ms fades and sizes snap. The helpers animate through the Web Animations API, so a caller awaits the end.
 
+import { useSyncExternalStore } from "react";
+
 /** Arrivals: fast out, a long settle. */
 export const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -47,9 +49,23 @@ export const M = {
 	fade: 160,
 } as const;
 
+const REDUCED = "(prefers-reduced-motion: reduce)";
+
 /** Whether the person asked for reduced motion (read when a motion starts, so a change applies to the next one). */
 export function reducedMotion(): boolean {
-	return matchMedia("(prefers-reduced-motion: reduce)").matches;
+	return matchMedia(REDUCED).matches;
+}
+
+/** The same, followed as it changes: for a motion that goes on for long, such as text written in as it arrives. */
+export function useReducedMotion(): boolean {
+	return useSyncExternalStore(subscribeReduced, reducedMotion);
+}
+
+/** Calls `changed` when `REDUCED` starts or stops matching; one function, so React subscribes once. */
+function subscribeReduced(changed: () => void): () => void {
+	const query = matchMedia(REDUCED);
+	query.addEventListener("change", changed);
+	return () => query.removeEventListener("change", changed);
 }
 
 /**
