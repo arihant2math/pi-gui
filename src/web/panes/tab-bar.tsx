@@ -170,14 +170,14 @@ const MIDDLE = 1;
 
 /**
  * Scrolls the tab `selector` names into sight, clear of the fade at each edge (a bit of the next tab shows there). In a
- * band too narrow for that, the tab stands in the middle; one as wide as the band or wider goes to its edge.
+ * band too narrow for that, the tab stands in the middle; one wider than the band shows its start, its icon and title.
  */
 function bringIntoSight(scroller: HTMLElement | null, selector: string): void {
 	const tab = scroller?.querySelector<HTMLElement>(selector);
 	if (!scroller || !tab) return;
 	const room = (scroller.clientWidth - tab.offsetWidth) / 2;
 	tab.style.scrollMarginInline = `clamp(0px, ${room}px, var(--semantic-dimension-size-scroll-area-fade))`;
-	tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+	tab.scrollIntoView({ block: "nearest", inline: room < 0 ? "start" : "nearest" });
 }
 
 /**
