@@ -121,7 +121,8 @@ export function isEditingKey(pressed: Pressed, apple: boolean): boolean {
 	return ["x", "c", "v", "a", "z", "y"].includes(pressed.name ?? "");
 }
 
-function isTextField(element: Element | null): boolean {
+/** Whether the keys that type go into `element`. */
+export function isTextField(element: Element | null): boolean {
 	return element instanceof HTMLElement && (element.isContentEditable || element.matches("input, textarea, select"));
 }
 

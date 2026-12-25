@@ -26,32 +26,45 @@ export const ScopeContext = createContext<Scope | undefined>(undefined);
 
 const byElement = new WeakMap<Element, Scope>();
 /**
- * The modal scopes in the page, newest last, each with its element: one on its way out is marked `data-closed` (Base
- * UI), and one kept mounted while closed is `hidden` as well.
+ * The modal scopes in the page, the top one last, each with its element: one on its way out is marked `data-closed`
+ * (Base UI), and one kept mounted while closed is `hidden` as well.
  */
 const modals: { scope: Scope; element: Element }[] = [];
+const modalListeners = new Set<() => void>();
 let preferred: Scope | undefined;
 
-/** A scope under the one this component renders in, and the ref that marks its element. */
-export function useScope(options?: { modal?: boolean; preferred?: boolean }): {
+/**
+ * A scope under the one this component renders in, and the ref that marks its element. A modal scope lies over those
+ * open before it; `"lowest"`, under every one: drawn in the page itself, where popups cover it.
+ */
+export function useScope(options?: { modal?: boolean | "lowest"; preferred?: boolean }): {
 	scope: Scope;
 	ref: (element: Element | null) => () => void;
 } {
 	const parent = use(ScopeContext);
-	const modal = options?.modal === true;
+	const lowest = options?.modal === "lowest";
+	const modal = lowest || options?.modal === true;
 	const scope = useMemo<Scope>(() => ({ parent, modal }), [parent, modal]);
 	const ref = useCallback(
 		(element: Element | null) => {
 			if (element === null) return () => {};
 			byElement.set(element, scope);
 			const mine = { scope, element };
-			if (modal) modals.push(mine);
+			if (!modal) return () => byElement.delete(element);
+			if (lowest) modals.unshift(mine);
+			else modals.push(mine);
+			// One kept mounted opens and closes by its `hidden`.
+			const hidden = new MutationObserver(modalsChanged);
+			hidden.observe(element, { attributeFilter: ["hidden"] });
+			modalsChanged();
 			return () => {
 				byElement.delete(element);
-				if (modal) modals.splice(modals.indexOf(mine), 1);
+				hidden.disconnect();
+				modals.splice(modals.indexOf(mine), 1);
+				modalsChanged();
 			};
 		},
-		[scope, modal],
+		[scope, modal, lowest],
 	);
 	// The scope keys go to while the focus is in none: the pane in use.
 	const wanted = options?.preferred === true;
@@ -112,6 +125,21 @@ export function inPopup(focused: Element): boolean {
 		scope = byElement.get(at);
 	for (; scope !== undefined; scope = scope.parent) if (scope.modal) return true;
 	return false;
+}
+
+/** Whether a popup shows that `element` is not in. One on its way out does: it holds the focus until it is gone. */
+export function underPopup(element: Element): boolean {
+	return modals.some((modal) => !modal.element.matches("[hidden]") && !modal.element.contains(element));
+}
+
+/** Calls `changed` whenever a popup opens or is gone, until the function it returns is called. */
+export function onPopupsChange(changed: () => void): () => void {
+	modalListeners.add(changed);
+	return () => modalListeners.delete(changed);
+}
+
+function modalsChanged(): void {
+	for (const changed of modalListeners) changed();
 }
 
 function within(scope: Scope | undefined, ancestor: Scope): boolean {

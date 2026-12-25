@@ -42,7 +42,9 @@ function frame(id: string, more: Answers, then?: (server: FakeServer) => void, h
 }
 
 frame("session", {});
-frame("session, a request waits", {}, (server) =>
+
+/** The session's agent asks whether it may run a command. */
+function ask(server: FakeServer): void {
 	server.push(
 		"session.event",
 		{
@@ -58,8 +60,22 @@ frame("session, a request waits", {}, (server) =>
 			},
 		},
 		ID,
+	);
+}
+
+frame("session, a request waits", {}, ask);
+// Told by an event on the window, from a test that has something else open by then.
+defineFixture({
+	id: "frame/session, a request comes when told",
+	render: () => (
+		<FixtureWorld answers={answers} href={`/s/${ID}`}>
+			{(server) => {
+				window.addEventListener("fixture-ask", () => ask(server));
+				return <App />;
+			}}
+		</FixtureWorld>
 	),
-);
+});
 frame("session, its host stopped", {}, (server) =>
 	server.push("session.closed", { error: "The session's process ended (exit code 1)." }, ID),
 );
