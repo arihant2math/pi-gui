@@ -1,7 +1,8 @@
 // One terminal shown on the page: a feed's bytes parsed by a libghostty-vt terminal and drawn into DOM rows. After Pi
 // Roam's apps/roam/plugins/terminals/terminal-session.ts, whose attach socket, shared size and server-side terminal
 // are a `TerminalFeed` here: the page's terminal is the only emulator, so it is the one that answers the program's
-// questions (its cursor's place, its colours), and it always takes the size of its box and tells the feed.
+// questions (its cursor's place, its colours), and it always takes the size of its box and tells the feed. The program
+// has one size, the last one told, so with a terminal on several pages the one the person types in says its own again.
 // What the feed wrote before the page came is drawn first; the program asked its questions of whoever watched then,
 // so they are not answered again. A terminal that only shows (`readOnly`) sends the program nothing at all.
 
@@ -64,7 +65,7 @@ export class TerminalSession {
 	#full = false;
 	/** The cells the box holds, as last measured; none while it isn't shown (its pane hidden, a tab behind another). */
 	#box: Cells | undefined;
-	/** The size the feed was last told. */
+	/** The size this page last told the feed; another page may have told it one since. */
 	#told: Cells | undefined;
 	#stopped = false;
 
@@ -112,7 +113,7 @@ export class TerminalSession {
 
 	/** Asks the feed for what was written so far, loads libghostty-vt and starts following the box, the look and the selection. */
 	start(): void {
-		const { content, area, feed } = this.#options;
+		const { content, area, feed, typing } = this.#options;
 		this.#measure();
 		this.#resize.observe(content);
 		// The cell's size changes without the box's: a font that loaded, the page's text size.
@@ -129,9 +130,12 @@ export class TerminalSession {
 			this.#hold.changed();
 		};
 		const copy = (event: ClipboardEvent) => this.#hold.copy(event);
+		const focus = () => this.#takeSize();
 		document.addEventListener("selectionchange", selection);
 		area.addEventListener("copy", copy);
+		typing?.field.addEventListener("focus", focus);
 		this.#stops.push(() => {
+			typing?.field.removeEventListener("focus", focus);
 			document.removeEventListener("selectionchange", selection);
 			area.removeEventListener("copy", copy);
 		});
@@ -221,6 +225,12 @@ export class TerminalSession {
 		this.#options.feed.resize(box.cols, box.rows);
 	}
 
+	/** Tells the feed this page's size again: the person is at this terminal, and another page may have told its own. */
+	#takeSize(): void {
+		this.#told = undefined;
+		this.#fit();
+	}
+
 	/** Measures the cell and the box; whether the cell's size changed. */
 	#measure(): boolean {
 		const { content } = this.#options;
@@ -257,13 +267,17 @@ export class TerminalSession {
 		this.#schedule(true);
 	}
 
-	/** Sends what the person typed: the screen goes back to the bottom, as a terminal's does, and a fling stops. */
+	/**
+	 * Sends what the person typed, to a program of this page's size: the screen goes back to the bottom, as a
+	 * terminal's does, and a fling stops.
+	 */
 	#send(bytes: Uint8Array): void {
 		if (!this.#caughtUp) return;
 		this.#pointer.stopFling();
 		this.#hold.release();
 		this.#vt?.scroll("bottom");
 		this.#schedule(false);
+		this.#takeSize();
 		this.#write(bytes);
 	}
 

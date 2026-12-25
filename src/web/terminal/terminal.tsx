@@ -34,7 +34,8 @@ export const PasteInTerminal = defineCommand({ id: "terminal.paste", title: mess
 /**
  * One terminal over `feed`, filling its box; `readOnly` shows output and takes no input. A new feed is a new
  * terminal: keep the same one while it shows. It asks `replay` once and subscribes the moment that answers, and
- * tells the feed its size at the start and at each change, `readOnly` or not.
+ * tells the feed its size at the start and at each change, `readOnly` or not, and again when it takes the focus or a
+ * key: the feed's program may have been given another page's since.
  */
 export function Terminal({
 	feed,
