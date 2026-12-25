@@ -5,11 +5,12 @@
 
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { defineCommand, useCommand } from "../commands/commands.ts";
-import { appleDevice } from "../commands/key-events.ts";
+import { appleDevice, isModifierKey, pressedOf } from "../commands/key-events.ts";
 import { CommandScope } from "../commands/scope.ts";
 import { ErrorLine } from "../kit/error-line.tsx";
 import { errorText } from "../notices/notices.ts";
 import { appTakes } from "./app-keys.ts";
+import { isBrowserKey } from "./keyboard-input.ts";
 import { messages } from "./messages.ts";
 import styles from "./terminal.module.css";
 import { TerminalSession } from "./terminal-session.ts";
@@ -70,6 +71,7 @@ export function Terminal({
 	}, [feed, readOnly]);
 	useFocusOnTap(area, field, session);
 	useFocusFromAround(area, field);
+	useKeysFromAround(area, field, session);
 	const paste = useCallback(async () => {
 		const text = await navigator.clipboard.readText().catch(() => {
 			throw new Error(messages.pasteKey(appleDevice() ? "⌘V" : "Ctrl+Shift+V"));
@@ -129,11 +131,28 @@ function useFocusOnTap(
 }
 
 /**
+ * The focusable element around the screen (its pane's body), asked at each event: a pane that goes to another group
+ * moves into another body, without mounting anew.
+ */
+function aroundOf(element: HTMLElement): Element | undefined {
+	return element.parentElement?.closest("[tabindex]") ?? undefined;
+}
+
+/**
+ * Moves the focus from the element around the screen to the field; whether it did: not in a terminal not shown
+ * (another of its pane's shows), inert or without a field.
+ */
+function enterFromAround(element: HTMLElement, field: HTMLTextAreaElement | null): boolean {
+	if (document.activeElement !== aroundOf(element) || element.clientWidth === 0) return false;
+	field?.focus({ preventScroll: true });
+	return document.activeElement === field;
+}
+
+/**
  * The focus landing on the focusable element around the screen (its pane's body: a pane focused by its key or its
  * tab) goes on to the field, also where it was there before the terminal mounted, so keys and the browser's paste
  * reach the program at once. Not from a press on the screen, which focuses the field on its click unless it selected
- * text (`useFocusOnTap`). Which element is around is asked at each focus, heard on the window: a pane that goes to
- * another group moves into another body, without mounting anew.
+ * text (`useFocusOnTap`). Heard on the window, as the element around changes (`aroundOf`).
  */
 function useFocusFromAround(area: RefObject<HTMLElement | null>, field: RefObject<HTMLTextAreaElement | null>): void {
 	useEffect(() => {
@@ -141,10 +160,7 @@ function useFocusFromAround(area: RefObject<HTMLElement | null>, field: RefObjec
 		// Set before the pane's own capture handler focuses its body on the same press.
 		let pressed = false;
 		const take = () => {
-			// A terminal not shown (another of its pane's shows) leaves the focus alone.
-			const around = element.parentElement?.closest("[tabindex]") ?? undefined;
-			if (!pressed && document.activeElement === around && element.clientWidth > 0)
-				field.current?.focus({ preventScroll: true });
+			if (!pressed) enterFromAround(element, field.current);
 		};
 		const press = (event: PointerEvent) => {
 			pressed = event.target instanceof Node && element.contains(event.target);
@@ -164,4 +180,44 @@ function useFocusFromAround(area: RefObject<HTMLElement | null>, field: RefObjec
 			window.removeEventListener("pointercancel", release, { capture: true });
 		};
 	}, [area, field]);
+}
+
+/**
+ * Selecting output leaves the focus on the focusable element around the screen, as focusing the field would drop the
+ * selection (`useFocusOnTap`). What the person types or pastes there next goes to the field, which ends the selection:
+ * all but what acts on the selection (Copy) or isn't the program's (a modifier alone, the browser's keys, the app's).
+ * Heard on the document, as the element around changes: before the page's dispatcher, which leaves a key taken here.
+ */
+function useKeysFromAround(
+	area: RefObject<HTMLElement | null>,
+	field: RefObject<HTMLTextAreaElement | null>,
+	session: RefObject<TerminalSession | undefined>,
+): void {
+	useEffect(() => {
+		const element = area.current!;
+		const press = (event: KeyboardEvent) => {
+			// Not a key pressed elsewhere whose own handler moved the focus here (Enter in a menu).
+			if (event.target !== aroundOf(element)) return;
+			if (isModifierKey(event.key) || isBrowserKey(event) || isCopy(event) || appTakes(event)) return;
+			if (enterFromAround(element, field.current)) session.current?.press(event);
+		};
+		const paste = (event: ClipboardEvent) => {
+			if (!enterFromAround(element, field.current)) return;
+			event.preventDefault();
+			session.current?.paste(event.clipboardData?.getData("text/plain") ?? "");
+		};
+		document.addEventListener("keydown", press);
+		document.addEventListener("paste", paste);
+		return () => {
+			document.removeEventListener("keydown", press);
+			document.removeEventListener("paste", paste);
+		};
+	}, [area, field, session]);
+}
+
+/** Whether `event` copies what is selected off a Mac, where copying has Control: with nothing selected it interrupts. */
+function isCopy(event: KeyboardEvent): boolean {
+	const { ctrl, alt, shift, name } = pressedOf(event);
+	if (appleDevice() || !ctrl || alt || shift || window.getSelection()?.isCollapsed !== false) return false;
+	return name === "c" || name === "insert";
 }

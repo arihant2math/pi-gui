@@ -1,6 +1,7 @@
 // The page's one key listener (after Pi Roam's dispatcher, apps/roam/src/api/v1/web/key-dispatch.ts and
 // pending-key.ts, much reduced): a key press runs the command it is bound to, where the focus is. Nothing else on the
-// page listens for keys on `window` or `document`. A key that types runs no command while the focus is in a text
+// page listens for keys on `window` or `document`, but a terminal for the ones pressed on its pane's body (terminal.tsx),
+// which it takes before this one sees them. A key that types runs no command while the focus is in a text
 // field: a plain key, and on an Apple device Option with a key that types a character (Option+/ is "÷"). Nor do the
 // field's own editing keys where Control is their modifier: Ctrl+X cuts there, though pi has it copy the answer. A
 // two-step key waits for its second press, and says so in a hint at the window's foot; that second press is taken

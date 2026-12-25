@@ -175,6 +175,11 @@ export class TerminalSession {
 		return this.#pointer.menu;
 	}
 
+	/** A key pressed around the field, which has the focus now. */
+	press(event: KeyboardEvent): void {
+		this.#keyboard?.press(event);
+	}
+
 	/** Pasted text. */
 	paste(text: string): void {
 		this.#keyboard?.paste(text);

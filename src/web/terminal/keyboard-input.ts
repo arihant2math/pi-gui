@@ -33,6 +33,11 @@ const encoder = new TextEncoder();
 /** Keys that only modify others. */
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "AltGraph"]);
 
+/** Whether `event` is one of the browser's own shortcuts: copy, paste, select all. */
+export function isBrowserKey(event: KeyboardEvent): boolean {
+	return event.metaKey || (event.ctrlKey && event.shiftKey && (event.code === "KeyC" || event.code === "KeyV"));
+}
+
 /** The keyboard of one terminal view, on its hidden `field`. */
 export class KeyboardInput {
 	readonly #field: HTMLTextAreaElement;
@@ -74,6 +79,11 @@ export class KeyboardInput {
 		const bytes = this.#sink.encodeKey(input);
 		if (bytes !== undefined) this.#sink.send(bytes);
 		this.clear();
+	}
+
+	/** A key pressed around the field, which has the focus now: one that types text then types it there by itself. */
+	press(event: KeyboardEvent): void {
+		this.#keydown(event);
 	}
 
 	/** Pasted text, as the program wants it (bracketed when it asked). */
@@ -125,10 +135,7 @@ export class KeyboardInput {
 
 	#keydown(event: KeyboardEvent): void {
 		if (isImeKey(event) || event.key === "Dead" || event.key === "Unidentified") return;
-		// The browser's own shortcuts: copy, paste, select all.
-		if (event.metaKey || (event.ctrlKey && event.shiftKey && (event.code === "KeyC" || event.code === "KeyV")))
-			return;
-		if (MODIFIER_KEYS.has(event.key)) return;
+		if (isBrowserKey(event) || MODIFIER_KEYS.has(event.key)) return;
 		const named = event.key.length > 1;
 		const alt = event.altKey && !(APPLE && !named);
 		const ctrl = event.ctrlKey;
