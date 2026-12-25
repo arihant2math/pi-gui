@@ -5,7 +5,7 @@ import { CloseIcon } from "@earendil-works/elanor-icons-react/close";
 import { EditIcon } from "@earendil-works/elanor-icons-react/edit";
 import { SyncIcon } from "@earendil-works/elanor-icons-react/sync";
 import { Notice } from "@earendil-works/elanor-react";
-import { memo, useEffect, useState } from "react";
+import { memo, useLayoutEffect, useState } from "react";
 import { ErrorLine } from "../../../kit/error-line.tsx";
 import { offerText, signInOffer } from "../../../settings/providers/auth-errors.ts";
 import { useSignInLink } from "../../../settings/providers/wanted.ts";
@@ -113,7 +113,8 @@ export const FailedRow = memo(function FailedRow({ row }: { readonly row: RowOf<
 export const RetryRow = memo(function RetryRow({ row }: { readonly row: RowOf<"retry"> }) {
 	const { retry } = row;
 	const [left, setLeft] = useState(() => secondsLeft(retry.until));
-	useEffect(() => {
+	// Before the paint, so a new try never shows the last wait's number.
+	useLayoutEffect(() => {
 		setLeft(secondsLeft(retry.until));
 		const timer = setInterval(() => setLeft(secondsLeft(retry.until)), 1000);
 		return () => clearInterval(timer);
