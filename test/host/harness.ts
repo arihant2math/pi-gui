@@ -3,6 +3,7 @@
 
 import { type ChildProcess, fork } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Context, FauxContentBlock, ToolCall } from "@earendil-works/pi-ai";
@@ -100,6 +101,8 @@ export async function startHost(setup: Setup = {}): Promise<TestHost> {
 			PATH: process.env.PATH,
 			HOME: root,
 			TMPDIR: temporary,
+			// One for all tests: otherwise each host compiles all code anew and writes it to its own temporary folder.
+			NODE_COMPILE_CACHE: join(tmpdir(), "node-compile-cache"),
 			PI_CODING_AGENT_DIR: agentDir,
 			PI_OFFLINE: "1",
 			PI_GUI_FAUX: script,

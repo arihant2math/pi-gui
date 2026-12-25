@@ -1,8 +1,13 @@
 // The process of one open session. The server starts it with `fork()`, in the session's folder, and the two speak
 // `protocol/host.ts` over the fork's channel: `start` first, then requests one way and events the other.
 
+import { enableCompileCache } from "node:module";
 import type { FromHost, ToHost } from "../protocol/host.ts";
-import { Host } from "./host.ts";
+
+// Before pi's code loads, as pi's own command line has it: without the cache every session opened compiles all of it
+// anew. Set here and not in the environment, where the programs the agent runs would inherit it.
+enableCompileCache();
+const { Host } = await import("./host.ts");
 
 // What pi's own entry points set, so that programs the agent starts can tell they run under pi.
 process.env.AI_AGENT = "pi";
