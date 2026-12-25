@@ -1,6 +1,6 @@
-// Where the keyboard's focus goes when what held it leaves the Kernel pane: a task that is gone takes its Cancel with
-// it, a kernel that ended its Reset. Left alone, the focus would fall to the page's body and Tab begin at the top of
-// the window.
+// Where the keyboard's focus goes when what held it leaves its pane: in the Kernel pane a task that is gone takes its
+// Cancel with it, a kernel that ended its Reset; in the Terminals pane's list an ended terminal its ×. Left alone, the
+// focus would fall to the page's body and Tab begin at the top of the window.
 
 import { type RefObject, useLayoutEffect } from "react";
 import { inPopup } from "../commands/scope.ts";

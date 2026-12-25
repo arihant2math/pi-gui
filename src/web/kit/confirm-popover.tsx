@@ -44,7 +44,8 @@ export function ConfirmPopover({
 	const shown = open ?? own;
 	const running = useRef(false);
 	const change = (next: boolean) => {
-		if (!next && running.current) return;
+		// Closed, it says so once more when the focus goes on elsewhere before it is off the page.
+		if (next === shown || (!next && running.current)) return;
 		setOwn(next);
 		onOpenChange?.(next);
 	};

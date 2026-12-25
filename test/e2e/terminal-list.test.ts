@@ -111,3 +111,36 @@ test("Closing a terminal from its row gives the keys to the one that shows then"
 	await closes(1);
 	await typesInto(3);
 });
+
+test("Another terminal's question gives the focus back to its × with the pointer away from the row", async () => {
+	const close = page.locator('[data-terminals-close="pty-1"]');
+	const cancel = page.locator("[data-confirm-cancel]");
+	for (const dismiss of [() => page.keyboard.press("Escape"), () => cancel.click()]) {
+		await row(1).hover();
+		await close.click();
+		await cancel.and(page.locator(":focus")).waitFor({ timeout: 10_000 });
+		await page.mouse.move(0, 0);
+		await dismiss();
+		await page.locator("[data-confirm-popover]").waitFor({ state: "detached", timeout: 10_000 });
+		await close.and(page.locator(":focus")).waitFor({ timeout: 10_000 });
+	}
+	// The next question, asked while the last one still fades out, keeps the focus: in one go, as that is short.
+	await row(1).hover();
+	await close.click();
+	await cancel.and(page.locator(":focus")).waitFor({ timeout: 10_000 });
+	await page.evaluate(async () => {
+		document.querySelector<HTMLElement>("[data-confirm-cancel]")?.click();
+		await new Promise(requestAnimationFrame);
+		document.querySelector<HTMLElement>('[data-terminals-close="pty-3"]')?.click();
+	});
+	const next = page.locator("[data-confirm-popover]");
+	await next.filter({ hasText: "terminal 1" }).waitFor({ state: "detached", timeout: 10_000 });
+	await next.filter({ hasText: "terminal 3" }).locator("[data-confirm-cancel]:focus").waitFor({ timeout: 10_000 });
+});
+
+test("Taking an ended terminal off the list gives the keys to the one that shows", async () => {
+	await row(2).hover();
+	await page.locator('[data-terminals-close="pty-2"]').click();
+	await row(2).waitFor({ state: "detached", timeout: 10_000 });
+	await typesInto(3);
+});

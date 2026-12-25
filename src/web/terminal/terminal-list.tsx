@@ -7,8 +7,9 @@ import { CloseIcon } from "@earendil-works/elanor-icons-react/close";
 import { StopCircleIcon } from "@earendil-works/elanor-icons-react/stop-circle";
 import { TerminalIcon } from "@earendil-works/elanor-icons-react/terminal";
 import { FileTree, IconButton, Tooltip } from "@earendil-works/elanor-react";
-import { memo, type SyntheticEvent, useMemo } from "react";
+import { memo, type SyntheticEvent, useMemo, useRef } from "react";
 import type { PtyInfo } from "../../protocol/methods.ts";
+import { useFocusOnward } from "../kernel/focus-onward.ts";
 import { ConfirmPopover } from "../kit/confirm-popover.tsx";
 import { messages } from "./messages.ts";
 import styles from "./pane.module.css";
@@ -95,26 +96,21 @@ function own(event: SyntheticEvent): void {
 
 /** A terminal's ×: one that still runs is closed after asking, in place; an ended one is taken off the list at once. */
 function CloseButton({ controls, row }: { readonly controls: PaneControls; readonly row: PtyInfo }) {
-	if (row.exited !== undefined) {
-		return (
-			<IconButton
-				aria-label={messages.remove(row.number)}
-				data-terminals-close={row.id}
-				onClick={(event) => {
-					own(event);
-					controls.remove(row.id);
-				}}
-				onKeyDown={own}
-			>
-				<CloseIcon />
-			</IconButton>
-		);
-	}
+	const button = useRef<HTMLButtonElement>(null);
+	if (row.exited !== undefined) return <RemoveButton controls={controls} row={row} />;
+	// The question gives the focus back once it is gone, but by then the × of a row not hovered is hidden again and takes
+	// none. So it goes back as the question closes, unless it is on something else already (a press there closed it).
+	const onOpenChange = (open: boolean) => {
+		const held = document.activeElement;
+		if (!open && (held === null || held === document.body || held.closest("[data-confirm-popover]") !== null))
+			button.current?.focus({ preventScroll: true });
+	};
 	return (
 		<ConfirmPopover
 			act={messages.closeAct}
 			// The row goes, and its × with it: the keys go to the terminal that shows then.
 			onConfirm={() => controls.close(row.id).then(controls.focus)}
+			onOpenChange={onOpenChange}
 			text={messages.closeText}
 			title={messages.closeTitle(row.number)}
 			trigger={
@@ -123,10 +119,31 @@ function CloseButton({ controls, row }: { readonly controls: PaneControls; reado
 					data-terminals-close={row.id}
 					onClick={own}
 					onKeyDown={own}
+					ref={button}
 				>
 					<CloseIcon />
 				</IconButton>
 			}
 		/>
+	);
+}
+
+/** An ended terminal's ×. It goes with the terminal, and the focus goes on to the one that shows then. */
+function RemoveButton({ controls, row }: { readonly controls: PaneControls; readonly row: PtyInfo }) {
+	const button = useRef<HTMLButtonElement>(null);
+	useFocusOnward(button);
+	return (
+		<IconButton
+			aria-label={messages.remove(row.number)}
+			data-terminals-close={row.id}
+			onClick={(event) => {
+				own(event);
+				controls.remove(row.id);
+			}}
+			onKeyDown={own}
+			ref={button}
+		>
+			<CloseIcon />
+		</IconButton>
 	);
 }
