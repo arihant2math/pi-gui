@@ -1,5 +1,6 @@
 // The tree's text fields in Chrome, on the built page's fixtures: a label and a summary's instructions keep the keys
-// that are the tree's commands beside them, as moving by a word (fold) and Ctrl+T (a filter).
+// that are the tree's commands beside them, as moving by a word (fold) and Ctrl+T (a filter). And a row's menu, which
+// stays in sight while the agent writes on.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -91,3 +92,14 @@ for (const { name, fixture, selector, open } of fields) {
 		await page.locator('[data-tree-filter="no-tools"]').waitFor();
 	});
 }
+
+test("a row's menu stays in sight when the agent writes an entry", async () => {
+	const fixture = "tree/the row menu while the agent writes";
+	await page.goto(new URL(`/fixtures.html?show=${encodeURIComponent(fixture)}`, server.url).href);
+	const written = page.locator("[data-tree-row]", { hasText: "One more look at the totals." });
+	await written.waitFor({ state: "attached" });
+	// The tree is taller than the window, or there was nothing to lose from sight.
+	assert.ok(((await written.boundingBox())?.y ?? 0) > 800);
+	const menu = await page.locator('[data-tree-act="copy"]').boundingBox();
+	assert.ok(menu !== null && menu.y > 0 && menu.y < 800, `the menu is at ${menu?.y}`);
+});

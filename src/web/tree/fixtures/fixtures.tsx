@@ -7,9 +7,9 @@ import { useEffect } from "react";
 import type { SessionEntry, SessionSnapshot } from "../../../protocol/session.ts";
 import { App } from "../../app/app.tsx";
 import { openMenu } from "../../commands/menu-store.ts";
-import { snapshot } from "../../conversation/fixtures/build.ts";
+import { appended, assistant, chain, snapshot, text } from "../../conversation/fixtures/build.ts";
 import { conversationFixtures } from "../../conversation/fixtures/index.ts";
-import type { Answers } from "../../fixtures/fake-server.ts";
+import type { Answers, FakeServer } from "../../fixtures/fake-server.ts";
 import { defineFixture } from "../../fixtures/fixtures.ts";
 import { session as listed } from "../../fixtures/sessions.ts";
 import { FixtureWorld } from "../../fixtures/world.tsx";
@@ -151,6 +151,17 @@ tree("a label being edited", branched.entries, {
 	},
 });
 tree("the row menu", branched.entries, { steps: () => press(`${row(branched.otherMessage)} [data-tree-more]`) });
+const long = inflate(longSession(30));
+tree("the row menu while the agent writes", long, {
+	steps: async ({ server, session, state }) => {
+		await press(`${row(boneId(1))} [data-tree-more]`);
+		await drawn("[data-tree-act]");
+		for (const entry of chain(long, assistant(900, [text("One more look at the totals.")]))) {
+			const event = { conversation: "main", seq: state().seq + 1, type: "agent", event: appended(entry) } as const;
+			(server as FakeServer).push("session.event", event, session);
+		}
+	},
+});
 tree("the summary question", branched.entries, { steps: () => press(row(branched.otherAnswer)) });
 tree("the summary question, with instructions", branched.entries, {
 	steps: async () => {

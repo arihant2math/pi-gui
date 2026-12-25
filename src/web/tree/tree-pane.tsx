@@ -267,12 +267,13 @@ const Tree = memo(function Tree(props: {
 	useEffect(() => onTreeFocus(session, focusList), [session, focusList]);
 	// The keyboard's row stays in sight: on opening the leaf comes to the middle; a row the person went to comes into
 	// view; a leaf that moved by itself (the agent wrote on) only while the row before it was in view, so a reader
-	// who scrolled elsewhere stays there.
+	// who scrolled elsewhere stays there, and never while a row's menu is open: the menu would go with its row.
 	const before = useRef<{ cursor: string | undefined; shown: Shown; filter: TreeFilter }>({
 		cursor: undefined,
 		shown,
 		filter,
 	});
+	const menuOpen = menu !== undefined;
 	useLayoutEffect(() => {
 		const last = before.current;
 		// Another filter, search or fold lays the rows out anew: the keyboard's row is where to look.
@@ -282,10 +283,10 @@ const Tree = memo(function Tree(props: {
 		if (cursor === undefined || (cursor === last.cursor && !laidOut)) return;
 		const row = document.getElementById(rowElementId(cursor));
 		if (last.cursor === undefined) row?.scrollIntoView({ block: "center" });
-		else if (went || laidOut || inView(document.getElementById(rowElementId(last.cursor)))) {
+		else if (went || laidOut || (!menuOpen && inView(document.getElementById(rowElementId(last.cursor))))) {
 			row?.scrollIntoView({ block: "nearest" });
 		}
-	}, [cursor, went, shown, filter, focusList]);
+	}, [cursor, went, shown, filter, menuOpen, focusList]);
 
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (isImeKey(event.nativeEvent) || event.defaultPrevented) return;
