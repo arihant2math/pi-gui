@@ -162,7 +162,7 @@
 }
 
 /* Takes keys and text; invisible, at the cursor so an input method's popup appears there. 16px: iOS zooms into a
-   smaller field. */
+   smaller field. The pointer goes through it to the output: a selection dragged onto it would leave the rows. */
 .field {
 	position: absolute;
 	inset-block-start: var(--semantic-dimension-space-padding-xx-small);
@@ -175,6 +175,7 @@
 	opacity: 0;
 	resize: none;
 	caret-color: transparent;
+	pointer-events: none;
 }
 
 /* The browser offers Paste only on a hit-testable editable field under a long press, not on the 1px field at the

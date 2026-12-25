@@ -1,6 +1,6 @@
 // A terminal's keys in Chrome, on the built page's fixtures: a terminal whose tab is split off goes on taking them in
 // its new group, the pane that stays in the group it left is focused as any other, and a terminal shown by its tab or
-// its key takes them from the pane that shared its group.
+// its key takes them from the pane that shared its group. And the field that takes them stays out of the mouse's way.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -67,6 +67,33 @@ test("a terminal split off keeps the keys, and the pane it left takes the focus 
 	await page.keyboard.press("ArrowRight");
 	await focused("[data-terminal-input]");
 	assert.equal(await page.locator("[data-pane-group]").count(), 3);
+});
+
+test("output is selected up to the cursor and from it, where the field stands", async () => {
+	await page.goto(new URL(`/fixtures.html?show=${encodeURIComponent("terminal/colours")}`, server.url).href);
+	const screen = page.locator("[data-terminal-screen]");
+	await screen.click();
+	await focused("[data-terminal-input]");
+	await page.keyboard.type("hello world");
+	await screen.getByText("hello world").waitFor();
+	const field = await page.locator("[data-terminal-input]").boundingBox();
+	const cell = await screen.evaluate((element) => Number.parseFloat(element.style.getPropertyValue("--cell-width")));
+	assert.ok(field);
+	const y = field.y + field.height / 2;
+	const cursor = field.x + field.width / 2;
+	const start = field.x - "hello world".length * cell + 1;
+	for (const [from, to] of [
+		[start, cursor],
+		[cursor, start],
+	] as const) {
+		await page.mouse.move(from, y);
+		await page.mouse.down();
+		await page.mouse.move(to, y, { steps: 5 });
+		await page.mouse.up();
+		assert.equal(await page.evaluate(() => getSelection()?.toString()), "hello world");
+		// A click elsewhere ends the selection: a press on it would drag its text.
+		await page.mouse.click(cursor, y + 100);
+	}
 });
 
 // Fixtures of their own: each keeps its session's panes on the device.
