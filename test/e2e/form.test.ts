@@ -1,5 +1,6 @@
 // Waiting requests in Chrome, on the built page's fixtures. In a form of questions the arrow keys in the field under
-// "Other" are the field's, and those on the options choose among them. Notices stand clear of a request's card.
+// "Other" are the field's, and those on the options choose among them. Enter held down answers one question. Notices
+// stand clear of a request's card.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -67,6 +68,24 @@ test("arrow keys in the field under Other leave the choice, and on the options t
 	await page.keyboard.press("ArrowUp");
 	assert.equal(await page.getByRole("radio", { name: "Production" }).getAttribute("aria-checked"), "true");
 	await field.waitFor({ state: "detached" });
+});
+
+test("Enter held down on an answer doesn't answer the next question, and pressed afresh it does", async () => {
+	await page.goto(new URL("/fixtures.html?show=requests%2Fstacked", server.url).href);
+	await page.getByRole("button", { name: "Yes" }).focus();
+	await page.keyboard.down("Enter");
+	const input = page.locator("[data-request-card=input]");
+	await input.waitFor();
+	// Without an `up` between them, the later ones are the keyboard's repeats.
+	await page.keyboard.down("Enter");
+	await page.keyboard.down("Control");
+	await page.keyboard.down("Enter");
+	await page.keyboard.up("Control");
+	await page.keyboard.up("Enter");
+	await page.keyboard.type("v2.4.0");
+	assert.equal(await input.getByRole("textbox").inputValue(), "v2.4.0");
+	await page.keyboard.press("Enter");
+	await page.locator("[data-request-card=form]").waitFor();
 });
 
 test("notices stand above a waiting request's card, and a tall card leaves them room", async () => {

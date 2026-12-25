@@ -3,7 +3,8 @@
 //
 // The form of a request's card: the kind's fields, the words of a send that failed, then at the end side Decline,
 // which answers `cancelled`, and the kind's own buttons. While an answer is on its way its button is pending and the others
-// wait; a failed send keeps what was entered. Enter in a one-line field sends, and so does Mod+Enter anywhere.
+// wait; a failed send keeps what was entered. Enter in a one-line field sends, and so does Mod+Enter anywhere. Held down,
+// Enter sends once: its repeats may come from before the card, which takes the focus as the last question is answered.
 
 import { Button, Form, Notice } from "@earendil-works/elanor-react";
 import type { ReactNode } from "react";
@@ -37,9 +38,12 @@ export function AnswerForm({
 				if (value !== undefined && sending === undefined) onAnswer({ kind: "value", value });
 			}}
 			onKeyDown={(event) => {
-				if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
+				if (event.key !== "Enter") return;
+				const sends = event.metaKey || event.ctrlKey;
+				// In a text area a held Enter goes on writing lines.
+				if (!sends && (!event.repeat || event.target instanceof HTMLTextAreaElement)) return;
 				event.preventDefault();
-				event.currentTarget.requestSubmit();
+				if (!event.repeat) event.currentTarget.requestSubmit();
 			}}
 		>
 			{children}
