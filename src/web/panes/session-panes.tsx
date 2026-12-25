@@ -3,7 +3,7 @@
 // session has open. Its form is the viewport's: splits and tabs from 48rem, one pane at a time under chips on a
 // phone; both show the same tree, kept per session on this device.
 
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { memo, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { ViewBoundary } from "../app/view-boundary.tsx";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { AddView } from "./add-view.tsx";
@@ -22,12 +22,18 @@ import { useSessionLayout } from "./use-session-layout.ts";
 
 /**
  * A session's pane grid: the conversation first, registered views beside it. Provides `PanesContext` to everything
- * inside, the conversation too.
+ * inside, the conversation too. A memo: the session's screen draws again with every token of a streaming answer.
  */
-export function SessionPanes({ session, conversation }: { session: string; conversation: ReactNode }): ReactNode {
+export const SessionPanes = memo(function SessionPanes({
+	session,
+	conversation,
+}: {
+	session: string;
+	conversation: ReactNode;
+}): ReactNode {
 	// Another session is another grid: no pane's content or focus carries over.
 	return <Grid conversation={conversation} key={session} session={session} />;
-}
+});
 
 function Grid({ session, conversation }: { session: string; conversation: ReactNode }) {
 	const layout = useSessionLayout(session);
