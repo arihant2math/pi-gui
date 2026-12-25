@@ -58,7 +58,9 @@ export const MessagePrompt = memo(function MessagePrompt({
 		// Not on a touch screen, where Enter adds a line and only the send button sends.
 		if (queue || (!touch && isKeyOf(Send, event))) {
 			event.preventDefault();
-			sendAs(queue ? "followUp" : "steer");
+			// A held key's repeats send nothing: it may have been pressed elsewhere, as in a question's card, which gives
+			// the focus back here once answered.
+			if (!event.repeat) sendAs(queue ? "followUp" : "steer");
 		} else if (isKeyOf(NewLine, event)) {
 			event.preventDefault();
 			actions.insert("\n");
