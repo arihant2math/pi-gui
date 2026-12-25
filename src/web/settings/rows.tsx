@@ -708,6 +708,8 @@ export interface FoldRowProps {
 	count?: number | string;
 	open: boolean;
 	onToggle: () => void;
+	/** Shows the whole label, on as many lines as it takes beside the end, never cut. Never with `Icon`. */
+	wholeLabel?: boolean;
 	Icon?: ComponentType;
 }
 
@@ -715,9 +717,9 @@ export interface FoldRowProps {
  * A row folding the rows below it open in place, the whole row its button: its label, then at its end their count
  * while folded and ▾, or ▴ while open. The rows it folds are the caller's, drawn after it while `open`.
  */
-export function FoldRow({ label, description, count, open, onToggle, Icon }: FoldRowProps) {
+export function FoldRow({ label, description, count, open, onToggle, wholeLabel, Icon }: FoldRowProps) {
 	return (
-		<Item as="button" expanded={open} Icon={Icon} onClick={onToggle}>
+		<Item as="button" expanded={open} Icon={Icon} onClick={onToggle} wholeLabel={wholeLabel}>
 			<Label description={description} label={label} />
 			<span className={styles.end}>
 				{open || count === undefined ? null : <span className={styles.value}>{count}</span>}

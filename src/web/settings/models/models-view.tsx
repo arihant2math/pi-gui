@@ -310,6 +310,7 @@ export function ModelsView(props: ModelsViewProps) {
 						label={messages.notSignedIn}
 						onToggle={() => setRestOpen(!restOpen)}
 						open={restOpen}
+						wholeLabel
 					/>
 					{!restOpen
 						? null
@@ -383,6 +384,7 @@ function ProviderFold({
 				label={group.providerLabel}
 				onToggle={onToggle}
 				open={open}
+				wholeLabel
 			/>
 			{open ? <Folded of={group.provider ?? ""}>{children}</Folded> : null}
 		</>
