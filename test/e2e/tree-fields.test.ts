@@ -49,6 +49,15 @@ after(async () => {
 	rmSync(temp, { recursive: true, force: true });
 });
 
+test("the fixture of a label being edited shows its field, with the focus", async () => {
+	const fixture = "tree/a label being edited";
+	await page.goto(new URL(`/fixtures.html?show=${encodeURIComponent(fixture)}`, server.url).href);
+	// The menu the field was opened from is gone: nothing takes the focus from it any more.
+	await page.locator("[data-tree-label-field]").waitFor();
+	await page.locator("[data-tree-menu]").waitFor({ state: "detached" });
+	await page.locator("[data-tree-label-field]:focus").waitFor({ timeout: 5000 });
+});
+
 const fields = [
 	{
 		name: "a label",

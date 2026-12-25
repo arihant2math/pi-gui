@@ -144,7 +144,10 @@ tree("folded", branched.entries, {
 tree("a label being edited", branched.entries, {
 	steps: async () => {
 		await press(`${row(branched.otherAnswer)} [data-tree-more]`);
-		await press('[data-tree-act="label"]');
+		// The item is active before the press, as under a pointer: one the press makes active takes the focus once
+		// more, from the label's field, which ends the edit.
+		(await drawn('[data-tree-act="label"]')).focus();
+		await press('[data-tree-act="label"][data-highlighted]');
 	},
 });
 tree("the row menu", branched.entries, { steps: () => press(`${row(branched.otherMessage)} [data-tree-more]`) });
