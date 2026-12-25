@@ -106,14 +106,14 @@ export function ModelsView(props: ModelsViewProps) {
 	}, []);
 
 	/**
-	 * Shows all the models of a provider that isn't signed in. Their rows have no controls, so the first one brought takes
-	 * the focus of the "Show all" that goes: Tab goes on from there, and a key still held presses nothing.
+	 * Draws the rows a "Show more" or "Show all" asks for. Where that row goes with the last of them, the first one brought
+	 * takes its focus, not a control in it: Tab goes on from there, and a key still held presses nothing.
 	 */
-	const showRest = (provider: string) => {
+	const showOn = (bring: () => void) => {
 		const pressed = document.activeElement?.closest("li");
 		const last = pressed?.previousElementSibling;
 		// Drawn at once: the modal takes a focus left on nothing.
-		flushSync(() => setWhole(new Set(whole).add(provider)));
+		flushSync(bring);
 		const brought = last?.nextElementSibling?.firstElementChild;
 		if (pressed?.isConnected !== false || !(brought instanceof HTMLElement)) return;
 		brought.tabIndex = -1;
@@ -242,7 +242,10 @@ export function ModelsView(props: ModelsViewProps) {
 					<RowList>
 						{ranked.slice(0, found).map((model) => row(model, { provider: true }))}
 						{ranked.length <= found ? null : (
-							<ActionRow label={messages.showMore} onChoose={() => setFound(found + FOUND_SHOWN)} />
+							<ActionRow
+								label={messages.showMore}
+								onChoose={() => showOn(() => setFound(found + FOUND_SHOWN))}
+							/>
 						)}
 					</RowList>
 				)
@@ -293,7 +296,7 @@ export function ModelsView(props: ModelsViewProps) {
 									{shown.length === group.models.length ? null : (
 										<ActionRow
 											label={messages.showAll(group.models.length)}
-											onChoose={() => setWhole(flipped(whole, group.provider ?? ""))}
+											onChoose={() => showOn(() => setWhole(flipped(whole, group.provider ?? "")))}
 										/>
 									)}
 								</ProviderFold>
@@ -340,7 +343,7 @@ export function ModelsView(props: ModelsViewProps) {
 										{shown.length === group.models.length ? null : (
 											<ActionRow
 												label={messages.showAll(group.models.length)}
-												onChoose={() => showRest(group.provider ?? "")}
+												onChoose={() => showOn(() => setWhole(flipped(whole, group.provider ?? "")))}
 											/>
 										)}
 									</ProviderFold>
