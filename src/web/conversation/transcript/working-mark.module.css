@@ -13,10 +13,22 @@
 	flex: none;
 	inline-size: var(--semantic-dimension-size-x-small);
 	block-size: var(--semantic-dimension-size-x-small);
-	background: url("./working-light.png") 0 0 / auto 100% no-repeat;
 }
 
 .mark[data-working] {
+	position: relative;
+	overflow: clip;
+}
+
+/* The strip is a box of its own, moved by `transform`: the compositor does that alone, while a moving background is
+ * styled and painted anew on the page's main thread at every frame. It runs left to right in every language. */
+.mark[data-working]::before {
+	content: "";
+	position: absolute;
+	inset-block: 0;
+	left: 0;
+	inline-size: 2000%;
+	background: url("./working-light.png") 0 0 / 100% 100% no-repeat;
 	animation: comet 800ms steps(20) infinite;
 }
 
@@ -61,24 +73,24 @@
 	opacity: var(--semantic-number-opacity-disabled);
 }
 
-[data-color-scheme="dark"] .mark[data-working] {
+[data-color-scheme="dark"] .mark[data-working]::before {
 	background-image: url("./working-dark.png");
 }
 
 @media (prefers-color-scheme: dark) {
-	:root:not([data-color-scheme]) .mark[data-working] {
+	:root:not([data-color-scheme]) .mark[data-working]::before {
 		background-image: url("./working-dark.png");
 	}
 }
 
 @keyframes comet {
 	to {
-		background-position-x: calc(var(--semantic-dimension-size-x-small) * -20);
+		transform: translateX(-100%);
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.mark[data-working] {
+	.mark[data-working]::before {
 		animation: none;
 	}
 }
