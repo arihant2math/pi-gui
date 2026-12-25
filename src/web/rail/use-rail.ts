@@ -3,11 +3,21 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePlace } from "../app/router.ts";
+import { KeptValues } from "../conversation/model/kept.ts";
 import { stored, useStored } from "../kit/stored.ts";
 import { useOpenSessions } from "../stores/open-sessions.ts";
 import { useSessionIndex, useSessionIndexStore } from "../stores/session-index.ts";
 import { keepRead, nextUnread, unread as unreadStore } from "../stores/unread.ts";
-import { FIRST_PAGE, NEXT_PAGE, type RailProject, type RailSession, railProjects, railRecent } from "./rail-model.ts";
+import {
+	FIRST_PAGE,
+	keptProject,
+	keptRow,
+	NEXT_PAGE,
+	type RailProject,
+	type RailSession,
+	railProjects,
+	railRecent,
+} from "./rail-model.ts";
 import { threadList, threadScope } from "./thread-list.ts";
 import { railThreads, SETTLED, SETTLED_PAGE, type Threads } from "./threads-model.ts";
 
@@ -61,16 +71,23 @@ export function useRail(form?: "projects" | "threads"): Rail {
 	const { route } = usePlace();
 	const selected = route.screen === "session" ? route.session : undefined;
 	const unread = useMemo(() => new Set(unreadIds), [unreadIds]);
+	const [kept] = useState(() => new KeptValues());
 	const model = useMemo(() => {
 		if (index.kind !== "ready") return undefined;
 		const input = { sessions: index.sessions, live, unread, selected, folds, shown, held };
 		if (asThreads) {
 			// The clock is read whenever anything moves: a session settles by itself after days, not to the minute.
 			const threads = railThreads({ ...input, scope: scope ?? undefined, now: Date.now() });
+			threads.active = threads.active.map((row) => keptRow(row, kept));
+			threads.settled.rows = threads.settled.rows.map((row) => keptRow(row, kept));
+			kept.sweep();
 			return { kind: "threads" as const, threads };
 		}
-		return { kind: "ready" as const, recent: railRecent(input), projects: railProjects(input) };
-	}, [index, live, unread, selected, folds, shown, held, asThreads, scope]);
+		const recent = keptProject(railRecent(input), kept);
+		const projects = railProjects(input).map((project) => keptProject(project, kept));
+		kept.sweep();
+		return { kind: "ready" as const, recent, projects };
+	}, [index, live, unread, selected, folds, shown, held, asThreads, scope, kept]);
 	const fold = useCallback(
 		(cwd: string, folded: boolean) => setFolds({ ...foldsStore.read(), [cwd]: folded }),
 		[setFolds],

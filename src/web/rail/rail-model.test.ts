@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionSummary } from "../../protocol/methods.ts";
-import { FIRST_PAGE, folderNames, type RailInput, railProjects, railRecent } from "./rail-model.ts";
+import { KeptValues } from "../conversation/model/kept.ts";
+import { FIRST_PAGE, folderNames, keptProject, type RailInput, railProjects, railRecent } from "./rail-model.ts";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -162,4 +163,22 @@ test("the row the person is at stays where it stands when newer sessions push it
 		);
 	}
 	assert.deepEqual(ids(railProjects(input(moved)).find((project) => project.cwd === "/code/b")?.rows), ["s4"]);
+});
+
+test("what a session's change leaves as it was keeps its objects: every other project, and its own project's rows", () => {
+	const kept = new KeptValues();
+	const pass = (sessions: SessionSummary[]) => {
+		const projects = railProjects(input(sessions)).map((project) => keptProject(project, kept));
+		kept.sweep();
+		return new Map(projects.map((project) => [project.cwd, project]));
+	};
+	const still = [session("a1", "/code/a", 1), session("b1", "/code/b", 3), session("c1", "/code/c", 4)];
+	const before = pass([...still, session("a2", "/code/a", 2)]);
+	const moved = [...still, session("a2", "/code/a", 0)];
+	const after = pass(moved);
+	assert.equal(after.get("/code/b"), before.get("/code/b"));
+	assert.equal(after.get("/code/c"), before.get("/code/c"));
+	assert.notEqual(after.get("/code/a"), before.get("/code/a"));
+	assert.deepEqual([...after.values()], railProjects(input(moved)));
+	assert.equal(after.get("/code/a")?.rows[1], before.get("/code/a")?.rows[0]);
 });

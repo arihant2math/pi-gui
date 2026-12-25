@@ -4,6 +4,7 @@
 // the newest sessions of every project, and any other that is working or wants the person.
 
 import type { SessionSummary } from "../../protocol/methods.ts";
+import type { KeptValues } from "../conversation/model/kept.ts";
 import { messages } from "./messages.ts";
 
 /** What a session row's end shows in the time's place; `idle` shows the time. */
@@ -120,6 +121,21 @@ export function railRecent(input: RailInput): RailProject {
 		.filter((each, at) => at < RECENT_COUNT || each.mark !== "idle" || each.key === input.held?.key);
 	const folded = input.folds[RECENT] ?? false;
 	return { cwd: RECENT, name: messages.recent, folded, rows: folded ? [] : rows, more: 0, mark: projectMark(rows) };
+}
+
+/**
+ * `project` as the last model had it where its line and rows say the same, else with its unchanged rows' objects. The
+ * model is built anew with every change of any session: only so do the memoized lines nothing changed on skip.
+ */
+export function keptProject(project: RailProject, kept: KeptValues): RailProject {
+	const { rows: built, ...line } = project;
+	const rows = built.map((each) => keptRow(each, kept));
+	return kept.keep(`project:${project.cwd}`, [...Object.values(line), ...rows], () => ({ ...project, rows }));
+}
+
+/** `row` as the last model had it where it says the same (see `keptProject`). */
+export function keptRow(row: RailSession, kept: KeptValues): RailSession {
+	return kept.keep(row.key, Object.values(row), () => row);
 }
 
 /** The mark a folded project carries for its sessions: the one that most wants the person. */
