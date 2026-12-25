@@ -35,11 +35,14 @@ export const ContextMenu: Omit<typeof ElanorContextMenu, "Root" | "Popup"> & {
 	Popup: ComponentType<MenuPopupProps>;
 } = { ...ElanorContextMenu, Root: rootOf(ElanorContextMenu.Root), Popup: menuPopupOf(ElanorContextMenu.Popup) };
 
-/** Elanor's `Popover`, closing on Back and Forward, its popup a modal command scope. */
+/**
+ * Elanor's `Popover`, closing on Back and Forward, its popup a modal command scope. The Enter pressed in it does nothing
+ * outside it while it is held, wherever the popover's close puts the focus.
+ */
 export const Popover: Omit<typeof ElanorPopover, "Root" | "Popup"> & {
 	Root: ComponentType<PopoverRootProps>;
 	Popup: ComponentType<PopoverPopupProps>;
-} = { ...ElanorPopover, Root: rootOf(ElanorPopover.Root), Popup: popupOf(ElanorPopover.Popup) };
+} = { ...ElanorPopover, Root: rootOf(ElanorPopover.Root), Popup: popoverPopupOf(ElanorPopover.Popup) };
 
 /** Elanor's `Modal`, its popup a modal command scope. */
 export const Modal: Omit<typeof ElanorModal, "Popup"> & { Popup: ComponentType<ModalPopupProps> } = {
@@ -69,6 +72,33 @@ function rootOf<P extends { actionsRef?: RefObject<Actions | null> | undefined }
 		}, [actions]);
 		return createElement(Root, { ...props, actionsRef: actions });
 	};
+}
+
+/** A popover's popup: a modal command scope, the Enter pressed in it kept to it. */
+function popoverPopupOf(Popup: ComponentType<PopoverPopupProps>): ComponentType<PopoverPopupProps> {
+	const Scoped = popupOf(Popup);
+	return function PopoverPopup(props: PopoverPopupProps) {
+		const onKeyDownCapture: PopoverPopupProps["onKeyDownCapture"] = (event) => {
+			if (event.key === "Enter" && !event.repeat) keepRepeats(event.currentTarget);
+			props.onKeyDownCapture?.(event);
+		};
+		return createElement(Scoped, { ...props, onKeyDownCapture });
+	};
+}
+
+/**
+ * Drops the repeats of the Enter down now that land outside `popup`, until a key is pressed anew. The button it presses
+ * may close the popover, which gives the focus back to its trigger: the repeats would open it again. Inside they stay,
+ * for a text area's lines. Space needs none of this: it presses a button as it is let go.
+ */
+function keepRepeats(popup: HTMLElement): void {
+	const onKeyDown = (event: KeyboardEvent) => {
+		if (!event.repeat) return removeEventListener("keydown", onKeyDown, true);
+		if (event.key !== "Enter" || popup.contains(event.target as Node)) return;
+		event.preventDefault();
+		event.stopPropagation();
+	};
+	addEventListener("keydown", onKeyDown, true);
 }
 
 /** A popup drawn as a modal command scope. */

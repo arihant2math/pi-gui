@@ -1,5 +1,6 @@
 // The Terminals pane's list by keyboard, in Chrome on the built page's fixtures: Enter and Space on a row show its
-// terminal and give it the keys, as a click does; the keys of its × and of the question that asks stay theirs.
+// terminal and give it the keys, as a click does; the keys of its × and of the question that asks stay theirs, also held
+// down.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -95,6 +96,33 @@ test("The question a row's × asks keeps its keys and its clicks from the row", 
 	await cancel.click();
 	await question.waitFor({ state: "detached", timeout: 10_000 });
 	assert.equal(await row(3).getAttribute("aria-current"), "page");
+});
+
+test("Enter held on the question's Cancel closes it once, and pressed anew it asks again", async () => {
+	const cancel = page.locator("[data-confirm-cancel]:focus");
+	await row(3).hover();
+	const close = await page.locator('[data-terminals-close="pty-3"]').elementHandle();
+	assert.ok(close);
+	await close.focus();
+	await page.keyboard.press("Enter");
+	await cancel.waitFor({ timeout: 10_000 });
+	await page.keyboard.down("Enter");
+	await page.waitForFunction((element) => element === document.activeElement, close);
+	// Each opening is counted: a repeat may open the question and the next one close it again.
+	const openings = await close.evaluateHandle((element) => {
+		const seen = { count: 0 };
+		new MutationObserver(() => {
+			if (element.getAttribute("aria-expanded") === "true") seen.count++;
+		}).observe(element, { attributeFilter: ["aria-expanded"] });
+		return seen;
+	});
+	// Down again without an up: the key's repeats.
+	for (let at = 0; at < 5; at++) await page.keyboard.down("Enter");
+	await page.keyboard.up("Enter");
+	await page.locator("[data-confirm-popover]").waitFor({ state: "detached", timeout: 10_000 });
+	assert.equal(await openings.evaluate((seen) => seen.count), 0);
+	await page.keyboard.press("Enter");
+	await cancel.waitFor({ timeout: 10_000 });
 });
 
 test("Closing a terminal from its row gives the keys to the one that shows then", async () => {
