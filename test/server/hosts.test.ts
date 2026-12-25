@@ -103,6 +103,28 @@ test("a host that ends unexpectedly closes the session with its last words", asy
 	assert.match(closed.data.error ?? "", /the fake host fell over/);
 });
 
+test("a page left with a stopped session follows it again once another page starts it", async () => {
+	const left = await server.connect();
+	const gone = await server.connect();
+	await open("two");
+	for (const other of [left, gone]) await other.call("sessions.open", { session: "two" });
+	await assert.rejects(page.call("session.reload", { session: "two" }), /The session stopped/);
+	for (const each of [page, left, gone]) await each.pushed("session.closed");
+	await gone.call("sessions.close", { session: "two" });
+	for (const each of [page, left, gone]) each.forget();
+
+	await open("two");
+	const back = await left.pushed("session.event");
+	assert.ok(back.session === "two" && back.data.type === "snapshot" && back.data.snapshot.live);
+	await page.call("session.prompt", { session: "two", text: "ping" });
+	await left.pushed("session.event", ({ data }) => data.type === "notify" && data.message === "ping");
+	// One that went to something else meanwhile does not.
+	await gone.call("sessions.list", null);
+	assert.deepEqual(gone.received("session.event"), []);
+	left.close();
+	gone.close();
+});
+
 test("sessions.create starts a host in the folder and answers its live snapshot", async () => {
 	const snapshot = await page.call("sessions.create", { cwd: server.workDir });
 	assert.equal(snapshot.live, true);

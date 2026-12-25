@@ -14,17 +14,19 @@ const SIDE: SessionSnapshot = { ...MAIN, conversation: "side", entries: [], leaf
 /** A server whose calls are answered by hand and whose events are pushed by hand. */
 function fakeServer() {
 	const calls: { method: string; resolve(result: unknown): void }[] = [];
-	let handle: (event: SessionEvent, session: string) => void = () => {};
+	const handlers = new Map<string, (data: unknown, session: string) => void>();
 	const server = {
 		call: (method: string) => new Promise((resolve) => calls.push({ method, resolve })),
-		on: (name: string, handler: typeof handle) => {
-			if (name === "session.event") handle = handler;
+		on: (name: string, handler: (data: unknown, session: string) => void) => {
+			handlers.set(name, handler);
 			return () => {};
 		},
 	} as unknown as Server;
 	return {
 		server,
-		push: (event: SessionEvent) => handle(event, SESSION),
+		push: (event: SessionEvent) => handlers.get("session.event")?.(event, SESSION),
+		/** Tells that the session's host is gone. */
+		closed: (error: string | undefined) => handlers.get("session.closed")?.({ error }, SESSION),
 		/** Answers the oldest call of `method` still waiting. */
 		async answer(method: string, result: unknown) {
 			calls
@@ -97,6 +99,28 @@ test("a session opened again asks for its other conversations anew: a new host n
 	assert.deepEqual(waiting(), ["session.snapshot"]);
 	await answer("session.snapshot", { ...SIDE, seq: 1 });
 	assert.equal(store.read(SESSION)?.conversations.get("side")?.entries.at(-1)?.id, early.id);
+});
+
+test("a stopped session is back with the snapshot of the host another page started, and starts over from it", async () => {
+	const { server, push, closed, answer } = fakeServer();
+	const store = openSessions(server);
+	store.follow(SESSION);
+	await answer("sessions.open", MAIN);
+	store.load(SESSION, "side");
+	await answer("session.snapshot", SIDE);
+
+	closed("The session's process ended (SIGKILL).");
+	assert.equal(store.read(SESSION)?.status, "stopped");
+	const again = { ...MAIN, seq: 0 };
+	push({ conversation: "main", seq: 0, type: "snapshot", snapshot: again });
+	const open = store.read(SESSION);
+	assert.deepEqual(
+		[open?.status, open?.error, [...(open?.conversations.keys() ?? [])]],
+		["open", undefined, ["main"]],
+	);
+	const later = next(again, "two");
+	push(later.event);
+	assert.equal(store.read(SESSION)?.conversations.get("main")?.entries.at(-1)?.id, later.id);
 });
 
 test("a session is marked as working while the person's own command runs, as the host's index marks it", async () => {

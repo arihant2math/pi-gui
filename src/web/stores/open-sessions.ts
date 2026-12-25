@@ -140,10 +140,11 @@ export function openSessions(server: Server): OpenSessions {
 		for (const event of mine.events) onEvent(session, event);
 	};
 
-	const open = (session: string) => {
+	/** Another host has the session, or may: what is held was the old one's. */
+	const startOver = (session: string) => {
 		const now = sessions.get(session) ?? OPENING;
 		const main = now.conversations.get("main");
-		// Only the main conversation stays to be seen until the answer: the others are asked for again once it came.
+		// Only the main conversation stays to be seen until the snapshot: the others are asked for again once it came.
 		forget(session);
 		set(session, {
 			...now,
@@ -152,6 +153,10 @@ export function openSessions(server: Server): OpenSessions {
 			conversations: new Map(main && [["main", main]]),
 			unavailable: new Set(),
 		});
+	};
+
+	const open = (session: string) => {
+		startOver(session);
 		fetch(session, "main", server.call("sessions.open", { session })).catch((error: unknown) => {
 			set(session, { ...OPENING, status: "failed", error: errorText(error) });
 		});
@@ -160,6 +165,8 @@ export function openSessions(server: Server): OpenSessions {
 	const onEvent = (session: string, event: SessionEvent) => {
 		const now = sessions.get(session);
 		if (now === undefined) return;
+		// A stopped session's snapshot comes from its next host: another page started it again.
+		if (now.status === "stopped" && event.type === "snapshot") startOver(session);
 		const key = keyOf(session, event.conversation);
 		const awaited = fetching.get(key);
 		if (event.type === "snapshot") {

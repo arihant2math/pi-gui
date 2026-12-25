@@ -23,6 +23,8 @@ export class Hosts {
 	private readonly changedByHost: (what: Changed, host: Host) => void;
 	private readonly toAll: (message: Push) => void;
 	private readonly hosts = new Set<Host>();
+	/** The pages that show a session whose host is gone, by the session's id: its next host takes them back. */
+	private readonly left = new Map<string, Set<Page>>();
 
 	/**
 	 * `entry` is the host's program, `env` what it starts with; `changedByHost` hears of pi's state a host changed,
@@ -115,11 +117,13 @@ export class Hosts {
 	close(page: Page, session: string): void {
 		const host = this.find(session);
 		if (host) this.unfollow(host, page);
+		this.left.get(session)?.delete(page);
 	}
 
 	/** A page is gone: it follows nothing any more. */
 	drop(page: Page): void {
 		for (const host of this.hosts) this.unfollow(host, page);
+		for (const pages of this.left.values()) pages.delete(page);
 	}
 
 	/** Pass a page's `session.*` request to the session's host and its answer back, both as they are. */
@@ -176,6 +180,8 @@ export class Hosts {
 				if (host.session === undefined) return;
 				this.index.forget(host.session);
 				this.tell(host, push("session.closed", { error }, host.session));
+				if (host.followers.size > 0)
+					this.left.set(host.session, new Set([...(this.left.get(host.session) ?? []), ...host.followers]));
 			},
 		});
 		this.hosts.add(host);
@@ -236,8 +242,15 @@ export class Hosts {
 		await this.open(page, session).catch(() => page.send(push("session.closed", { error: undefined }, session)));
 	}
 
-	/** Send the live snapshot to the pages that followed the host before it was ready. */
+	/**
+	 * Send the live snapshot to the pages that followed the host before it was ready, and to those that still show the
+	 * session from when an earlier host had it: they follow this one from here on.
+	 */
 	private async pushSnapshot(host: Host): Promise<void> {
+		if (host.session !== undefined) {
+			for (const page of this.left.get(host.session) ?? []) this.follow(host, page);
+			this.left.delete(host.session);
+		}
 		if (host.followers.size === 0) return;
 		const response = await host.request("session.snapshot", { session: await host.ready });
 		if (!response.ok) return;
