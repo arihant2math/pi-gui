@@ -27,3 +27,8 @@
 	gap: var(--semantic-dimension-space-gap-x-small);
 	padding: var(--semantic-dimension-space-padding-x-large);
 }
+
+/* The screen's inset is the line's: none of its own. */
+.failed [data-error-line] {
+	padding-inline: 0;
+}

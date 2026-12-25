@@ -19,7 +19,13 @@
 	align-items: flex-start;
 	gap: var(--semantic-dimension-space-gap-small);
 	min-block-size: 0;
-	padding: var(--semantic-dimension-space-padding-small);
+	/* With the pane's own padding, the Terminals pane's inset. */
+	padding: var(--semantic-dimension-space-padding-x-small);
+}
+
+/* The pane's inset is the line's: none of its own. */
+.failed [data-error-line] {
+	padding-inline: 0;
 }
 
 /* Reset kernel: Elanor's compact button at the pane's end, inside the pane's padding. */
