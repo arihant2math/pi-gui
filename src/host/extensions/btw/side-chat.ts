@@ -430,10 +430,10 @@ export class SideChat {
 		await (this.summary ?? this.child?.session)?.abort();
 	}
 
-	/** Put the questions that waited back into the composer, as the main conversation's are. */
+	/** Put the questions that waited back into the composer, in front of the draft as the main conversation's are. */
 	private giveBack(): void {
 		const text = this.takeWaiting().join("\n\n");
-		if (text) this.conversation.emit({ type: "editor", op: "paste", text });
+		if (text) this.conversation.emit({ type: "editor", op: "front", text });
 	}
 
 	/** Take every waiting question out and answer their texts. */

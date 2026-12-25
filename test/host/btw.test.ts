@@ -148,7 +148,7 @@ test("a summary is handed to an idle main conversation and starts a run; a quest
 		assert.equal(meanwhile.disposition, "queued", "a question asked meanwhile waits for the hand-over");
 		await handed;
 		const back = await side(host, (event) => event.type === "editor");
-		assert.deepEqual(back.type === "editor" && [back.op, back.text], ["paste", "And then?"]);
+		assert.deepEqual(back.type === "editor" && [back.op, back.text], ["front", "And then?"]);
 		await host.agent("agent_settled");
 
 		const summary = host.requests()[1];
@@ -248,7 +248,7 @@ test("stopping an answer gives the waiting questions back and records nothing", 
 		await host.request("session.abort", { conversation: "side" });
 
 		const back = await side(host, (event) => event.type === "editor");
-		assert.deepEqual(back.type === "editor" && [back.op, back.text], ["paste", "Two?"]);
+		assert.deepEqual(back.type === "editor" && [back.op, back.text], ["front", "Two?"]);
 		await side(host, (event) => event.type === "state" && event.patch.side?.busy === false);
 		const { entries, state } = await host.request("session.snapshot", { conversation: "side" });
 		assert.deepEqual(state.queue.followUp, []);
