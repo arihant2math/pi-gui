@@ -22,8 +22,6 @@ export interface Pictures {
 	remove(id: string): void;
 	/** The attached pictures once every file being read is among them or refused. */
 	ready(): Promise<readonly Picture[]>;
-	/** Takes all of them away: they were sent. */
-	clear(): void;
 	/** Puts `pictures` back in front of those attached since: their send was refused. */
 	restore(pictures: readonly Picture[]): void;
 }
@@ -127,10 +125,9 @@ export function usePictures(onRefused: (text: string) => void): Pictures {
 		while (reading.current.size > 0) await Promise.all(reading.current);
 		return now.current;
 	}, []);
-	const clear = useCallback(() => change(() => NONE), [change]);
 	const restore = useCallback(
 		(pictures: readonly Picture[]) => change((before) => [...pictures, ...before]),
 		[change],
 	);
-	return useMemo(() => ({ list, add, remove, ready, clear, restore }), [list, add, remove, ready, clear, restore]);
+	return useMemo(() => ({ list, add, remove, ready, restore }), [list, add, remove, ready, restore]);
 }

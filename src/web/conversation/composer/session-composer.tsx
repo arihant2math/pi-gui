@@ -3,7 +3,8 @@
 // slash command runs here; a `!` line is the person's own command; what is sent while pi compacts waits at the host
 // as a queued message. Escape and Stop stop what goes on, and a stopped run's queued messages come back in front of
 // the draft. A send empties the field at once, so one can go on writing; a refused one comes back,
-// pictures and all, before what was written since. The draft is kept per conversation on this device.
+// pictures and all, before what was written since. What is sent while the session's process still starts stays in the
+// field until then, and goes as it is up. The draft is kept per conversation on this device.
 
 import { Composer, type ComposerActions, type ComposerSubmitDetails } from "@earendil-works/elanor-react";
 import {
@@ -31,6 +32,7 @@ import { CallInterrupted, useServer } from "../../transport/server.ts";
 import { type ComposerHandle, useConversationPlace } from "../conversation-place.ts";
 import type { ConversationState } from "../model/state.ts";
 import { sentTexts } from "../model/summary.ts";
+import { addedSince } from "./added-since.ts";
 import { type Message, type PasteChip, toText } from "./chips.tsx";
 import styles from "./composer.module.css";
 import { Dequeue, isKeyOf, Stop } from "./composer-keys.ts";
@@ -45,7 +47,7 @@ import { bashMode, Field, MessagePrompt } from "./message-prompt.tsx";
 import { messages } from "./messages.ts";
 import { FieldNotice, keepFocusOnControls, type NoticeAction } from "./notices.tsx";
 import { PictureStrip } from "./picture-strip.tsx";
-import { ACCEPT, imageInputs, takeLeftAttached, usePictures } from "./pictures.ts";
+import { ACCEPT, imageInputs, type Picture, takeLeftAttached, usePictures } from "./pictures.ts";
 import { SendOrStop } from "./send-button.tsx";
 import { type Behavior, sendingOf, stoppingOf } from "./sending.ts";
 import { type CommandSource, MessageSuggestions } from "./suggestions.tsx";
@@ -123,16 +125,27 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 
 	// How a send goes while Send's menu or a key submits it (`sendAs`); a press of Send steers.
 	const picked = useRef<Behavior>(undefined);
+	// What was sent while the session's process still starts, the last of it: it goes once the session is live.
+	// `attached` are the pictures attached then, `ready` those with the ones still read.
+	const early = useRef<{
+		value: Message;
+		how: Behavior | undefined;
+		attached: readonly Picture[];
+		ready: Promise<readonly Picture[]>;
+	}>(undefined);
 	const ownBash = useRef(false);
 	const onSubmit = useCallback(
 		(value: Message, details: ComposerSubmitDetails) => {
 			const { props, pictures } = latest.current;
 			const { session, conversation, state } = props;
-			if (!state.live) return;
 			const text = toText(value).trim();
 			const { activity } = state.session;
 			const sending = sendingOf(text, pictures.list.length > 0, picked.current ?? "steer", activity);
 			if (sending.kind === "nothing") return;
+			if (!state.live) {
+				early.current = { value, how: picked.current, attached: pictures.list, ready: pictures.ready() };
+				return;
+			}
 			// One command of the person's at a time: the text stays.
 			if (sending.kind === "bash" && (activity.bash !== undefined || ownBash.current))
 				return setFailure(messages.bashRunning);
@@ -143,7 +156,7 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 				else actions.current?.focus({ at: "end" });
 			}
 			actions.current?.clearHistory();
-			draft.write(NOTHING);
+			draft.write(early.current === undefined ? NOTHING : addedSince(value, draft.read()));
 			setFailure(undefined);
 			if (text !== "") setSentHere((before) => [...before, text]);
 			// A built-in command puts no message in the conversation: the reader stays where they are.
@@ -174,9 +187,9 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 						});
 					return;
 				case "prompt":
-					// A picture pasted a moment ago may still be read.
-					pictures.ready().then((sent) => {
-						pictures.clear();
+					// A picture pasted a moment ago may still be read; one attached after an early send isn't part of it.
+					(early.current?.ready ?? pictures.ready()).then((sent) => {
+						for (const { id } of sent) pictures.remove(id);
 						const images = sent.length === 0 ? undefined : imageInputs(sent);
 						server
 							.call("session.prompt", { session, conversation, text, images, behavior: sending.behavior })
@@ -192,6 +205,21 @@ export function SessionComposer(props: SessionComposerProps): ReactNode {
 		},
 		[server, draft, write, fail],
 	);
+	useEffect(() => {
+		if (!state.live || early.current === undefined) return;
+		const { value, how, attached } = early.current;
+		const { list } = latest.current.pictures;
+		// Not where its words or pictures were changed or taken away since: the person is still at it.
+		if (
+			toText(draft.read()).startsWith(toText(value).trimEnd()) &&
+			attached.every((picture) => list.includes(picture))
+		) {
+			picked.current = how;
+			onSubmit(value, { event: undefined });
+			picked.current = undefined;
+		}
+		early.current = undefined;
+	}, [state.live, onSubmit, draft]);
 	// Elanor's `submit` calls `onSubmit` at once, or not at all.
 	const sendAs = useCallback((how: Behavior) => {
 		picked.current = how;
