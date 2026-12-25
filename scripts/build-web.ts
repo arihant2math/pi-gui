@@ -25,6 +25,9 @@ const options = (fixtures: boolean): BuildOptions => ({
 	entryNames: "[name]",
 	chunkNames: "chunks/[name]-[hash]",
 	assetNames: "assets/[name]-[hash]",
+	// Files are named from the server's root. A script that fetches one would otherwise ask for it beside the page's
+	// address, which in a session is `/s/<id>`.
+	publicPath: "/",
 	loader: {
 		".module.css": "local-css",
 		".woff2": "file",
