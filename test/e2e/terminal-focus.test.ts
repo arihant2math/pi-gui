@@ -1,5 +1,6 @@
 // A terminal's keys in Chrome, on the built page's fixtures: a terminal whose tab is split off goes on taking them in
-// its new group, and the pane that stays in the group it left is focused as any other.
+// its new group, the pane that stays in the group it left is focused as any other, and a terminal shown by its tab or
+// its key takes them from the pane that shared its group.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -67,3 +68,31 @@ test("a terminal split off keeps the keys, and the pane it left takes the focus 
 	await focused("[data-terminal-input]");
 	assert.equal(await page.locator("[data-pane-group]").count(), 3);
 });
+
+// Fixtures of their own: each keeps its session's panes on the device.
+for (const [fixture, pane] of [
+	["terminals/several", "terminal"],
+	["kernel/scripts", "kernel"],
+] as const) {
+	test(`the ${pane} pane switched to takes the keys from the body it shares with the pane before`, async () => {
+		await page.goto(new URL(`/fixtures.html?show=${encodeURIComponent(fixture)}`, server.url).href);
+		await page.locator(`[data-pane-group]:has([data-pane-tab=${pane}]) [data-pane-add]`).click();
+		await page.locator("[data-pane-add-item=info]").click();
+		const pressInfo = async () => {
+			await page.locator("[data-pane-tab=info]").click();
+			const box = await page.locator("[data-pane-body][data-pane=info]").boundingBox();
+			assert.ok(box);
+			await page.mouse.click(box.x + box.width / 2, box.y + box.height - 8);
+			await focused("[data-pane-body][data-pane=info]");
+		};
+		const input = `[data-pane-body][data-pane=${pane}] [data-terminal-input]`;
+		await pressInfo();
+		await page.locator(`[data-pane-tab=${pane}]`).click();
+		await focused(input);
+
+		await pressInfo();
+		await page.keyboard.press("ControlOrMeta+;");
+		await page.keyboard.press("]");
+		await focused(input);
+	});
+}

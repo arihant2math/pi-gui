@@ -3,8 +3,9 @@
 // page's focus goes to the focused pane's body where it is on nothing (a pane moved in the tree lost it), in another
 // pane's body, or in a pane now hidden behind another tab, so the next key and the scrolling keys act on the pane the
 // grid marks. So does a focus in a popup once the grid focuses another pane: the pane was opened or picked there (the
-// command menu, a view's menu, the list of subagents), and the popup closes without a say in where the focus goes. A
-// focus elsewhere (a tab, a divider, the rail) stays where it is.
+// command menu, a view's menu, the list of subagents), and the popup closes without a say in where the focus goes. The
+// tabs of a group share one body: a focus already on it arrives anew for the pane it now shows, as that may hand it on
+// (a terminal takes the keys). A focus elsewhere (a tab, a divider, the rail) stays where it is.
 
 import { type RefObject, useLayoutEffect, useRef } from "react";
 import { inPopup } from "../commands/scope.ts";
@@ -31,6 +32,9 @@ export function useFocusFollows(root: RefObject<HTMLElement | null>, tree: PaneN
 		const pane = at?.closest("[data-pane-body]") ?? null;
 		const nothing = at === null || at === document.body || at.closest("[data-pane-element][hidden]") !== null;
 		const popup = moved && at !== null && inPopup(at);
-		if (nothing || popup || (pane !== null && pane !== body)) body.focus({ preventScroll: true });
+		const shared = moved && at === body;
+		// Focusing what has the focus is no event: it leaves the body first.
+		if (shared) body.blur();
+		if (nothing || popup || shared || (pane !== null && pane !== body)) body.focus({ preventScroll: true });
 	}, [root, tree, focused]);
 }
