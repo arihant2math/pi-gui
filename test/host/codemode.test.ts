@@ -211,6 +211,51 @@ test("a task shows what it is doing, and cancelling it from the page tells the a
 	}
 });
 
+/** An extension whose image model takes its time, and answers with the options it was given and how many calls ran at once. */
+const PAINTER = `
+let running = 0;
+let most = 0;
+const generateImages = async ({ api, provider, id }, _context, { aspectRatio, size }) => {
+	most = Math.max(most, ++running);
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	running--;
+	const text = JSON.stringify({ aspectRatio, size, most });
+	return { api, provider, model: id, output: [{ type: "text", text }], stopReason: "stop", timestamp: Date.now() };
+};
+const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+export default (pi) => pi.registerProvider("studio", {
+	baseUrl: "http://localhost",
+	apiKey: "none",
+	images: { painting: { generateImages } },
+	models: [{ type: "image", id: "painter", name: "Painter", api: "painting", input: ["text"], output: ["image"], cost }],
+});
+`;
+
+test("models.generateImages passes its options on and refuses others, and four calls of a script run at once", async () => {
+	const paint = `const paint = async (options) => (await models.generateImages({ provider: "studio", id: "painter" }, { input: [{ type: "text", text: "A cat" }] }, options)).output[0].text;\n`;
+	const refused = (options: string) => `await paint(${options}).catch((error) => error.message)`;
+	const host = await startHost({
+		replies: [
+			calls("codemode", { code: `${paint}return paint({ aspectRatio: "16:9", size: "2K" })` }),
+			calls("codemode", { code: `${paint}return [${refused(`{ quality: "high" }`)}, ${refused("{ size: 2 }")}]` }),
+			calls("codemode", {
+				code: `${paint}return (await Promise.all(Array.from({ length: 10 }, () => paint()))).at(-1)`,
+			}),
+			says("Painted."),
+		],
+		prepare: ({ agentDir }) => installExtension(agentDir, PAINTER),
+	});
+	try {
+		await host.request("session.prompt", { text: "Paint" });
+		assert.match(await result(host), /\{"aspectRatio":"16:9","size":"2K","most":1\}/);
+		assert.match(await result(host), /does not accept options\.quality.*options\.size must be a non-empty string/);
+		assert.match(await result(host), /\{"most":4\}/);
+		await host.agent("agent_settled");
+	} finally {
+		await host.stop();
+	}
+});
+
 test("a call to a tool of an MCP server that is still connecting waits for it", async () => {
 	const server = fileURLToPath(new URL("./mcp-server.ts", import.meta.url));
 	const code = `const made = await tools.mcp__notes__add_note({});\nreturn made.content[0].text + " " + (await api("notes")).includes("list_notes")`;

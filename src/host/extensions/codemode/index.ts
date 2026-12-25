@@ -50,6 +50,8 @@ const ACTIVITY_PREVIEW_CHARS = 80;
 const TASK_OUTPUT_TOKENS = 4_000;
 const ARGS_PREVIEW_CHARS = 200;
 const MODEL_TYPES = new Set(["chat", "image", "classifier"]);
+/** `models.classify()` and `models.generateImages()` calls of one script that run at once; more wait. */
+const MAX_MODEL_CALLS = 4;
 
 /** The built-in's description says the same of `tools`, `api()`, and the other globals, for its sandbox. */
 const DESCRIPTION = `Run TypeScript that calls other tools. The input is raw source (not JSON, no code fence), run as an ES module in a persistent Node process: top-level \`await\` and \`return\` work, and so do imports, the file system, network, and timers.
@@ -117,6 +119,40 @@ function withoutHeaders<T>(model: T): T {
 	if (typeof model !== "object" || model === null) return model;
 	const { headers: _headers, ...rest } = model as T & { headers?: unknown };
 	return rest as T;
+}
+
+/** The options a script gave `models.generateImages()`. Others throw, so neither a typo nor an `apiKey` passes silently. */
+function imagesOptions(given: unknown): { aspectRatio?: string; size?: string } {
+	const fail = (problem: string) =>
+		new Error(`models.generateImages() ${problem}. Expected options: { aspectRatio?, size? }.`);
+	if (given === undefined || given === null) return {};
+	if (typeof given !== "object" || Array.isArray(given)) throw fail("expects an options object as its third argument");
+	for (const [key, value] of Object.entries(given)) {
+		if (key !== "aspectRatio" && key !== "size") throw fail(`does not accept options.${key}`);
+		if (value !== undefined && (typeof value !== "string" || value.trim() === ""))
+			throw fail(`options.${key} must be a non-empty string`);
+	}
+	return given;
+}
+
+type Limiter = <T>(run: () => Promise<T>) => Promise<T>;
+
+/** Runs at most `limit` calls at once, in call order. */
+function createLimiter(limit: number): Limiter {
+	let free = limit;
+	const waiting: (() => void)[] = [];
+	return async (run) => {
+		if (free > 0) free--;
+		else await new Promise<void>((resolve) => waiting.push(resolve));
+		try {
+			return await run();
+		} finally {
+			// The next in line takes this call's place.
+			const next = waiting.shift();
+			if (next) next();
+			else free++;
+		}
+	};
 }
 
 /** `load()` values: the branch's `codemode-store` entries applied from the root, as pi's codemode reads them. */
@@ -201,6 +237,8 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 	let storeWrites: { set: Record<string, unknown>; delete: Set<string> } = { set: {}, delete: new Set() };
 	/** The calls of the scripts still running in the foreground, by cell. */
 	const cellCalls = new Map<number, MadeCall[]>();
+	/** What holds each script's model calls to `MAX_MODEL_CALLS`, by its cell: those of the tasks it started count too. */
+	const modelLimits = new Map<number | undefined, Limiter>();
 
 	const catalog = (ctx: ExtensionToolContext) => {
 		const tools = pi.getAllTools();
@@ -265,11 +303,16 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 					throw new Error(
 						`Unknown ${kind} model "${given.provider}/${given.id}". List them with models.getAvailableOfType("${kind}").`,
 					);
+				const options = name === "generateImages" ? imagesOptions(args[2]) : {};
+				const cell = owner.kind === "none" ? undefined : owner.cell;
+				const limit = modelLimits.get(cell) ?? createLimiter(MAX_MODEL_CALLS);
+				modelLimits.set(cell, limit);
 				const done = track(owner, `models.${name}`);
-				const result =
+				const result = await limit(async () =>
 					name === "classify"
-						? await registry.classify(model as never, args[1] as never, { signal })
-						: await registry.generateImages(model as never, args[1] as never, { signal });
+						? registry.classify(model as never, args[1] as never, { signal })
+						: registry.generateImages(model as never, args[1] as never, { ...options, signal }),
+				);
 				const { stopReason, usage } = result;
 				done(stopReason === "stop" ? "ok" : stopReason === "aborted" ? "cancelled" : "error");
 				// An entry of its own, not the tool result's `usage`: a background task's call outlives that result.
@@ -434,6 +477,7 @@ function extension(pi: ExtensionAPI, host: HostContext, display: Display): Shell
 				onLine: (code) => runTyped(code),
 				onExit(reason) {
 					contexts.clear();
+					modelLimits.clear();
 					display.ended(reason);
 				},
 				onTaskDone(report) {
