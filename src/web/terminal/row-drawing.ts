@@ -207,18 +207,24 @@ function drawBlock(span: HTMLSpanElement, block: Block, look: Look, width: numbe
 	span.style.background = look.background === "" ? layers : `${layers}, ${look.background}`;
 }
 
-/** CSS background layers drawing `block` in `color` over a box `width` pixels wide and a cell high. */
+/**
+ * CSS background layers drawing `block` in `color` over a box `width` pixels wide and a cell high. A rectangle that
+ * meets the box's edge goes past it: the box is cut on a whole device pixel, where the next one begins, but a
+ * rectangle that ends on a fraction of a pixel covers it only partly, and a line of the background shows between the two.
+ */
 function blockLayers(block: Block, color: string, width: number): string {
 	if (typeof block === "number") {
 		const shade = `color-mix(in srgb, ${color} ${block * 100}%, transparent)`;
 		return `linear-gradient(${shade}, ${shade})`;
 	}
+	// The pixels an edge at `eighths` of the box is moved out by: two, so that it is one also on a page zoomed out to half.
+	const past = (eighths: number) => (eighths === 0 ? -2 : eighths === 8 ? 2 : 0);
 	return block
 		.map(([left, top, right, bottom]) => {
-			const x = `${(left / 8) * width}px`;
-			const y = `calc(var(--cell-height) * ${top / 8})`;
-			const w = `${((right - left) / 8) * width}px`;
-			const h = `calc(var(--cell-height) * ${(bottom - top) / 8})`;
+			const x = `${(left / 8) * width + past(left)}px`;
+			const y = `calc(var(--cell-height) * ${top / 8} + ${past(top)}px)`;
+			const w = `${((right - left) / 8) * width + past(right) - past(left)}px`;
+			const h = `calc(var(--cell-height) * ${(bottom - top) / 8} + ${past(bottom) - past(top)}px)`;
 			return `linear-gradient(${color}, ${color}) ${x} ${y} / ${w} ${h} no-repeat`;
 		})
 		.join(", ");
