@@ -10,6 +10,7 @@ import { startHostBridge } from "./app/host-bridge.ts";
 import { historyRouter } from "./app/router.ts";
 import { World } from "./app/world.tsx";
 import { StartIntro } from "./intro/start-intro.tsx";
+import { keepPasteInFields } from "./kit/keep-focus.ts";
 import { armPing } from "./kit/ping.ts";
 import { tellTakenOutput } from "./terminal/taken-output.ts";
 import { connect } from "./transport/socket.ts";
@@ -19,6 +20,7 @@ const router = historyRouter();
 startHostBridge(router);
 tellTakenOutput(connection);
 armPing();
+keepPasteInFields();
 
 createRoot(document.getElementById("root")!).render(
 	<>
