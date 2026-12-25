@@ -335,7 +335,7 @@ export function ModelsView(props: ModelsViewProps) {
 											label={<span className={styles.mark}>{messages.signInFor(group.providerLabel)}</span>}
 										/>
 										{shown.map((model) => (
-											<ValueRow key={model.key} label={model.info.name} />
+											<ValueRow key={model.key} label={model.info.name} wholeLabel />
 										))}
 										{shown.length === group.models.length ? null : (
 											<ActionRow
