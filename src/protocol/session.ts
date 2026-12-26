@@ -248,6 +248,27 @@ export interface Canvas {
 /** What the agent opens for the person: an address in a new tab, or a pane of the session by its kind. */
 export type OpenTarget = { kind: "url"; url: string } | { kind: "pane"; pane: string; target: string | undefined };
 
+/** A pane of a session's layout in one window, as the agent's `gui_state` reads it. */
+export interface PaneState {
+	/** "conversation", or the kind the page registers the pane's view under ("canvas"). */
+	pane: string;
+	/** Which one, where a view has a pane per target: a canvas's id. */
+	target?: string;
+	/** In sight in its window: not behind another tab. */
+	visible: boolean;
+	/** The pane its window's keys go to. */
+	focused: boolean;
+	/** The text the person selected in it, where it shows what the agent gave: a canvas. */
+	selection?: string;
+}
+
+/** What one window shows of a session: whether it is in sight and has the keyboard, and the session's panes in it. */
+export interface WindowState {
+	visible: boolean;
+	focused: boolean;
+	panes: PaneState[];
+}
+
 /** A line the runtime wants the person to read: a load error, a model fallback, an extension's failure. */
 export interface Diagnostic {
 	level: "info" | "warning" | "error";
@@ -409,6 +430,8 @@ export type SessionEvent = { conversation: ConversationId; seq: number } & (
 	| { type: "notification"; title: string; body: string | undefined }
 	/** The agent opens something for the person. It never takes the keyboard from where they type. */
 	| { type: "open"; target: OpenTarget }
+	/** The agent asks what the windows show of the session: every page answers with `session.guiState`. */
+	| { type: "gui_state"; id: string }
 );
 
 /** A message pi keeps in a session, re-exported for the page's models. */

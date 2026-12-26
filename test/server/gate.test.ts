@@ -46,6 +46,8 @@ test("HTTP answers 401 without the cookie, and the launch address trades the tok
 	// A reload of one of the page's own routes answers the page; anything else that is not a file does not.
 	const route = await fetch(`${server.origin}/s/some-session`, { headers: { Cookie: server.cookie } });
 	assert.match(await route.text(), /<title>pi-gui/);
+	const below = await fetch(`${server.origin}/s/assets/some.wasm`, { headers: { Cookie: server.cookie } });
+	assert.equal(below.status, 404);
 	// Sent as written: `fetch` would fold the dots away before the server saw them.
 	const { port } = new URL(server.origin);
 	for (const path of ["/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/..%2f..%2fetc%2fpasswd"]) {

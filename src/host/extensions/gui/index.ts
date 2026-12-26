@@ -1,5 +1,5 @@
 // The gui feature: the MCP server `pi-gui`, which lets the agent use the window (canvases beside the conversation,
-// questions to the person, notifications, opening things, the session's name). It is a real MCP server inside this
+// questions to the person, notifications, opening things, what the window shows, the session's name). It is a real MCP server inside this
 // process, registered with pi for every session, so scripts reach it as the codemode namespace `mcp__pi_gui`.
 
 import type { Feature, HostContext } from "../../feature.ts";
@@ -10,21 +10,27 @@ import { notifyTool } from "./notify-tool.ts";
 import { openTool } from "./open-tool.ts";
 import { createServer, DESCRIPTION, SERVER_NAME } from "./server.ts";
 import { sessionTools } from "./session-tools.ts";
+import { stateTool, Windows } from "./state-tool.ts";
 import { IN_PROCESS, serve } from "./transport.ts";
 
 /** What a canvas may send at once, as JSON. */
 const MAX_EVENT = 64 * 1024;
 
-const kept = new WeakMap<HostContext, Canvases>();
+interface Kept {
+	canvases: Canvases;
+	windows: Windows;
+}
 
-/** The canvases of a host's session: the same for its extension and its methods. */
-function canvasesOf(host: HostContext): Canvases {
-	let canvases = kept.get(host);
-	if (!canvases) {
-		canvases = new Canvases(host);
-		kept.set(host, canvases);
+const kept = new WeakMap<HostContext, Kept>();
+
+/** The canvases and the windows of a host's session: the same for its extension and its methods. */
+function keptOf(host: HostContext): Kept {
+	let own = kept.get(host);
+	if (!own) {
+		own = { canvases: new Canvases(host), windows: new Windows(host) };
+		kept.set(host, own);
 	}
-	return canvases;
+	return own;
 }
 
 /** The gui feature (see the file's head). */
@@ -32,13 +38,14 @@ export const gui: Feature = {
 	name: "gui",
 	title: "App tools",
 	extension: (host) => (pi) => {
-		const canvases = canvasesOf(host);
+		const { canvases, windows } = keptOf(host);
 		serve(() =>
 			createServer([
 				...canvasTools(host, canvases),
 				askTool(host),
 				notifyTool(host),
 				openTool(host, canvases),
+				stateTool(windows),
 				...sessionTools(host),
 			]),
 		);
@@ -47,7 +54,7 @@ export const gui: Feature = {
 		pi.on("session_start", (_event, ctx) => canvases.restore(ctx.sessionManager.getEntries()));
 	},
 	methods: (host) => {
-		const canvases = canvasesOf(host);
+		const { canvases, windows } = keptOf(host);
 		return {
 			"session.closeCanvas": ({ id }) => {
 				canvases.remove(id);
@@ -60,6 +67,10 @@ export const gui: Feature = {
 				return null;
 			},
 			"session.canvasImage": ({ id }) => canvases.image(id),
+			"session.guiState": ({ id, window }) => {
+				windows.answer(id, window);
+				return null;
+			},
 		};
 	},
 };

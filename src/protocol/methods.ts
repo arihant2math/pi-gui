@@ -17,6 +17,7 @@ import type {
 	SideMode,
 	UiRequest,
 	UiResponse,
+	WindowState,
 } from "./session.ts";
 
 /** A picture a person attached to a message. */
@@ -301,6 +302,8 @@ export interface SessionMethods {
 	"session.canvasEvent": { params: { session: string; id: string; value: unknown }; result: null };
 	/** The picture of an `image` canvas, read from its file when it was shown by path. */
 	"session.canvasImage": { params: { session: string; id: string }; result: { mimeType: string; data: string } };
+	/** A page's answer to a `gui_state` event: what it shows of the session, `null` while the session is not on its screen. */
+	"session.guiState": { params: { session: string; id: string; window: WindowState | null }; result: null };
 	/** The data of an image an entry refers to (`WireImage.blob`). The server serves it at `/blob/<session>/<blob>`. */
 	"session.blob": { params: { session: string; blob: string }; result: { mimeType: string; data: string } };
 }

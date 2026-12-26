@@ -62,7 +62,7 @@ const pagePolicy = [
 const framePolicy = "sandbox allow-scripts allow-forms";
 
 /** The page's own routes: a reload of any of them answers the page. */
-const pageRoute = /^\/($|new$|s\/|settings($|\/))/;
+const pageRoute = /^\/($|new$|s\/[^/]*\/?$|settings($|\/))/;
 
 /** esbuild names these after their content, so they never change under a name. */
 const hashed = /^\/(chunks|assets)\//;

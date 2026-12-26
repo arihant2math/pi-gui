@@ -26,7 +26,8 @@ type FeatureMethod =
 	| "session.sideReset"
 	| "session.closeCanvas"
 	| "session.canvasEvent"
-	| "session.canvasImage";
+	| "session.canvasImage"
+	| "session.guiState";
 
 /** The handlers of the methods that need no feature. */
 export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {

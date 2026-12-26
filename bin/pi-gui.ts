@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Starts pi-gui: builds the page when it is missing, starts the server, prints its address and opens it. Where the
-// Mac app already runs a server for the same pi home, it shows that one's address instead.
+// Starts pi-gui: builds the page, starts the server, prints its address and opens it. Where the Mac app already runs a
+// server for the same pi home, it shows that one's address instead.
 
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { enableCompileCache } from "node:module";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -59,8 +59,9 @@ if (running) {
 	process.exit(0);
 }
 
+// Built at every start: the server and the hosts run from the source as it is now, and an older page may not fit them.
 if (values.watch) await watchWeb();
-else if (!existsSync(join(webDir, "index.html"))) await buildWeb();
+else await buildWeb();
 
 // Started in a folder, as `pi` is, a new session is proposed there. The home folder says nothing: it is where a
 // terminal opens, and where the Mac app starts this.
