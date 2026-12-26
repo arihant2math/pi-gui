@@ -116,6 +116,12 @@ export class Ptys {
 		return { data: terminal.output.read(), exited: terminal.exited };
 	}
 
+	/** What a terminal wrote so far, as `attach` answers it, and the size it is written for. */
+	read(id: string): { data: string; cols: number; rows: number; exited: number | undefined } {
+		const { pty, output, exited } = this.get(id);
+		return { data: output.read(), cols: pty.cols, rows: pty.rows, exited };
+	}
+
 	/** A page took so many more characters of output: programs that waited for it may go on. */
 	taken(page: Page, chars: number): void {
 		const reader = this.readers.get(page);

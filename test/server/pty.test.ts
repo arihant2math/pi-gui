@@ -1,17 +1,21 @@
-// A terminal: what is typed runs in a shell, and a page that attaches later is shown what was already written.
+// A terminal: what is typed runs in a shell, and a page that attaches later is shown what was already written. A
+// session's host reaches the session's terminals too.
 
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import type { HostAnswer, HostAsks } from "../../src/protocol/host.ts";
 import type { Page } from "../../src/server/page.ts";
 import { Ptys } from "../../src/server/ptys.ts";
-import { type Harness, start } from "./harness.ts";
+import { type Harness, start, writeSession } from "./harness.ts";
 
 let server: Harness;
 before(async () => {
 	process.env.SHELL = "/bin/sh";
-	server = await start();
+	server = await start((agentDir) => {
+		writeSession(agentDir, { id: "hosted", cwd: "/projects/kernel", turns: [["Hello", "Hello."]] });
+	});
 });
 after(() => server.close());
 
@@ -59,6 +63,39 @@ test("a session's terminals are numbered, listed for a page that comes later, an
 
 	await late.call("sessions.delete", { session: "s2" });
 	assert.deepEqual(await late.call("pty.list", { session: "s2" }), [], "a deleted session's terminals end");
+});
+
+test("a host opens, types into and reads its session's terminals by their numbers, and no other session's", async () => {
+	const page = await server.connect();
+	await page.call("sessions.open", { session: "hosted" });
+	await page.pushed("session.event", ({ data }) => data.type === "snapshot");
+	/** What the server answers the session's host, which says it as a notice. */
+	const ask = async <M extends keyof HostAsks>(method: M, params: HostAsks[M]["params"]) => {
+		await page.call("session.prompt", { session: "hosted", text: `/ask ${JSON.stringify({ method, params })}` });
+		const { data } = await page.pushed("session.event", ({ data }) => data.type === "notify");
+		const answer: HostAnswer = JSON.parse((data as { message: string }).message);
+		return answer.ok ? (answer.result as HostAsks[M]["result"]) : Promise.reject(new Error(answer.error));
+	};
+
+	const opened = await ask("terminal.open", { cwd: server.workDir });
+	assert.deepEqual([opened.number, opened.cwd], [1, server.workDir]);
+	assert.deepEqual(await page.call("pty.list", { session: "hosted" }), [opened], "the pages list it too");
+	assert.deepEqual(await ask("terminal.list", null), [opened]);
+
+	await ask("terminal.write", { number: 1, data: "echo pi-$((6*7))\r" });
+	let read = await ask("terminal.read", { number: 1 });
+	while (!/pi-42/.test(read.data)) read = await ask("terminal.read", { number: 1 });
+	assert.deepEqual([read.cols, read.rows, read.exited], [80, 24, undefined]);
+
+	for (let count = 0; count < 2; count++)
+		await page.call("pty.open", { cwd: server.workDir, cols: 80, rows: 24, session: "another" });
+	await assert.rejects(ask("terminal.read", { number: 2 }), /This session has no terminal 2/);
+
+	await page.call("pty.attach", { id: opened.id });
+	await ask("terminal.write", { number: 1, data: "exit 7\r" });
+	await page.pushed("pty.exit", ({ data }) => data.id === opened.id);
+	assert.equal((await ask("terminal.read", { number: 1 })).exited, 7, "one that ended can still be read");
+	await assert.rejects(ask("terminal.write", { number: 1, data: "\r" }), /Terminal 1's shell has ended/);
 });
 
 test("a program that floods waits for the page that follows it, not for one asleep or gone", async (t) => {

@@ -1,7 +1,8 @@
-// From Pi Roam (apps/roam/plugins/terminals/ghostty.ts), without what only its server's headless terminals used: the
-// formatter (a screen as VT sequences or plain text) and the program's title.
+// From Pi Roam (apps/roam/plugins/terminals/ghostty.ts), without what only its server's headless terminals used: a
+// screen as VT sequences and the program's title.
 //
-// Bindings for libghostty-vt (./vendor/ghostty), for the page's terminal view.
+// Bindings for libghostty-vt (./vendor/ghostty), for the page's terminal view and for the host, which reads a
+// terminal's text for the agent.
 // Plain WebAssembly: pointers and size_t are 32-bit, struct layouts come from ghostty_type_json(), and structs passed
 // by value travel as pointers (the wasm32 C ABI).
 
@@ -53,6 +54,11 @@ const CELL_BG = 5;
 const CELL_FG = 6;
 const CELL_HAS_STYLING = 8;
 const CELL_GRAPHEMES_UTF8 = 9;
+// GhosttyFormatterOption, GhosttyFormatterFormat
+const FORMATTER_EMIT = 1;
+const FORMATTER_UNWRAP = 2;
+const FORMATTER_TRIM = 3;
+const FORMAT_PLAIN = 0;
 // GhosttyMouseEncoderOption
 const MOUSE_SIZE = 3;
 const MOUSE_ANY_BUTTON_PRESSED = 4;
@@ -626,6 +632,36 @@ export class VtTerminal {
 		view.setUint32(this.#scratch + this.#ghostty.field(type, "tag"), delta === "bottom" ? 1 : 2, true);
 		if (delta !== "bottom") view.setInt32(this.#scratch + this.#ghostty.field(type, "value"), delta, true);
 		this.#ghostty.call("ghostty_terminal_scroll_viewport", this.handle, this.#scratch);
+	}
+
+	/**
+	 * The active screen as plain text, with the scrollback before it (the alternate screen of a full-screen program has
+	 * none): soft-wrapped lines joined, trailing spaces trimmed.
+	 */
+	text(): string {
+		const ghostty = this.#ghostty;
+		const scratch = this.#scratch;
+		const formatter = ghostty.create("ghostty_formatter_terminal_new", this.handle);
+		try {
+			const set = (option: number, value: number) => {
+				ghostty.view().setUint32(scratch, value, true);
+				ghostty.call("ghostty_formatter_set", formatter, option, scratch);
+			};
+			set(FORMATTER_EMIT, FORMAT_PLAIN);
+			// bool values: the little-endian 1 is the byte 1.
+			set(FORMATTER_UNWRAP, 1);
+			set(FORMATTER_TRIM, 1);
+			const result = ghostty.call("ghostty_formatter_format_alloc", formatter, 0, scratch, scratch + 4);
+			if (result !== SUCCESS) throw new Error(`Formatting the terminal failed (${result})`);
+			const view = ghostty.view();
+			const pointer = view.getUint32(scratch, true);
+			const length = view.getUint32(scratch + 4, true);
+			const text = utf8.decode(ghostty.bytes(pointer, length));
+			ghostty.call("ghostty_free", 0, pointer, length);
+			return text;
+		} finally {
+			ghostty.call("ghostty_formatter_free", formatter);
+		}
 	}
 
 	/** What to draw since the last frame; each frame clears the dirty state. `all` returns every row. */

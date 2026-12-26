@@ -16,7 +16,7 @@ import {
 	getAgentDir,
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import type { FromHost, HostStart } from "../protocol/host.ts";
+import type { FromHost, HostAnswer, HostAsks, HostStart } from "../protocol/host.ts";
 import type { Events, SessionMethods, SessionSummary } from "../protocol/methods.ts";
 import type {
 	Activity,
@@ -94,6 +94,9 @@ export class Host implements HostContext {
 		() => this.report(),
 	);
 	private readonly conversations = new Map<ConversationId, ConversationSource>();
+	/** What the server was asked and hasn't answered, by the question's id. */
+	private readonly asked = new Map<number, PromiseWithResolvers<HostAsks[keyof HostAsks]["result"]>>();
+	private lastAsked = 0;
 	private readonly held = new Held();
 	/** The tool calls running now, by call id. */
 	private readonly toolCalls = new Map<string, RunningToolCall>();
@@ -571,6 +574,24 @@ export class Host implements HostContext {
 	announce(what: Changed): void {
 		// pi writes a setting a moment after it is set, and whoever hears of the change reads the file.
 		this.background(this.session.settingsManager.flush().then(() => this.post({ type: "changed", what })));
+	}
+
+	askServer<M extends keyof HostAsks>(method: M, params: HostAsks[M]["params"]): Promise<HostAsks[M]["result"]> {
+		// Its parent is another host, which holds nothing of the kind.
+		if (this.unattended) return Promise.reject(new Error("Not available to a subagent."));
+		const id = ++this.lastAsked;
+		const answer = Promise.withResolvers<HostAsks[keyof HostAsks]["result"]>();
+		this.asked.set(id, answer);
+		this.send({ type: "ask", id, method, params });
+		return answer.promise as Promise<HostAsks[M]["result"]>;
+	}
+
+	/** The server's answer to what `askServer` asked. */
+	answered(answer: HostAnswer): void {
+		const asked = this.asked.get(answer.id);
+		this.asked.delete(answer.id);
+		if (answer.ok) asked?.resolve(answer.result);
+		else asked?.reject(new Error(answer.error));
 	}
 
 	/** Whether a page follows the session. */

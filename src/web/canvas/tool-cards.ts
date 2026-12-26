@@ -4,7 +4,7 @@
 // under its answer (`shown-canvases.tsx`).
 
 import type { Call } from "../conversation/model/rows.ts";
-import { stringArg } from "../conversation/tools/call-text.ts";
+import { numberArg, stringArg } from "../conversation/tools/call-text.ts";
 import { defineToolCard, type Label, type LabelKind, type ToolCard } from "../conversation/tools/card.ts";
 import { shownPath } from "../conversation/tools/paths.ts";
 import { messages } from "./messages.ts";
@@ -75,3 +75,20 @@ card(
 card("gui_state", "read", messages.read, messages.read, () => messages.theWindow, messages.readWindow);
 card("session_info", "read", messages.read, messages.read, () => messages.sessionFacts, messages.readSession);
 card("session_set_name", "edit", messages.named, messages.named, () => messages.theSession, messages.namedSession);
+
+const terminal = (call: Call) => {
+	const number = numberArg(call, "terminal");
+	return number === undefined ? messages.aTerminal : messages.terminal(number);
+};
+
+card("terminal_list", "read", messages.listed, messages.listed, () => messages.terminals, messages.listedTerminals);
+card("terminal_open", "command", messages.opening, messages.opened, () => messages.aTerminal, messages.openedTerminals);
+card("terminal_read", "read", messages.read, messages.read, terminal, messages.readTerminals);
+card(
+	"terminal_write",
+	"command",
+	messages.typing,
+	messages.typed,
+	(call) => messages.into(terminal(call)),
+	messages.typedIntoTerminals,
+);

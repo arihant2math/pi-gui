@@ -77,6 +77,12 @@ export const messages = {
 	sessionFacts: "the session's facts",
 	named: "Named",
 	theSession: "the session",
+	terminals: "the terminals",
+	aTerminal: "a terminal",
+	terminal: (number: number) => `terminal ${number}`,
+	typing: "Typing",
+	typed: "Typed",
+	into: (terminal: string) => `into ${terminal}`,
 	// Their calls' parts of a run's summary.
 	showedCanvases: part("Showed", "a canvas", "canvases"),
 	updatedCanvases: part("Updated", "a canvas", "canvases"),
@@ -90,6 +96,10 @@ export const messages = {
 	readWindow: always("Read the window's panes"),
 	readSession: always("Read the session's facts"),
 	namedSession: always("Named the session"),
+	listedTerminals: always("Listed the terminals"),
+	openedTerminals: part("Opened", "a terminal", "terminals"),
+	readTerminals: part("Read", "a terminal", "terminals"),
+	typedIntoTerminals: always("Typed into a terminal"),
 	// Under an answer, the canvases its turn showed: each one's kind beside its title, and what a press does.
 	kind: (kind: Canvas["kind"]) => KINDS[kind],
 	shown: "Canvases shown",

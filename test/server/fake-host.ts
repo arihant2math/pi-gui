@@ -1,9 +1,10 @@
 // A host that owns no pi session but speaks the host protocol, so the supervisor can be tested alone.
 //
 // It answers a snapshot of its session file, and a few methods stand for what a real host does: `session.prompt`
-// pushes an event and a summary, or with "/switch" replaces the session as an extension's command may; `session.fork`
-// has the server start another; `session.reload` makes the host fall over. So does a request before the host said it is
-// ready, as it does a real one.
+// pushes an event and a summary, with "/switch" replaces the session as an extension's command may, or with "/ask"
+// asks the server what follows and says its answer as a notice; `session.fork` has the server start another;
+// `session.reload` makes the host fall over. So does a request before the host said it is ready, as it does a real
+// one.
 // It has no work of its own, so it says it is idle as soon as the last page stops following it.
 
 import { SessionManager } from "@earendil-works/pi-coding-agent";
@@ -51,6 +52,12 @@ process.on("message", async (message: ToHost) => {
 		if (watched && !message.watched) send({ type: "idle" });
 		watched = message.watched;
 	}
+	if (message.type === "answer") {
+		const session = snapshot.sessionId;
+		const said = JSON.stringify(message.answer);
+		const data = { conversation: "main", seq: 1, type: "notify", level: "info", message: said } as const;
+		send({ type: "push", push: { event: "session.event", session, data } });
+	}
 	if (message.type !== "request") return;
 	if (!ready) throw new Error("The session hasn't started.");
 	const { id, method, params } = message.request;
@@ -67,6 +74,10 @@ process.on("message", async (message: ToHost) => {
 				const to = `${session}-switched`;
 				send({ type: "replaced", to, request: id });
 				snapshot = { ...snapshot, sessionId: to, file: undefined };
+				return answer({ disposition: "started" });
+			}
+			if (text.startsWith("/ask ")) {
+				send({ type: "ask", id, ...JSON.parse(text.slice(5)) });
 				return answer({ disposition: "started" });
 			}
 			send({ type: "summary", summary: { id: session, status: "working" } });

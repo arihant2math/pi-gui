@@ -242,3 +242,47 @@ test("gui_state answers the windows that show the session, and none when no page
 		await host.stop();
 	}
 });
+
+const TERMINALS = `
+const gui = (name, args) => tools["mcp__pi_gui__" + name](args).then((result) => result.structuredContent);
+const opened = await gui("terminal_open", { cwd: "src" });
+await gui("terminal_write", { terminal: opened.terminal, data: "make\\r" });
+const read = await gui("terminal_read", { terminal: opened.terminal, lines: 2 });
+const listed = await gui("terminal_list", {});
+const gone = await tools.mcp__pi_gui__terminal_read({ terminal: 7 }).then((result) => result.content[0].text, (error) => error.message);
+return { opened, read, listed, gone };
+`;
+
+test("a script opens, types into, reads and lists the session's terminals, which the server holds", async () => {
+	const asked: unknown[] = [];
+	// A terminal 20 wide: its last line of output is wrapped, and a prompt waits under it.
+	const data = "$ make\r\ncc -o pi pi.c\r\n\x1b[32mbuilt\x1b[0m in a folder with a long name\r\n$ ";
+	const host = await startHost({
+		replies: [script(TERMINALS), says("Done.")],
+		server: (method, params) => {
+			asked.push([method, params]);
+			const { cwd, number } = (params ?? {}) as { cwd: string; number: number };
+			if (method === "terminal.open") return { id: "a", number: 1, cwd, exited: undefined };
+			if (method === "terminal.list") return [{ id: "a", number: 1, cwd: "/work", exited: 2 }];
+			if (number !== 1) throw new Error(`This session has no terminal ${number}.`);
+			return method === "terminal.read" ? { data, cols: 20, rows: 4, exited: undefined } : null;
+		},
+	});
+	try {
+		await host.request("session.prompt", { text: "Build it in a terminal." });
+		await host.agent("agent_settled");
+		const { gone, ...answered } = (await returned(host)) as { gone: string };
+		assert.deepEqual(answered, {
+			opened: { terminal: 1, cwd: join(host.cwd, "src") },
+			read: { text: "built in a folder with a long name\n$" },
+			listed: { terminals: [{ terminal: 1, cwd: "/work", exitCode: 2 }] },
+		});
+		assert.match(gone, /This session has no terminal 7/);
+		assert.deepEqual(asked.slice(0, 2), [
+			["terminal.open", { cwd: join(host.cwd, "src") }],
+			["terminal.write", { number: 1, data: "make\r" }],
+		]);
+	} finally {
+		await host.stop();
+	}
+});

@@ -1,10 +1,10 @@
 // What the server and a host say to each other over the fork's IPC channel.
 //
 // The host answers `session.*` requests and pushes its conversation's events; the envelopes are the wire's own, so
-// the server relays both ways without looking inside.
+// the server relays both ways without looking inside. The host in turn asks the server for what the server holds.
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
-import type { Events, SessionMethods, SessionSummary } from "./methods.ts";
+import type { Events, PtyInfo, SessionMethods, SessionSummary } from "./methods.ts";
 import type { Push, Request, Response } from "./wire.ts";
 
 /** How a host gets its session. */
@@ -56,12 +56,36 @@ export interface SubagentStart {
 }
 
 /**
+ * What a host asks the server: its session's terminals, which the server holds so that they outlive the host. A
+ * terminal is named by its number among them, so a host reaches no other session's.
+ */
+export interface HostAsks {
+	"terminal.list": { params: null; result: PtyInfo[] };
+	/** Start a shell in a folder, as one of the session's terminals. */
+	"terminal.open": { params: { cwd: string }; result: PtyInfo };
+	/** What a terminal wrote so far, as a page that attaches is sent it, and the size it is written for. */
+	"terminal.read": {
+		params: { number: number };
+		result: { data: string; cols: number; rows: number; exited: number | undefined };
+	};
+	/** Type into a terminal whose shell runs. */
+	"terminal.write": { params: { number: number; data: string }; result: null };
+}
+
+/** The server's answer to the `ask` numbered `id`. An error is words a person can read. */
+export type HostAnswer = { id: number } & (
+	| { ok: true; result: HostAsks[keyof HostAsks]["result"] }
+	| { ok: false; error: string }
+);
+
+/**
  * What the server sends a host. `start` is the first message, exactly once. A host that cannot start says why on its
  * standard error and exits with code 1; one that started sends nothing before `ready`.
  */
 export type ToHost =
 	| { type: "start"; start: HostStart }
 	| { type: "request"; request: Request<keyof SessionMethods> }
+	| { type: "answer"; answer: HostAnswer }
 	/** Settings, sign-ins or the model list changed outside this host. */
 	| { type: "changed"; what: Events["global.changed"]["what"] }
 	/** No page follows this session now, or one does again. A host nobody watches may stop when it has no work. */
@@ -73,6 +97,8 @@ export type FromHost =
 	| { type: "ready"; session: string; file: string | undefined; cwd: string }
 	| { type: "response"; response: Response<keyof SessionMethods> }
 	| { type: "push"; push: Push<"session.event"> }
+	/** A question to the server, answered by one `answer` with the same id. A subagent's host has nobody to ask. */
+	| { type: "ask"; id: number; method: keyof HostAsks; params: HostAsks[keyof HostAsks]["params"] }
 	/** The host replaced its session by another (an extension's fork or switch). `request`: the request that had it do so. */
 	| { type: "replaced"; to: string; request: number | undefined }
 	/** What the index shows of this session changed: its name, its status, its file once written. */

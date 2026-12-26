@@ -42,6 +42,8 @@ function isFromHost(value: unknown): value is FromHost {
 			const push = record(message.push);
 			return push?.event === "session.event" && record(push.data) !== undefined;
 		}
+		case "ask":
+			return typeof message.id === "number" && typeof message.method === "string";
 		case "replaced":
 			return typeof message.to === "string" && ["number", "undefined"].includes(typeof message.request);
 		case "summary":

@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { readSnapshot } from "../host/snapshot.ts";
-import type { ForkStart, HostStart } from "../protocol/host.ts";
+import type { ForkStart, HostAnswer, HostAsks, HostStart } from "../protocol/host.ts";
 import type { Events, SessionMethods } from "../protocol/methods.ts";
 import type { SessionSnapshot } from "../protocol/session.ts";
 import type { Push, Request, Response } from "../protocol/wire.ts";
@@ -15,6 +15,11 @@ import type { SessionIndex } from "./session-index.ts";
 
 type Changed = Events["global.changed"]["what"];
 
+/** One handler per thing a host asks the server. `session` is the one the asking host has open. */
+export type HostHandlers = {
+	[M in keyof HostAsks]: (params: HostAsks[M]["params"], session: string) => HostAsks[M]["result"];
+};
+
 /** Every running host. */
 export class Hosts {
 	private readonly entry: string;
@@ -22,13 +27,14 @@ export class Hosts {
 	private readonly index: SessionIndex;
 	private readonly changedByHost: (what: Changed, host: Host) => void;
 	private readonly toAll: (message: Push) => void;
+	private readonly asked: HostHandlers;
 	private readonly hosts = new Set<Host>();
 	/** The pages that show a session whose host is gone, by the session's id: its next host takes them back. */
 	private readonly left = new Map<string, Set<Page>>();
 
 	/**
 	 * `entry` is the host's program, `env` what it starts with; `changedByHost` hears of pi's state a host changed,
-	 * and `toAll` sends every page a message.
+	 * `toAll` sends every page a message, and `asked` answers what a host asks.
 	 */
 	constructor(
 		entry: string,
@@ -36,12 +42,14 @@ export class Hosts {
 		index: SessionIndex,
 		changedByHost: (what: Changed, host: Host) => void,
 		toAll: (message: Push) => void,
+		asked: HostHandlers,
 	) {
 		this.entry = entry;
 		this.env = env;
 		this.index = index;
 		this.changedByHost = changedByHost;
 		this.toAll = toAll;
+		this.asked = asked;
 	}
 
 	/** The host that has a session open. */
@@ -207,6 +215,9 @@ export class Hosts {
 				if (message.push.data.type === "notification") this.toAll(message.push);
 				else this.tell(host, message.push);
 				break;
+			case "ask":
+				host.send({ type: "answer", answer: this.answer(host, message) });
+				break;
 			case "replaced": {
 				const from = host.session;
 				const asker = message.request === undefined ? undefined : host.asker(message.request);
@@ -234,6 +245,16 @@ export class Hosts {
 				// A page may have come back while the host's word was on its way.
 				if (host.followers.size === 0) void host.stop();
 				break;
+		}
+	}
+
+	/** Answer what a host asks, for the session it has open: a host asks nothing before it has one. */
+	private answer(host: Host, { id, method, params }: Extract<HostMessage, { type: "ask" }>): HostAnswer {
+		try {
+			const handle = this.asked[method] as (params: unknown, session: string) => HostAsks[keyof HostAsks]["result"];
+			return { id, ok: true, result: handle(params, host.session as string) };
+		} catch (error) {
+			return { id, ok: false, error: error instanceof Error ? error.message : String(error) };
 		}
 	}
 

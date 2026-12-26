@@ -6,6 +6,7 @@ import type {
 	ExtensionFactory,
 	InlineExtension,
 } from "@earendil-works/pi-coding-agent";
+import type { HostAsks } from "../protocol/host.ts";
 import type { Events, ImageInput, SessionMethods } from "../protocol/methods.ts";
 import type {
 	ConversationId,
@@ -99,6 +100,8 @@ export interface HostContext {
 	reloadWhenIdle(): void;
 	/** Say that this host changed pi's settings, a sign-in or the model list: the other sessions and the pages re-read. */
 	announce(what: Changed): void;
+	/** Ask the server for what it holds of the session. Fails with the server's words, and in a subagent. */
+	askServer<M extends keyof HostAsks>(method: M, params: HostAsks[M]["params"]): Promise<HostAsks[M]["result"]>;
 }
 
 /** What of pi's shared state changed. */

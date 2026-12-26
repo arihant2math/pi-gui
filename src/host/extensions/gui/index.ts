@@ -1,7 +1,7 @@
 // The gui feature: the MCP server `pi-gui`, which lets the agent use the window (canvases beside the conversation,
-// questions to the person, notifications, opening things, what the window shows, the session's name). It is a real
-// MCP server inside this process, registered with pi for every session, so scripts reach it as the codemode namespace
-// `mcp__pi_gui`.
+// questions to the person, notifications, opening things, what the window shows, the session's name and its
+// terminals). It is a real MCP server inside this process, registered with pi for every session, so scripts reach it
+// as the codemode namespace `mcp__pi_gui`.
 
 import type { Feature, HostContext } from "../../feature.ts";
 import { askTool } from "./ask-tool.ts";
@@ -12,6 +12,7 @@ import { openTool } from "./open-tool.ts";
 import { createServer, DESCRIPTION, SERVER_NAME } from "./server.ts";
 import { sessionTools } from "./session-tools.ts";
 import { stateTool, Windows } from "./state-tool.ts";
+import { terminalTools } from "./terminal-tools.ts";
 import { IN_PROCESS, serve } from "./transport.ts";
 
 /** What a canvas may send at once, as JSON. */
@@ -48,6 +49,7 @@ export const gui: Feature = {
 				openTool(host, canvases),
 				stateTool(windows),
 				...sessionTools(host),
+				...terminalTools(host),
 			]),
 		);
 		// The timeout is pi's default, said here because the tools that wait rely on it: they send progress well within it.

@@ -16,7 +16,7 @@ import type { McpExposure } from "../protocol/session.ts";
 import { readChangelog } from "./changelog.ts";
 import { count, folder, type Handlers, optionalText, text } from "./dispatch.ts";
 import { findFiles, listFolders, openFile, recentFolders } from "./files.ts";
-import type { Hosts } from "./hosts.ts";
+import type { HostHandlers, Hosts } from "./hosts.ts";
 import type { Logins } from "./logins.ts";
 import { listModels, listProviders, readModelDefaults, saveDefaultModel } from "./models.ts";
 import { makeKeybindings, readKeybindings } from "./pi-config.ts";
@@ -51,6 +51,29 @@ function exposureOf(value: unknown): McpExposure {
 /** Move a file to the trash where the system has a `trash` command, else remove it, as pi's session picker does. */
 async function discard(file: string): Promise<void> {
 	await promisify(execFile)("trash", [file]).catch(() => rm(file, { force: true }));
+}
+
+/** The size of a terminal no page has sized yet. */
+const UNSIZED = { cols: 80, rows: 24 };
+
+/** The handler of everything a host asks: its session's terminals, each by its number among them. */
+export function hostHandlers(ptys: Ptys): HostHandlers {
+	const find = (session: string, number: number) => {
+		const terminal = ptys.list(session).find((each) => each.number === number);
+		if (!terminal) throw new Error(`This session has no terminal ${number}.`);
+		return terminal;
+	};
+	return {
+		"terminal.list": (_params, session) => ptys.list(session),
+		"terminal.open": ({ cwd }, session) => ptys.open(folder(cwd), UNSIZED.cols, UNSIZED.rows, session),
+		"terminal.read": ({ number }, session) => ptys.read(find(session, number).id),
+		"terminal.write": ({ number, data }, session) => {
+			const { id, exited } = find(session, number);
+			if (exited !== undefined) throw new Error(`Terminal ${number}'s shell has ended.`);
+			ptys.write(id, text(data, "input"));
+			return null;
+		},
+	};
 }
 
 /** The handler of every method the server answers itself. */

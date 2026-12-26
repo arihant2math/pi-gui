@@ -13,7 +13,7 @@ import { Trust } from "../host/trust.ts";
 import type { Events } from "../protocol/methods.ts";
 import type { ServerMessage } from "../protocol/wire.ts";
 import { answer } from "./dispatch.ts";
-import { handlers } from "./handlers.ts";
+import { handlers, hostHandlers } from "./handlers.ts";
 import type { Host } from "./host.ts";
 import { Hosts } from "./hosts.ts";
 import { hasCookie, isOwnHost, offersToken, type Site, serve } from "./http.ts";
@@ -95,7 +95,8 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 		broadcast(push("global.changed", { what }));
 		hosts.changed(what, from);
 	};
-	const hosts = new Hosts(hostEntry, env, index, changed, broadcast);
+	const ptys = new Ptys(env, (session) => broadcast(push("pty.changed", { session })));
+	const hosts = new Hosts(hostEntry, env, index, changed, broadcast, hostHandlers(ptys));
 	const unwatchKeybindings = watchKeybindings(agentDir, () => changed("keybindings"));
 	const unwatchModels = watchModels(agentDir, () => changed("models"));
 	const deviceId = () => settings().getOrCreateDeviceId();
@@ -108,7 +109,6 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 		changed("models");
 		return model;
 	});
-	const ptys = new Ptys(env, (session) => broadcast(push("pty.changed", { session })));
 	const table = handlers({
 		agentDir,
 		launchFolder,

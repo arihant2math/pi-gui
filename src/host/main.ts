@@ -66,6 +66,9 @@ async function receive(message: ToHost): Promise<void> {
 		case "request":
 			send({ type: "response", response: await host.request(message.request) });
 			break;
+		case "answer":
+			host.answered(message.answer);
+			break;
 		case "changed":
 			await host.changed(message.what).catch((error: Error) => host.notify(error.message, "error"));
 			break;

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Context, FauxContentBlock, ToolCall } from "@earendil-works/pi-ai";
-import type { FromHost, HostStart, ToHost } from "../../src/protocol/host.ts";
+import type { FromHost, HostAsks, HostStart, ToHost } from "../../src/protocol/host.ts";
 import type { Events, SessionMethods, SessionSummary } from "../../src/protocol/methods.ts";
 import type { SessionEntry, SessionEvent, SessionSnapshot, WireAgentEvent } from "../../src/protocol/session.ts";
 
@@ -82,6 +82,8 @@ export interface Setup {
 	tokensPerSecond?: number;
 	/** Defaults to a new session in the temporary folder. */
 	start?: (cwd: string) => HostStart;
+	/** What the server answers what the host asks it; what it throws is the server's refusal. */
+	server?: (method: keyof HostAsks, params: unknown) => unknown;
 	/** Put files into the agent dir and the folder first. */
 	prepare?: (dirs: { agentDir: string; cwd: string }) => void;
 }
@@ -155,6 +157,15 @@ export async function startHost(setup: Setup = {}): Promise<TestHost> {
 				(message.push.data.conversation === "main" ? events : others).push(message.push.data);
 				waiting?.();
 				break;
+			case "ask": {
+				const { id, method, params } = message;
+				try {
+					post({ type: "answer", answer: { id, ok: true, result: setup.server?.(method, params) as never } });
+				} catch (error) {
+					post({ type: "answer", answer: { id, ok: false, error: (error as Error).message } });
+				}
+				break;
+			}
 			case "replaced":
 				replaced.push(message.to);
 				break;
