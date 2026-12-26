@@ -22,6 +22,7 @@ import { HtmlFrame } from "./html-frame.tsx";
 import { messages } from "./messages.ts";
 import { openTab } from "./open-tab.ts";
 import { PictureView } from "./picture-view.tsx";
+import { canvasSelection } from "./selection.ts";
 import { useCanvases, useCanvasTargets } from "./use-canvases.ts";
 
 /** The pane of the canvas `target` names in `session`; it closes once the agent removed its canvas. */
@@ -43,7 +44,7 @@ export function CanvasView({ canvas, session }: { canvas: Canvas | undefined; se
 	if (canvas === undefined) return <Words>{messages.removed}</Words>;
 	return (
 		<section className={styles.pane}>
-			<div className={styles.view}>
+			<div className={styles.view} data-canvas-view="">
 				<Content canvas={canvas} session={session} />
 			</div>
 			<Remove canvas={canvas} session={session} />
@@ -131,4 +132,5 @@ definePane({
 	// A page's state lives in its frame: hidden behind another tab, it stays as the person left it.
 	keepMounted: true,
 	useTargets: useCanvasTargets,
+	selection: canvasSelection,
 });

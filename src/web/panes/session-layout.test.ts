@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CONVERSATION, FRESH_LAYOUT, paneId, withoutOthersOfKind, withPaneOpen } from "./session-layout.ts";
+import {
+	CONVERSATION,
+	FRESH_LAYOUT,
+	paneId,
+	panesInSight,
+	withoutOthersOfKind,
+	withPaneOpen,
+} from "./session-layout.ts";
 import { applyPaneEdit, groupOf, groupsOf, type PaneNode } from "./tree.ts";
 
 const SIDE = paneId("side", undefined);
@@ -26,4 +33,11 @@ test("the pane that takes another's place keeps its group", () => {
 	const tree = withoutOthersOfKind(open(before, SECOND), SECOND);
 	assert.equal(groupOf(tree, SECOND)?.paneGroup, groupOf(before, FIRST)?.paneGroup);
 	assert.equal(groupOf(tree, FIRST), undefined);
+});
+
+test("the panes in sight are each group's tab in use, the zoomed group's alone, and one pane on a phone", () => {
+	const tree = open(open(FRESH_LAYOUT, SIDE), FIRST);
+	assert.deepEqual(panesInSight(tree, CONVERSATION, false), [CONVERSATION, FIRST]);
+	assert.deepEqual(panesInSight(applyPaneEdit(tree, { kind: "zoom", pane: FIRST }), FIRST, false), [FIRST]);
+	assert.deepEqual(panesInSight(tree, SIDE, true), [SIDE]);
 });

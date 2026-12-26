@@ -73,6 +73,7 @@ export const messages = {
 	opening: "Opening",
 	opened: "Opened",
 	thePane: (pane: string) => `the ${pane} pane`,
+	theWindow: "the window's panes",
 	sessionFacts: "the session's facts",
 	named: "Named",
 	theSession: "the session",
@@ -86,6 +87,7 @@ export const messages = {
 	askedQuestions: always("Asked you"),
 	sentNotifications: part("Sent", "a notification", "notifications"),
 	openedThings: part("Opened", "something", "things"),
+	readWindow: always("Read the window's panes"),
 	readSession: always("Read the session's facts"),
 	namedSession: always("Named the session"),
 	// Under an answer, the canvases its turn showed: each one's kind beside its title, and what a press does.

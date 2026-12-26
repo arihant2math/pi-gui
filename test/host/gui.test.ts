@@ -1,5 +1,5 @@
 // The `pi-gui` MCP server as a script reaches it: the codemode namespace `mcp__pi_gui`, canvases that are the
-// session's, a question held open for the person's answer, and what a canvas sends back.
+// session's, a question held open for the person's answer, what a canvas sends back, and what the windows show.
 
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -204,6 +204,40 @@ test("what an html canvas sends reaches the script that waits for it", async () 
 			later: { status: "timed_out" },
 		});
 		await assert.rejects(host.request("session.canvasEvent", { id: "gone", value: 1 }), /There is no canvas "gone"/);
+	} finally {
+		await host.stop();
+	}
+});
+
+const STATE = `
+const state = () => tools.mcp__pi_gui__gui_state({}).then((result) => result.structuredContent);
+return { shown: await state(), unseen: await state() };
+`;
+
+test("gui_state answers the windows that show the session, and none when no page says", async () => {
+	const host = await startHost({ replies: [script(STATE), says("Done.")] });
+	try {
+		await host.request("session.prompt", { text: "Tighten what I selected." });
+		const asked = await host.until((event) => event.type === "gui_state");
+		assert.ok(asked.type === "gui_state");
+		const window = {
+			visible: true,
+			focused: true,
+			panes: [
+				{ pane: "conversation", visible: true, focused: true },
+				{ pane: "canvas", target: "plan", visible: true, focused: false, selection: "Ship on Friday." },
+				{ pane: "info", visible: false, focused: false },
+			],
+		};
+		// Two pages follow the session: one has another session on its screen.
+		await host.request("session.guiState", { id: asked.id, window: null });
+		await host.request("session.guiState", { id: asked.id, window });
+		// Nobody answers the second question.
+		await host.until((event) => event.type === "gui_state");
+		await host.agent("agent_settled");
+		assert.deepEqual(await returned(host), { shown: { windows: [window] }, unseen: { windows: [] } });
+		// An answer after the question is over changes nothing.
+		assert.equal(await host.request("session.guiState", { id: asked.id, window }), null);
 	} finally {
 		await host.stop();
 	}

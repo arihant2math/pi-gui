@@ -4,6 +4,7 @@
 // phone; both show the same tree, kept per session on this device.
 
 import { memo, type ReactNode, useEffect, useMemo, useRef } from "react";
+import type { PaneState } from "../../protocol/session.ts";
 import { ViewBoundary } from "../app/view-boundary.tsx";
 import { useNarrowViewport } from "../kit/viewport.ts";
 import { AddView } from "./add-view.tsx";
@@ -13,12 +14,13 @@ import { PaneChips } from "./pane-chips.tsx";
 import { PaneContents, usePaneElements } from "./pane-hosts.tsx";
 import { PaneSplits } from "./pane-splits.tsx";
 import { type Panes, PanesContext, type PaneTarget, paneView, usePaneTargets } from "./panes.ts";
-import { CONVERSATION, paneId, viewOf } from "./session-layout.ts";
+import { CONVERSATION, paneId, panesInSight, viewOf } from "./session-layout.ts";
 import styles from "./session-panes.module.css";
 import { groupsOf, type PaneGroupId, type PaneId, panesOf, zoomedGroup } from "./tree.ts";
 import { useFocusFollows } from "./use-focus-follows.ts";
 import { usePaneCommands } from "./use-pane-commands.ts";
 import { useSessionLayout } from "./use-session-layout.ts";
+import { showGrid } from "./window-state.ts";
 
 /**
  * A session's pane grid: the conversation first, registered views beside it. Provides `PanesContext` to everything
@@ -52,6 +54,21 @@ function Grid({ session, conversation }: { session: string; conversation: ReactN
 	const elementOf = usePaneElements(mounted);
 	usePaneCommands(layout, panes, !narrow);
 	useFocusFollows(root, tree, focused);
+	// What the agent's `gui_state` reads of this grid. A pane in sight is mounted, so it has its element.
+	useEffect(
+		() =>
+			showGrid(session, () => {
+				const inSight = panesInSight(tree, focused, narrow);
+				return panesOf(tree).map((pane): PaneState => {
+					const state = { visible: inSight.includes(pane), focused: pane === focused };
+					if (pane === CONVERSATION) return { pane: "conversation", ...state };
+					const { kind, target } = viewOf(pane);
+					const selection = state.visible ? paneView(kind)?.selection?.(elementOf(pane)) : undefined;
+					return { pane: kind, target, ...state, selection };
+				});
+			}),
+		[session, tree, focused, narrow, elementOf],
+	);
 	// The focus moved to a pane of another group: the zoom ends.
 	const leftZoom = zoomedGroup(tree)?.tabs.includes(focused) === false;
 	useEffect(() => {

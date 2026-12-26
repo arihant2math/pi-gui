@@ -60,6 +60,8 @@ const Pane = Type.Object({
 	selection: Type.Optional(Type.String()),
 });
 
+const Window = Type.Object({ visible: Type.Boolean(), focused: Type.Boolean(), panes: Type.Array(Pane) });
+
 /** The gui_state tool over a session's windows. */
 export function stateTool(windows: Windows): Tool {
 	return tool({
@@ -67,9 +69,7 @@ export function stateTool(windows: Windows): Tool {
 		description:
 			'What the person\'s window shows of this session now: { windows: [{ visible, focused, panes: [{ pane, target?, visible, focused, selection? }] }] }. Use it to learn what the person looks at before you refer to it or open something, and what "this" means when they selected text in a canvas. `windows` has one entry per window with this session on its screen, and none when no window shows it: then nobody sees its panes. A window is `visible` unless it is minimized or a tab in the background, and `focused` while it has the keyboard. `panes` are the session\'s open panes in that window: `pane` is "conversation" or a pane as `open` names it, and `target` says which one where a pane shows one of several (a canvas id, a subagent id). A pane is `visible` while it is in sight in its window, not behind another tab, and `focused` when it is the one that window\'s keys go to. `selection` is the text the person last selected in a visible markdown, code or diff canvas; it stays while they write their message, and goes when they press in that canvas, select text elsewhere, or the selected text changes.',
 		input: Type.Object({}),
-		output: Type.Object({
-			windows: Type.Array(Type.Object({ visible: Type.Boolean(), focused: Type.Boolean(), panes: Type.Array(Pane) })),
-		}),
+		output: Type.Object({ windows: Type.Array(Window) }),
 		readOnly: true,
 		run: async (_args, signal) => ({ windows: await windows.read(signal) }),
 	});

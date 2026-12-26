@@ -72,5 +72,6 @@ card(
 	},
 	messages.openedThings,
 );
+card("gui_state", "read", messages.read, messages.read, () => messages.theWindow, messages.readWindow);
 card("session_info", "read", messages.read, messages.read, () => messages.sessionFacts, messages.readSession);
 card("session_set_name", "edit", messages.named, messages.named, () => messages.theSession, messages.namedSession);

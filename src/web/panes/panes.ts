@@ -18,6 +18,11 @@ export interface PaneView {
 	 * pane's title. The "+" offers them in place of the view itself.
 	 */
 	useTargets?: (session: string) => readonly PaneTarget[];
+	/**
+	 * For a view that shows what the agent gave (a canvas): the text the person selected in its pane, whose element is
+	 * `element`, for the agent to read (`gui_state`). No other view's selection reaches the agent.
+	 */
+	selection?: (element: HTMLElement) => string | undefined;
 }
 
 /** One target of a view with a pane per target, and what its pane is called. */

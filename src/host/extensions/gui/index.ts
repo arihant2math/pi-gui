@@ -1,6 +1,7 @@
 // The gui feature: the MCP server `pi-gui`, which lets the agent use the window (canvases beside the conversation,
-// questions to the person, notifications, opening things, what the window shows, the session's name). It is a real MCP server inside this
-// process, registered with pi for every session, so scripts reach it as the codemode namespace `mcp__pi_gui`.
+// questions to the person, notifications, opening things, what the window shows, the session's name). It is a real
+// MCP server inside this process, registered with pi for every session, so scripts reach it as the codemode namespace
+// `mcp__pi_gui`.
 
 import type { Feature, HostContext } from "../../feature.ts";
 import { askTool } from "./ask-tool.ts";

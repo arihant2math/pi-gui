@@ -13,6 +13,7 @@ import {
 	type PaneNode,
 	panesOf,
 	paneTree,
+	zoomedGroup,
 } from "./tree.ts";
 
 /** The conversation's pane: in every session's layout, never closed. A view's pane starts with its kind, so none is it. */
@@ -49,6 +50,16 @@ export function withPaneOpen(tree: PaneNode, pane: PaneId, preferred: PaneGroupI
 	const opened = openPane(tree, pane, CONVERSATION, into?.paneGroup);
 	if (into !== undefined || opened.kind !== "split") return opened;
 	return { ...opened, sizes: [CONVERSATION_SHARE, 1 - CONVERSATION_SHARE] };
+}
+
+/**
+ * The panes of `tree` in sight: each group's tab in use, the zoomed group's alone where one is zoomed; on a phone
+ * (`narrow`), which shows one pane at a time, `focused` alone.
+ */
+export function panesInSight(tree: PaneNode, focused: PaneId, narrow: boolean): readonly PaneId[] {
+	if (narrow) return [focused];
+	const zoomed = zoomedGroup(tree);
+	return (zoomed === undefined ? groupsOf(tree) : [zoomed]).flatMap((group) => group.active ?? []);
 }
 
 /** `tree` without the other panes of the kind of `pane`: what opening a view with one pane a session leaves. */
