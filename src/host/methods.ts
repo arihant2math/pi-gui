@@ -9,6 +9,7 @@ import { writeDebugLog } from "./debug-log.ts";
 import type { ConversationSource, SessionHandlers } from "./feature.ts";
 import { findModel } from "./find-model.ts";
 import type { Host } from "./host.ts";
+import { REVIEW_TYPE, reviewText } from "./review.ts";
 import { appendSettled } from "./settled.ts";
 import { share } from "./share.ts";
 import { findBlob } from "./snapshot.ts";
@@ -69,6 +70,19 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 						if (!taken) reject(error);
 					});
 			});
+		},
+
+		"session.sendReview": ({ review }) => {
+			if (review.comments.length === 0) throw new Error("There are no comments to send.");
+			const session = host.session;
+			// pi starts no run while it compacts or summarizes a branch.
+			if (session.isCompacting) throw new Error("Wait for the compaction or the branch summary to end.");
+			const message = { customType: REVIEW_TYPE, content: reviewText(review), display: true, details: review };
+			// Answered as soon as pi has the message; the run it starts is told by events, and so is how it ends.
+			session
+				.sendCustomMessage(message, { triggerTurn: true, deliverAs: "followUp" })
+				.catch((error: unknown) => host.notify(error instanceof Error ? error.message : String(error), "error"));
+			return null;
 		},
 
 		"session.abort": async ({ conversation = "main" }) => {

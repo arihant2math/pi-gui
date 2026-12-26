@@ -1,14 +1,14 @@
-// A unified patch (`git diff`'s output) read into its files, each as the numbered lines the conversation's diff block
-// draws: `+12 text`, `-12 text`, ` 12 text`, and ` ...` between two hunks. Pure.
+// A unified patch of several files (`git diff`'s output) cut into its files, each read as the Changes pane reads one
+// file's patch (`changes/patch.ts`). Pure.
+
+import { type ParsedPatch, parsePatch } from "../changes/patch.ts";
 
 /** One file of a patch. */
 export interface PatchFile {
 	/** The file's path as the patch names it; empty for hunks under no file. */
 	readonly path: string;
-	readonly lines: readonly string[];
+	readonly parsed: ParsedPatch;
 }
-
-const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
 /** A header's path without git's `a/` or `b/`; none for `/dev/null`. */
 function pathOf(header: string): string | undefined {
@@ -16,47 +16,34 @@ function pathOf(header: string): string | undefined {
 	return path === "/dev/null" ? undefined : path.replace(/^[ab]\//, "");
 }
 
-/** The files of `patch`. A text that is no patch is one file of its own lines. */
-export function patchFiles(patch: string): readonly PatchFile[] {
-	const files: { path: string; rows: { sign: string; number: number | undefined; text: string }[] }[] = [];
+/** The files of `patch`; none for a text that has no hunk, which is no patch. */
+export function patchFiles(patch: string): readonly PatchFile[] | undefined {
+	const lines = patch.replace(/\n$/, "").split("\n");
+	const files: { path: string; from: number; hunks: boolean }[] = [];
 	let file: (typeof files)[number] | undefined;
-	let old = 0;
-	let next = 0;
 	let inHunk = false;
-	const start = (path: string) => {
-		file = { path, rows: [] };
+	const start = (path: string, from: number) => {
+		file = { path, from, hunks: false };
 		files.push(file);
 		inHunk = false;
 	};
-	for (const line of patch.replace(/\n$/, "").split("\n")) {
-		const hunk = HUNK.exec(line);
-		if (line.startsWith("diff --git ")) start(line.split(" b/").at(-1) ?? "");
+	for (const [at, line] of lines.entries()) {
+		if (line.startsWith("diff --git ")) start(line.split(" b/").at(-1) ?? "", at);
 		else if (!inHunk && line.startsWith("--- ")) {
 			// Without git's own header, the two path lines begin a file.
-			if (file === undefined || file.rows.length > 0) start(pathOf(line) ?? "");
+			if (file === undefined || file.hunks) start(pathOf(line) ?? "", at);
 		} else if (!inHunk && line.startsWith("+++ ")) {
 			if (file !== undefined) file.path = pathOf(line) ?? file.path;
-		} else if (hunk !== null) {
-			if (file === undefined) start("");
-			if (file !== undefined && file.rows.length > 0) file.rows.push({ sign: "", number: undefined, text: " …" });
-			old = Number(hunk[1]);
-			next = Number(hunk[2]);
+		} else if (line.startsWith("@@ ")) {
+			if (file === undefined) start("", at);
+			if (file !== undefined) file.hunks = true;
 			inHunk = true;
-		} else if (inHunk && file !== undefined && /^([ +-]|$)/.test(line)) {
 			// A blank line is a context line whose one space was trimmed on the way.
-			const sign = line[0] ?? " ";
-			file.rows.push({ sign, number: sign === "-" ? old : next, text: line.slice(1) });
-			if (sign !== "+") old++;
-			if (sign !== "-") next++;
-		} else if (inHunk && !line.startsWith("\\")) inHunk = false;
+		} else if (inHunk && !/^([ +-]|$)/.test(line)) inHunk = false;
 	}
-	if (!files.some((each) => each.rows.length > 0)) return [{ path: "", lines: patch.replace(/\n$/, "").split("\n") }];
-	return files.map(({ path, rows }) => {
-		// An even width, so the code starts on a tab stop and its indentation keeps its steps.
-		const width = Math.ceil(String(Math.max(0, ...rows.map((row) => row.number ?? 0))).length / 2) * 2;
-		const lines = rows.map(({ sign, number, text }) =>
-			number === undefined ? text : `${sign}${String(number).padStart(width)} ${text}`,
-		);
-		return { path, lines };
-	});
+	if (!files.some((each) => each.hunks)) return undefined;
+	return files.map(({ path, from }, index) => ({
+		path,
+		parsed: parsePatch(lines.slice(from, files[index + 1]?.from).join("\n")),
+	}));
 }

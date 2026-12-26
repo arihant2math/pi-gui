@@ -1,9 +1,10 @@
 /*
  * A canvas in its pane. A page's frame fills the pane edge to edge, with no border: the page is the pane. A document
- * is a column of prose on the pane's inset. Code and a patch are set in the code's font at the secondary size, as a
- * tool's step sets them, their lines wrapped where too long; code's lines are numbered in a quiet gutter that starts
- * on the pane's inset, and a marked line stands on the information fill. A picture is fitted into the pane and centred. The words a pane says in place of a canvas
- * stand at its start, on the same inset. Content text can be selected. Under the canvas, which scrolls by itself, a
+ * is a column of prose on the pane's inset. Code is set in the code's font at the secondary size, as a tool's step
+ * sets it, its lines wrapped where too long and numbered in a quiet gutter that starts on the pane's inset, and a
+ * marked line stands on the information fill. A patch's files are drawn as the Changes pane draws a file's diff, each
+ * under its path, from edge to edge. A picture is fitted into the pane and centred. The words a pane says in place of
+ * a canvas stand at its start, on the same inset. Content text can be selected. Under the canvas, which scrolls by itself, a
  * quiet line with Remove canvas at its end, as the Kernel pane's Reset. Elanor's tokens only.
  */
 
@@ -39,7 +40,8 @@
 
 .document,
 .words,
-.diff {
+.diff,
+.plain {
 	--canvas-inset: calc(
 		var(--semantic-dimension-space-padding-medium) +
 		var(--semantic-dimension-space-padding-x-small)
@@ -70,7 +72,7 @@
 }
 
 .code,
-.changes {
+.plain {
 	margin: 0;
 	font: var(--semantic-typography-code-secondary);
 	tab-size: 2;
@@ -89,8 +91,7 @@
 	padding-block: var(--semantic-dimension-space-padding-medium);
 }
 
-.code code,
-.changes code {
+.code code {
 	display: block;
 	font: inherit;
 }
@@ -137,11 +138,6 @@
 	overflow-wrap: anywhere;
 	-webkit-user-select: text;
 	user-select: text;
-}
-
-/* A line's fill spans the pane; its text starts on the pane's inset. */
-.changes [data-diff] {
-	padding-inline: var(--pane-inset, var(--canvas-inset));
 }
 
 .picture {

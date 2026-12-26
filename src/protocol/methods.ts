@@ -6,6 +6,7 @@
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { CacheWarmingStatus } from "@earendil-works/pi-coding-agent";
+import type { ChangedFiles, FilePatch, Review, RevisionRange, StackRead } from "./changes.ts";
 import type { ForkStart } from "./host.ts";
 import type {
 	ConversationId,
@@ -296,6 +297,11 @@ export interface SessionMethods {
 	"session.sideHandoff": { params: { session: string; instructions?: string; summarize?: boolean }; result: null };
 	/** Start the side chat's thread over, as one that reads the main conversation unless `mode` says otherwise. */
 	"session.sideReset": { params: { session: string; mode?: SideMode }; result: null };
+	/**
+	 * Send the person's comments on the repository's changes to the agent, as one message it reads at once or, while
+	 * a run goes on, when that run ends. Answers as soon as pi took it.
+	 */
+	"session.sendReview": { params: { session: string; review: Review }; result: null };
 	/** Remove a canvas from the session, as the agent's own close does. */
 	"session.closeCanvas": { params: { session: string; id: string }; result: null };
 	/** What an `html` canvas sent with `pi.send(value)`; the agent's `canvas_wait` answers it. */
@@ -431,6 +437,19 @@ export interface ServerMethods {
 	 * `keybindings.json` is made first if it isn't there.
 	 */
 	"fs.open": { params: { path: string }; result: null };
+
+	/** The repository holding folder `cwd` as git reads it now: its branch, its base and its revisions. */
+	"git.stack": { params: { cwd: string }; result: StackRead };
+	/** The files `range` changed in the repository at `root`; with `folder`, those under that folder of it alone. */
+	"git.files": { params: { root: string; range: RevisionRange; folder?: string }; result: ChangedFiles };
+	/**
+	 * File `path`'s patch for `range` in the repository at `root`. `previous` is its path before a rename or a copy, as
+	 * `git.files` answered it; with `full`, every line of the file is context.
+	 */
+	"git.patch": {
+		params: { root: string; range: RevisionRange; path: string; previous?: string; full?: boolean };
+		result: FilePatch;
+	};
 
 	/** Start a shell on a pty, as one of `session`'s terminals when it names one. */
 	"pty.open": { params: { cwd: string; cols: number; rows: number; session?: string }; result: PtyInfo };

@@ -8,7 +8,7 @@ import { type Canvases, imageType } from "./canvases.ts";
 import { oneOf, type Tool, tool } from "./tool.ts";
 
 /** The session's panes by the kinds the page registers them under. */
-const PANES = ["steps", "tree", "kernel", "terminal", "canvas", "subagent", "side", "info"] as const;
+const PANES = ["steps", "tree", "kernel", "terminal", "canvas", "subagent", "side", "info", "changes"] as const;
 
 /** The open tool over a session's canvases. */
 export function openTool(host: HostContext, canvases: Canvases): Tool {

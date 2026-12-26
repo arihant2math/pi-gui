@@ -2,6 +2,7 @@
 // here.
 
 import "../canvas/canvas-pane.tsx";
+import "../changes/register.ts";
 import { conversationPanes } from "../conversation/index.ts";
 import "../info/info-pane.tsx";
 import "../kernel/register.ts";

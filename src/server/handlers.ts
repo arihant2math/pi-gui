@@ -11,11 +11,13 @@ import { readMcpConfig, writeMcpServer } from "../host/mcp-config.ts";
 import { writeSetting } from "../host/settings-file.ts";
 import { appendSettled } from "../host/settled.ts";
 import type { Trust } from "../host/trust.ts";
+import type { RevisionRange } from "../protocol/changes.ts";
 import type { Events } from "../protocol/methods.ts";
 import type { McpExposure } from "../protocol/session.ts";
 import { readChangelog } from "./changelog.ts";
 import { count, folder, type Handlers, optionalText, text } from "./dispatch.ts";
 import { findFiles, listFolders, openFile, recentFolders } from "./files.ts";
+import { readFiles, readPatch, readStack } from "./git/changes.ts";
 import type { HostHandlers, Hosts } from "./hosts.ts";
 import type { Logins } from "./logins.ts";
 import { listModels, listProviders, readModelDefaults, saveDefaultModel } from "./models.ts";
@@ -46,6 +48,12 @@ function exposureOf(value: unknown): McpExposure {
 	const exposure = EXPOSURES.find((each) => each === value);
 	if (!exposure) throw new Error("The request has no exposure.");
 	return exposure;
+}
+
+/** A field of a request that names a range of a repository's revisions. */
+function rangeOf(value: unknown): RevisionRange {
+	const { from, to } = (value ?? {}) as Partial<RevisionRange>;
+	return { from: text(from, "range"), to: text(to, "range") };
 }
 
 /** Move a file to the trash where the system has a `trash` command, else remove it, as pi's session picker does. */
@@ -252,6 +260,17 @@ export function handlers({
 			await openFile(path);
 			return null;
 		},
+
+		"git.stack": ({ cwd }) => readStack(folder(cwd)),
+		"git.files": ({ root, range, folder: under }) =>
+			readFiles(folder(root), rangeOf(range), optionalText(under, "folder")),
+		"git.patch": ({ root, range, path, previous, full }) =>
+			readPatch(
+				folder(root),
+				rangeOf(range),
+				{ path: text(path, "file"), previous: optionalText(previous, "file") },
+				full === true,
+			),
 
 		"pty.open": ({ cwd, cols, rows, session }) =>
 			ptys.open(folder(cwd), count(cols, "width"), count(rows, "height"), optionalText(session, "session")),

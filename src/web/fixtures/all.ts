@@ -20,6 +20,7 @@ import "../speed/fixtures.tsx";
 import "../settings/pi/fixtures.tsx";
 import "../side/fixtures.tsx";
 import "../canvas/fixtures.tsx";
+import "../changes/fixtures.tsx";
 import "../subagents/fixtures.tsx";
 import "../builtin/fixtures.tsx";
 import "../info/fixtures.tsx";
