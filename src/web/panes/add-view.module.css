@@ -1,0 +1,25 @@
+/* A group's views spread out at the end of its band (the query container, tab-bar.module.css), each a button, quiet
+   until hovered as the band's tabs are; in a band too narrow to hold them beside its tabs, the "+" in their place,
+   right after the tabs. */
+.views {
+	display: flex;
+	margin-inline: auto var(--semantic-dimension-space-padding-x-small);
+}
+
+.views > [data-icon-button]:not(:hover, :focus-visible, [data-popup-open]) {
+	color: var(--semantic-color-icon-secondary);
+}
+
+.plus {
+	display: none;
+}
+
+@container (inline-size < 24rem) {
+	.views {
+		display: none;
+	}
+
+	.plus {
+		display: contents;
+	}
+}

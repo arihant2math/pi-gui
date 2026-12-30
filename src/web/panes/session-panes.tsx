@@ -16,7 +16,7 @@ import { PaneSplits } from "./pane-splits.tsx";
 import { type Panes, PanesContext, type PaneTarget, paneView, usePaneTargets } from "./panes.ts";
 import { CONVERSATION, paneId, panesInSight, viewOf } from "./session-layout.ts";
 import styles from "./session-panes.module.css";
-import { groupsOf, type PaneGroupId, type PaneId, panesOf, zoomedGroup } from "./tree.ts";
+import { groupOf, groupsOf, type PaneGroupId, type PaneId, panesOf, zoomedGroup } from "./tree.ts";
 import { useFocusFollows } from "./use-focus-follows.ts";
 import { usePaneCommands } from "./use-pane-commands.ts";
 import { useSessionLayout } from "./use-session-layout.ts";
@@ -82,11 +82,15 @@ function Grid({ session, conversation }: { session: string; conversation: ReactN
 		[open, close],
 	);
 	const kinds = new Set(order.map((pane) => viewOf(pane).kind));
+	// The conversation's band spreads the views out: a session with nothing else open has the room, and a view opens
+	// beside its group whichever is pressed.
+	const chat = groupOf(tree, CONVERSATION)?.paneGroup;
 	const groupEnd = (group: PaneGroupId) => (
 		<AddView
 			onAdd={(kind, target) => open(paneId(kind, target), group)}
 			open={kinds}
 			panes={order}
+			spread={!narrow && group === chat}
 			targets={targets}
 		/>
 	);

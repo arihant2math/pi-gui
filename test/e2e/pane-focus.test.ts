@@ -87,8 +87,7 @@ test("the message keeps the focus and its caret as its tab moves to a later grou
 	const tab = (view: string) => page.locator(`[data-pane-tab=${view}]`);
 	// Session info and the conversation in the first group, the session tree in the second: both stay as it moves.
 	for (const view of ["info", "tree"]) {
-		await page.locator("[data-pane-add]").last().click();
-		await page.locator(`[data-pane-add-item=${view}]`).click();
+		await page.locator(`[data-pane-add-view=${view}]`).click();
 		await tab(view).waitFor();
 	}
 	await message.click();

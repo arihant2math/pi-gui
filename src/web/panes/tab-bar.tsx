@@ -9,7 +9,7 @@
 // move or split (its drag begins here), and a tab dropped on the band joins the group at the insertion mark. Closing:
 // the ×, a middle click, the tab's context menu, or the band's ⋯ (the same items for the tab in use, reachable by
 // keyboard and touch; tab-menu.tsx). Right after the tabs, kept in sight however many there are, the group's end (a
-// "+" adding a view). A tab is at least 60 px wide and grows with its title up to its maximum, then cuts it; tabs that
+// "+" adding a view, or the views themselves: add-view.tsx). A tab is at least 60 px wide and grows with its title up to its maximum, then cuts it; tabs that
 // don't fit scroll, the scroller fading at each edge where a tab is cut (`data-cut`).
 
 import { CloseIcon } from "@earendil-works/elanor-icons-react/close";

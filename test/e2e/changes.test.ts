@@ -65,8 +65,7 @@ test("a comment on a diff's lines is a draft until it is sent to the agent as th
 	await page.keyboard.press("Enter");
 	await page.getByText("Hello.").waitFor();
 
-	await page.locator("[data-pane-add]").click();
-	await page.locator('[data-pane-add-item="changes"]').click();
+	await page.locator("[data-pane-add-view=changes]").click();
 	const file = page.locator('[data-changes-file="sum.ts"]');
 	await file.locator('[data-changes-line="new:2"]').click();
 	await file.locator('[data-changes-line="new:4"]').click({ modifiers: ["Shift"] });

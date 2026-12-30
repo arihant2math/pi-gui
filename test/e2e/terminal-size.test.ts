@@ -65,8 +65,7 @@ test("the shell takes the size of the page typed in, after another page took it"
 	await wide.keyboard.type("Hello");
 	await wide.keyboard.press("Enter");
 	await wide.waitForURL(/\/s\//);
-	await wide.locator("[data-pane-add]").first().click();
-	await wide.locator("[data-pane-add-item^=terminal]").first().click();
+	await wide.locator("[data-pane-add-view=terminal]").click();
 	await wide.locator("[data-terminals-new]").click();
 	await wide.locator("[data-terminal-input]:focus").waitFor({ state: "attached" });
 	// Keys count once the shell's prompt is drawn.
