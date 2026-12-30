@@ -1,7 +1,7 @@
 // A labelled code block in a tool's step (a command's terminal, an edit's changes, a write's content, an error).
-// A long line wraps at every width (`code-block.module.css`): nothing scrolls sideways, on a phone neither. A closed
-// block draws only its first or last lines (a 2,000-line diff draws 12), and is no higher than as many unwrapped ones
-// (minified JSON is one line of a thousand rows).
+// A long line wraps at every width (`code-block.module.css`): nothing scrolls sideways, on a phone neither, unless
+// the person turned wrapping off (app/appearance.ts). A closed block draws only its first or last lines (a 2,000-line
+// diff draws 12), and is no higher than as many unwrapped ones (minified JSON is one line of a thousand rows).
 // From Pi Roam's plugins/tools/code-block.tsx, without its links to files (plain code is plain, a diff's numbers are
 // text).
 

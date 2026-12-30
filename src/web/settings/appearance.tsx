@@ -1,17 +1,30 @@
-// The Appearance section of the settings modal: the theme, the text size and the sidebar's form, which are this
-// device's alone, and pi's own theme. pi's `theme` setting names a terminal theme; here it colors what extensions show
-// (statuses, widgets) and exported sessions, never the app. "App colors" is pi's `system` theme, whose colors the page
-// draws as its own in light and dark; Dark and Light are pi's built-in themes; the rest are the themes pi loads from
-// the person's folder, the project's and packages. Each row is saved at once.
+// The Appearance section of the settings modal: the theme and its accent, the text's and the code's size, the code's
+// font and wrapping, less motion and the sidebar's form, which are this device's alone, and pi's own theme. pi's
+// `theme` setting names a terminal theme; here it colors what extensions show (statuses, widgets) and exported
+// sessions, never the app. "App colors" is pi's `system` theme, whose colors the page draws as its own in light and
+// dark; Dark and Light are pi's built-in themes; the rest are the themes pi loads from the person's folder, the
+// project's and packages. Each row is saved at once.
 
+import { Radio } from "@base-ui/react/radio";
+import { RadioGroup } from "@base-ui/react/radio-group";
 import { AddIcon } from "@earendil-works/elanor-icons-react/add";
 import { PaletteIcon } from "@earendil-works/elanor-icons-react/palette";
 import { RemoveIcon } from "@earendil-works/elanor-icons-react/remove";
 import { Button, IconButton } from "@earendil-works/elanor-react";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
+import {
+	ACCENTS,
+	type Accent,
+	accent,
+	CODE_SIZES,
+	codeFont,
+	codeSize,
+	codeWrap,
+	reduceMotion,
+} from "../app/appearance.ts";
 import { TEXT_SIZES, textSize } from "../app/text-size.tsx";
 import { THEMES, theme } from "../app/theme.ts";
-import { useStored } from "../kit/stored.ts";
+import { type Stored, useStored } from "../kit/stored.ts";
 import { threadList } from "../rail/thread-list.ts";
 import { useInfo } from "../stores/info.ts";
 import { useServer } from "../transport/server.ts";
@@ -20,12 +33,15 @@ import { useSettingsFolder } from "./folder.ts";
 import { messages } from "./messages.ts";
 import { rereadPiSettings, usePiSettings } from "./pi/pi-setting.ts";
 import { saveSetting } from "./pi/use-settings.ts";
-import { ChoiceRow, PickRow, RowList, SwitchRow, ValueRow } from "./rows.tsx";
+import { ChoiceRow, InputRow, PickRow, RowList, SwitchRow, ValueRow } from "./rows.tsx";
 import { defineSettingsSection } from "./sections.ts";
 
 function Appearance() {
 	const [chosen, setTheme] = useStored(theme);
 	const [threads, setThreads] = useStored(threadList);
+	const [font, setFont] = useStored(codeFont);
+	const [wrap, setWrap] = useStored(codeWrap);
+	const [still, setStill] = useStored(reduceMotion);
 	return (
 		<RowList>
 			<ChoiceRow
@@ -34,7 +50,35 @@ function Appearance() {
 				options={THEMES.map((value) => ({ value, label: messages.themes[value] }))}
 				value={chosen}
 			/>
-			<TextSizeRow />
+			<AccentRow />
+			<SizeRow
+				bigger={messages.biggerText}
+				label={messages.textSize}
+				size={textSize}
+				sizes={TEXT_SIZES}
+				smaller={messages.smallerText}
+			/>
+			<InputRow
+				description={messages.codeFontMeans}
+				label={messages.codeFont}
+				onChange={(value) => setFont(value.trim())}
+				placeholder={messages.codeFontOwn}
+				value={font}
+			/>
+			<SizeRow
+				bigger={messages.biggerCode}
+				label={messages.codeSize}
+				size={codeSize}
+				sizes={CODE_SIZES}
+				smaller={messages.smallerCode}
+			/>
+			<SwitchRow checked={wrap} description={messages.codeWrapMeans} label={messages.codeWrap} onChange={setWrap} />
+			<SwitchRow
+				checked={still}
+				description={messages.reduceMotionMeans}
+				label={messages.reduceMotion}
+				onChange={setStill}
+			/>
 			<SwitchRow
 				checked={threads}
 				description={messages.threadListMeans}
@@ -101,21 +145,59 @@ function PiThemeRow() {
 	);
 }
 
+/** The accent: a swatch for each, the chosen one ringed; they are one group of radio buttons. */
+function AccentRow() {
+	const [chosen, setChosen] = useStored(accent);
+	const id = useId();
+	return (
+		<ValueRow
+			control={
+				<RadioGroup aria-labelledby={id} className={styles.swatches} onValueChange={setChosen} value={chosen}>
+					{(Object.keys(ACCENTS) as Accent[]).map((name) => (
+						<Radio.Root
+							aria-label={messages.accents[name]}
+							className={styles.swatch}
+							key={name}
+							style={{ "--swatch": `var(--primitive-color-${ACCENTS[name]}-500)` } as CSSProperties}
+							title={messages.accents[name]}
+							value={name}
+						/>
+					))}
+				</RadioGroup>
+			}
+			label={<span id={id}>{messages.accent}</span>}
+		/>
+	);
+}
+
 /**
- * The text size, as a browser's zoom control has it: Smaller, the size as a percentage, Bigger, each a step of the
- * sizes the keys go through; Reset, while it isn't 100%, brings it back.
+ * A size, as a browser's zoom control has it: Smaller, the size as a percentage, Bigger, each a step of `sizes`
+ * (the text's: the ones its keys go through); Reset, while it isn't 100%, brings it back.
  */
-function TextSizeRow() {
-	const [size, setSize] = useStored(textSize);
-	const at = TEXT_SIZES.indexOf(size);
-	const smaller = TEXT_SIZES[at - 1];
-	const bigger = TEXT_SIZES[at + 1];
+function SizeRow({
+	label,
+	smaller: smallerLabel,
+	bigger: biggerLabel,
+	sizes,
+	size: kept,
+}: {
+	label: string;
+	/** What the two steps are called. */
+	smaller: string;
+	bigger: string;
+	sizes: readonly number[];
+	size: Stored<number>;
+}) {
+	const [size, setSize] = useStored(kept);
+	const at = sizes.indexOf(size);
+	const smaller = sizes[at - 1];
+	const bigger = sizes[at + 1];
 	const smallerButton = useRef<HTMLButtonElement>(null);
 	return (
 		<ValueRow
 			control={
 				// biome-ignore lint/a11y/useSemanticElements: a fieldset would bring a box and a legend of its own.
-				<div aria-label={messages.textSize} className={styles.steps} role="group">
+				<div aria-label={label} className={styles.steps} role="group">
 					{size === 1 ? null : (
 						<Button
 							density="compact"
@@ -130,7 +212,7 @@ function TextSizeRow() {
 						</Button>
 					)}
 					<IconButton
-						aria-label={messages.smallerText}
+						aria-label={smallerLabel}
 						disabled={smaller === undefined}
 						focusableWhenDisabled
 						onClick={() => smaller !== undefined && setSize(smaller)}
@@ -140,7 +222,7 @@ function TextSizeRow() {
 					</IconButton>
 					<output className={styles.size}>{messages.percent(size)}</output>
 					<IconButton
-						aria-label={messages.biggerText}
+						aria-label={biggerLabel}
 						disabled={bigger === undefined}
 						focusableWhenDisabled
 						onClick={() => bigger !== undefined && setSize(bigger)}
@@ -149,7 +231,7 @@ function TextSizeRow() {
 					</IconButton>
 				</div>
 			}
-			label={messages.textSize}
+			label={label}
 		/>
 	);
 }

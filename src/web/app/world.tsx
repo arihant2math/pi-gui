@@ -9,6 +9,7 @@ import { OpenSessionsContext, openSessions } from "../stores/open-sessions.ts";
 import { SessionIndexContext, sessionIndexStore } from "../stores/session-index.ts";
 import { type Server, ServerContext } from "../transport/server.ts";
 import type { Connection } from "../transport/socket.ts";
+import { AppearanceHold } from "./appearance.ts";
 import { ConnectionContext } from "./connection.tsx";
 import { Providers } from "./providers.tsx";
 import { followLink, type Router, RouterContext } from "./router.ts";
@@ -61,6 +62,7 @@ export function World({
 								<div className={styles.world} onClick={(event) => followLink(event, router)}>
 									<ThemeHold />
 									<TextSizeHold />
+									<AppearanceHold />
 									<KeyDispatch />
 									{children}
 									<NoticeColumn />

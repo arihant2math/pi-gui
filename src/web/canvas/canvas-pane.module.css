@@ -96,6 +96,15 @@
 	font: inherit;
 }
 
+/* A person's code that doesn't wrap (app/appearance.ts): as wide as its longest line, so a marked line's fill spans
+ * the code scrolled sideways. */
+:root[data-code-unwrapped] .code {
+	inline-size: max-content;
+	min-inline-size: 100%;
+	white-space: pre;
+	overflow-wrap: normal;
+}
+
 /* Each line a block of its own: its number hangs in the gutter, out of the text a selection copies. */
 .line {
 	display: block;

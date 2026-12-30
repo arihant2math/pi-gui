@@ -7,6 +7,7 @@
 // are 160 ms fades and sizes snap. The helpers animate through the Web Animations API, so a caller awaits the end.
 
 import { useSyncExternalStore } from "react";
+import { reduceMotion } from "../app/appearance.ts";
 
 /** Arrivals: fast out, a long settle. */
 export const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
@@ -51,9 +52,12 @@ export const M = {
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
-/** Whether the person asked for reduced motion (read when a motion starts, so a change applies to the next one). */
+/**
+ * Whether the person asked for reduced motion, of the device or of the page (read when a motion starts, so a change
+ * applies to the next one).
+ */
 export function reducedMotion(): boolean {
-	return matchMedia(REDUCED).matches;
+	return reduceMotion.read() || matchMedia(REDUCED).matches;
 }
 
 /** The same, followed as it changes: for a motion that goes on for long, such as text written in as it arrives. */
@@ -61,11 +65,15 @@ export function useReducedMotion(): boolean {
 	return useSyncExternalStore(subscribeReduced, reducedMotion);
 }
 
-/** Calls `changed` when `REDUCED` starts or stops matching; one function, so React subscribes once. */
+/** Calls `changed` when `reducedMotion` may answer otherwise; one function, so React subscribes once. */
 function subscribeReduced(changed: () => void): () => void {
 	const query = matchMedia(REDUCED);
 	query.addEventListener("change", changed);
-	return () => query.removeEventListener("change", changed);
+	const unfollow = reduceMotion.subscribe(changed);
+	return () => {
+		query.removeEventListener("change", changed);
+		unfollow();
+	};
 }
 
 /**

@@ -1,6 +1,7 @@
-/* The Appearance section's text size control (appearance.tsx): Reset, Smaller, the size, Bigger, on one line at the
- * row's end (wrapping where a large size leaves no room); the size keeps its place as its digits change. Elanor's
- * tokens only. */
+/* The Appearance section's controls (appearance.tsx). A size's: Reset, Smaller, the size, Bigger, on one line at the
+ * row's end (wrapping where a large size leaves no room); the size keeps its place as its digits change. The accent's:
+ * a round swatch of each colour, the chosen one inside a ring of its own colour; a swatch is pressed as far as
+ * halfway to the next, and is larger at a phone's width. Elanor's tokens only. */
 
 .steps {
 	display: inline-flex;
@@ -16,4 +17,45 @@
 	font: var(--semantic-typography-ui-primary);
 	font-variant-numeric: tabular-nums;
 	text-align: center;
+}
+
+.swatches {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.swatch {
+	position: relative;
+	box-sizing: border-box;
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--swatch);
+	cursor: pointer;
+}
+
+.swatch::after {
+	content: "";
+	position: absolute;
+	inset: calc(var(--semantic-dimension-space-gap-small) / -2);
+}
+
+@media (width < 48rem) {
+	.swatch {
+		inline-size: var(--semantic-dimension-size-small);
+		block-size: var(--semantic-dimension-size-small);
+	}
+}
+
+.swatch[data-checked] {
+	outline: var(--semantic-dimension-border-width-medium) solid var(--swatch);
+	outline-offset: var(--semantic-dimension-border-width-medium);
+}
+
+.swatch:focus-visible {
+	outline: var(--semantic-dimension-border-width-medium) solid var(--semantic-color-focus-ring);
+	outline-offset: var(--semantic-dimension-border-width-medium);
 }

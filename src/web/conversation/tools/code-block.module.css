@@ -146,8 +146,9 @@
 	}
 }
 
-/* Elanor's snippet keeps each line whole (`white-space: pre` on its `code`): wrapped here instead. */
-.snippet code {
+/* Elanor's snippet keeps each line whole (`white-space: pre` on its `code`) and scrolls sideways: wrapped here
+ * instead, unless the person turned that off (app/appearance.ts). */
+:root:not([data-code-unwrapped]) .snippet code {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }

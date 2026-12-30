@@ -19,6 +19,78 @@
 	--semantic-font-family-ui: var(--primitive-font-family-sans-serif);
 }
 
+/* The person's code size (app/appearance.ts): the brand's two sizes of code, scaled. */
+:root {
+	--semantic-typography-code-primary-font-size: calc(var(--primitive-dimension-font-size-400) * var(--code-scale, 1));
+	--semantic-typography-code-secondary-font-size: calc(
+		var(--primitive-dimension-font-size-300) *
+		var(--code-scale, 1)
+	);
+}
+
+/* The person's accent (app/appearance.ts): the brand colours what can be pressed, what is chosen and what is for
+ * information with its cerulean, and here those tokens take another of its ramps instead. `--accent-<step>` is that
+ * ramp's step, and the steps are the ones the brand takes in each scheme. Code's keywords stay cerulean. */
+:root[data-accent] {
+	--semantic-color-background-fill-primary: var(--accent-600);
+	--semantic-color-background-fill-primary-hover: light-dark(var(--accent-640), var(--accent-560));
+	--semantic-color-background-fill-primary-active: light-dark(var(--accent-680), var(--accent-520));
+	--semantic-color-background-fill-primary-information: var(--semantic-color-background-fill-primary);
+	--semantic-color-background-fill-primary-information-hover: var(--semantic-color-background-fill-primary-hover);
+	--semantic-color-background-fill-primary-information-active: var(--semantic-color-background-fill-primary-active);
+	--semantic-color-background-fill-secondary-information: light-dark(var(--accent-60), var(--accent-800));
+	--semantic-color-background-fill-secondary-information-hover: light-dark(var(--accent-80), var(--accent-770));
+	--semantic-color-background-fill-secondary-information-active: light-dark(var(--accent-100), var(--accent-740));
+	--semantic-color-background-fill-selected: var(--accent-500);
+	--semantic-color-background-fill-selected-hover: light-dark(var(--accent-540), var(--accent-460));
+	--semantic-color-background-fill-selected-active: light-dark(var(--accent-580), var(--accent-420));
+	--semantic-color-background-fill-ghost-hover: light-dark(
+		color-mix(in oklch, var(--accent-600) 8%, transparent),
+		color-mix(in oklch, var(--accent-400) 8%, transparent)
+	);
+	--semantic-color-background-fill-ghost-active: light-dark(
+		color-mix(in oklch, var(--accent-600) 14%, transparent),
+		color-mix(in oklch, var(--accent-400) 14%, transparent)
+	);
+	--semantic-color-background-fill-ghost-information-hover: var(--semantic-color-background-fill-ghost-hover);
+	--semantic-color-background-fill-ghost-information-active: var(--semantic-color-background-fill-ghost-active);
+	--semantic-color-border-information: light-dark(var(--accent-500), var(--accent-400));
+	--semantic-color-focus-ring: light-dark(var(--accent-500), var(--accent-400));
+	--semantic-color-focus-halo: light-dark(
+		color-mix(in oklch, var(--accent-500) 35%, transparent),
+		color-mix(in oklch, var(--accent-400) 50%, transparent)
+	);
+	--semantic-color-text-information: light-dark(var(--accent-600), var(--accent-300));
+	--semantic-color-text-link: light-dark(var(--accent-600), var(--accent-300));
+	--semantic-color-text-on-secondary-fill-information: light-dark(var(--accent-600), var(--accent-200));
+}
+
+/* Less motion for a person who asked the page for it (app/appearance.ts), as the brand's tokens have it for one who
+ * asked the device: what moves is there at once, a fade stays. Past the brand, nothing goes round or pulses either:
+ * an animation is at its end at once. */
+:root[data-reduce-motion] {
+	--semantic-dimension-travel-press: 0rem;
+	--semantic-transition-movement-disclosure-duration: 0ms;
+	--semantic-transition-movement-drawer-duration: 0ms;
+	--semantic-transition-movement-indicator-duration: 0ms;
+	--semantic-transition-movement-navigation-duration: 0ms;
+	--semantic-transition-movement-navigation-menu-duration: 0ms;
+	--semantic-transition-movement-popup-duration: 0ms;
+	--semantic-transition-movement-press-duration: 0ms;
+	--semantic-transition-movement-release-duration: 0ms;
+	--semantic-transition-movement-scroll-duration: 0ms;
+	--semantic-transition-movement-table-of-contents-indicator-duration: 0ms;
+}
+
+:root[data-reduce-motion] *,
+:root[data-reduce-motion] *::before,
+:root[data-reduce-motion] *::after {
+	/* biome-ignore lint/complexity/noImportantStyles: over every animation, whatever its rule's specificity. */
+	animation-duration: 0s !important;
+	/* biome-ignore lint/complexity/noImportantStyles: as above. */
+	animation-iteration-count: 1 !important;
+}
+
 /* The room a modal keeps to the window's top edge and, centred as it is, to the bottom one: the margin of Elanor's
  * modal viewport, and in an app window the titlebar area's row, where the window's own buttons are. */
 :root {

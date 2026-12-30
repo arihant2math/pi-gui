@@ -7,6 +7,9 @@ function reduceMotion(matches: boolean): void {
 	globalThis.matchMedia = (() => ({ matches })) as unknown as typeof matchMedia;
 }
 
+// A page with nothing kept on it: the person asked it for no less motion (app/appearance.ts).
+Object.defineProperty(globalThis, "window", { value: new EventTarget() });
+
 const { matchMedia: original } = globalThis;
 afterEach(() => {
 	globalThis.matchMedia = original;
