@@ -12,6 +12,7 @@ import { readBlob } from "../host/snapshot.ts";
 import { Trust } from "../host/trust.ts";
 import type { Events } from "../protocol/methods.ts";
 import type { ServerMessage } from "../protocol/wire.ts";
+import { Away } from "./away.ts";
 import { answer } from "./dispatch.ts";
 import { handlers, hostHandlers } from "./handlers.ts";
 import type { Host } from "./host.ts";
@@ -44,6 +45,16 @@ export interface RunningServer {
 	/** Stop listening, then end the terminals and the hosts. */
 	close(): Promise<void>;
 }
+
+/** The requests with which the person has a session do something. */
+const SPOKEN: ReadonlySet<string> = new Set([
+	"session.prompt",
+	"session.sendReview",
+	"session.sideHandoff",
+	"session.bash",
+	"session.compact",
+	"session.uiRespond",
+]);
 
 /** pi's session directory: its environment variable, then its setting, then the agent directory's own. */
 function sessionsRoot(agentDir: string): string {
@@ -85,9 +96,16 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 	const broadcast = (message: ServerMessage) => {
 		for (const page of pages) page.send(message);
 	};
-	const index = new SessionIndex(sessionsRoot(agentDir), (upserts, removed) =>
-		broadcast(push("sessions.changed", { upserts, removed })),
-	);
+	const index = new SessionIndex(sessionsRoot(agentDir), (upserts, removed) => {
+		broadcast(push("sessions.changed", { upserts, removed }));
+		away.workChanged();
+	});
+	const away = new Away({
+		file: join(agentDir, "pi-gui.json"),
+		url: () => url,
+		isWorking: () => index.isWorking(),
+		changed: (state) => broadcast(push("away.changed", state)),
+	});
 	void migrateSettled(agentDir, index);
 	// pi's shared state changed, here or in the host `from`: every page and every other host hears of it.
 	const changed = (what: Events["global.changed"]["what"], from?: Host) => {
@@ -118,6 +136,7 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 		logins,
 		trust: new Trust(agentDir),
 		ptys,
+		away,
 		changed,
 	});
 	// Fresh catalogs once, in the background, as pi itself fetches them after it starts.
@@ -139,6 +158,7 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 			return readBlob(row.file, blob);
 		},
 	};
+	const url = `${origins[0]}/?token=${site.token}`;
 	// Whatever a request is made of, it ends that request and nothing else.
 	http.on("request", (request, response) => void serve(site, request, response).catch(() => response.destroy()));
 
@@ -164,7 +184,10 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 			pages.add(page);
 			socket.on("message", async (data, binary) => {
 				if (binary) return;
-				const response = await answer(data.toString(), page, table, (request) => hosts.relay(request, page));
+				const response = await answer(data.toString(), page, table, (request) => {
+					if (SPOKEN.has(request.method)) away.spoke();
+					return hosts.relay(request, page);
+				});
 				if (response) page.send(response);
 			});
 			// A frame that breaks the protocol is the end of that socket, not of the server.
@@ -179,7 +202,7 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 	});
 
 	return {
-		url: `${origins[0]}/?token=${site.token}`,
+		url,
 		close: async () => {
 			// The listener goes first. Hosts take seconds to end, and a server that still answered meanwhile would be
 			// taken for a running one by a page that reloads or an app that starts.
@@ -190,6 +213,7 @@ export async function startServer({ port, webDir, hostEntry, launchFolder }: Ser
 			unwatchKeybindings();
 			unwatchModels();
 			ptys.closeAll();
+			await away.close();
 			await hosts.stopAll();
 			await runtime.settleCredentialWrites();
 		},

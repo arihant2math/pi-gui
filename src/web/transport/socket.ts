@@ -22,6 +22,8 @@ export interface Connection extends Server {
 	subscribe(changed: () => void): () => void;
 	/** Calls `again` each time the socket is back after a drop: what was followed must be asked for anew. */
 	onReconnect(again: () => void): () => void;
+	/** Tries again now rather than when the wait is over; does nothing while connected or trying. */
+	retry(): void;
 }
 
 /** How long to wait before each try, in milliseconds; the last one repeats. */
@@ -48,6 +50,7 @@ export function connect(url: string): Connection {
 	let socket: WebSocket | undefined;
 	let nextId = 1;
 	let tries = 0;
+	let nextTry: ReturnType<typeof setTimeout> | undefined;
 	let everConnected = false;
 
 	const setState = (next: ConnectionState) => {
@@ -83,7 +86,7 @@ export function connect(url: string): Connection {
 			void isRefused().then((refused) => {
 				if (socket === undefined) setState(refused ? "refused" : "waiting");
 			});
-			setTimeout(open, BACKOFF[Math.min(tries++, BACKOFF.length - 1)]);
+			nextTry = setTimeout(open, BACKOFF[Math.min(tries++, BACKOFF.length - 1)]);
 		};
 	};
 
@@ -135,6 +138,13 @@ export function connect(url: string): Connection {
 		onReconnect: (again) => {
 			reconnectListeners.add(again);
 			return () => reconnectListeners.delete(again);
+		},
+		retry: () => {
+			if (socket !== undefined) return;
+			clearTimeout(nextTry);
+			tries = 0;
+			if (state !== "refused") setState("connecting");
+			open();
 		},
 	};
 }

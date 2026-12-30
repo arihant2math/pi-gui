@@ -14,6 +14,7 @@ import type { Trust } from "../host/trust.ts";
 import type { RevisionRange } from "../protocol/changes.ts";
 import type { Events } from "../protocol/methods.ts";
 import type { McpExposure } from "../protocol/session.ts";
+import type { Away } from "./away.ts";
 import { readChangelog } from "./changelog.ts";
 import { count, folder, type Handlers, optionalText, text } from "./dispatch.ts";
 import { findFiles, listFolders, openFile, recentFolders } from "./files.ts";
@@ -37,6 +38,7 @@ export interface Parts {
 	logins: Logins;
 	trust: Trust;
 	ptys: Ptys;
+	away: Away;
 	/** Tell pages and hosts that pi's shared state changed. */
 	changed(what: Events["global.changed"]["what"]): void;
 }
@@ -94,6 +96,7 @@ export function handlers({
 	logins,
 	trust,
 	ptys,
+	away,
 	changed,
 }: Parts): Handlers {
 	const trusted = (cwd: string | undefined) => cwd !== undefined && trust.decided(cwd) === true;
@@ -250,6 +253,25 @@ export function handlers({
 		"global.changelogUnseen": () => {
 			const { unseen, recorded } = readChangelog(agentDir);
 			return { unseen, recorded };
+		},
+
+		"away.state": () => away.state(),
+		"away.set": async (patch) => {
+			await away.set(patch);
+			return null;
+		},
+		"phone.allow": async ({ battery }) => {
+			await away.allow(battery === true);
+			return null;
+		},
+		"phone.end": async () => {
+			await away.end();
+			return null;
+		},
+		"phone.pair": () => away.pair(),
+		"phone.forget": async ({ id }) => {
+			await away.forget(text(id, "phone"));
+			return null;
 		},
 
 		"fs.folders": ({ path }) => listFolders(text(path, "folder")),

@@ -1,12 +1,13 @@
 // After Pi Roam's rail foot (apps/roam/plugins/coding/rail-foot-view.tsx): the Pi mark (a link to the start
-// screen), Collapse beside it on a desktop, and Settings at the end. In the collapsed rail Settings sits above
-// Expand, the mark last, so the tab order follows what people see.
+// screen), Collapse beside it on a desktop, and the phone button and Settings at the end. In the collapsed rail these
+// two sit above Expand, the mark last, so the tab order follows what people see.
 
 import { DockToRightIcon } from "@earendil-works/elanor-icons-react/dock-to-right";
 import { SettingsIcon } from "@earendil-works/elanor-icons-react/settings";
 import { ButtonLink, Sidebar, Stack, Tooltip } from "@earendil-works/elanor-react";
 import type { RailForm } from "../app/frame.tsx";
 import { hrefOf, SETTINGS_START, usePlace } from "../app/router.ts";
+import { PhoneButton } from "../away/phone-access.tsx";
 import { PiMark } from "../kit/pi-mark.ts";
 import { messages } from "./messages.ts";
 import rail from "./rail.module.css";
@@ -56,6 +57,7 @@ export function RailFoot({ form }: { form: RailForm }) {
 			</Tooltip.Portal>
 		</Tooltip.Root>
 	);
+	const phone = <PhoneButton side={side} />;
 	// The collapse control keeps its JSX slot in both states, so React keeps the element and its focus.
 	return (
 		<Stack
@@ -67,6 +69,7 @@ export function RailFoot({ form }: { form: RailForm }) {
 			gap="small"
 		>
 			{compact ? null : mark}
+			{compact ? phone : null}
 			{compact ? settings : null}
 			{form === "drawer" ? null : (
 				<Sidebar.Trigger
@@ -80,6 +83,7 @@ export function RailFoot({ form }: { form: RailForm }) {
 				</Sidebar.Trigger>
 			)}
 			{compact ? mark : null}
+			{compact ? null : phone}
 			{compact ? null : settings}
 		</Stack>
 	);

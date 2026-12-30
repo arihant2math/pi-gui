@@ -138,6 +138,11 @@ export class SessionIndex {
 		else if (summary.file) this.look(summary.file);
 	}
 
+	/** Whether a session is at work. */
+	isWorking(): boolean {
+		return [...this.live.values()].some((summary) => summary.status === "working");
+	}
+
 	/** Forget what a host said of a session: its host is gone. */
 	forget(id: string): void {
 		if (!this.live.delete(id)) return;

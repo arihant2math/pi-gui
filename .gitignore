@@ -4,3 +4,5 @@ dist/
 *.log
 mac/.build/
 mac/build/
+ios/build/
+ios/PiGui.xcodeproj/

@@ -44,4 +44,14 @@ test("a call before the first connection waits for it; one while the connection 
 	next.readyState = FakeSocket.OPEN;
 	next.onopen();
 	assert.deepEqual(next.sent, []);
+
+	// Asked to try again it doesn't wait, and the try it was waiting for doesn't come on top.
+	server.retry();
+	assert.equal(sockets.length, 2, "it is connected");
+	next.onclose();
+	server.retry();
+	server.retry();
+	assert.equal(server.state(), "connecting");
+	t.mock.timers.tick(10_000);
+	assert.equal(sockets.length, 3);
 });

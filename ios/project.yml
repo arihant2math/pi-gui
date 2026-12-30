@@ -1,0 +1,42 @@
+# The Xcode project of the iPhone app, which `install-app.sh` makes from this with XcodeGen.
+name: PiGui
+options:
+  bundleIdPrefix: dev.anaren
+  deploymentTarget:
+    iOS: "17.5"
+packages:
+  IrohLib:
+    url: https://github.com/n0-computer/iroh-ffi
+    exactVersion: 2.0.0
+targets:
+  PiGui:
+    type: application
+    platform: iOS
+    sources: [Sources, build/Assets.xcassets]
+    dependencies:
+      - package: IrohLib
+    settings:
+      PRODUCT_NAME: Pi GUI
+      PRODUCT_BUNDLE_IDENTIFIER: dev.anaren.pi-gui.phone
+      SWIFT_VERSION: "6.0"
+      SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+      TARGETED_DEVICE_FAMILY: "1"
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      CODE_SIGN_STYLE: Automatic
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: Pi GUI
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.anaren.pi-gui.pair
+            CFBundleURLSchemes: [pigui]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: Scans the code your Mac shows to connect to it.
+        NSLocalNetworkUsageDescription: Connects to your Mac directly while both are on the same network.
+        # The page is loaded from this phone itself, where the tunnel to the Mac begins.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true

@@ -325,6 +325,42 @@ export interface PtyInfo {
 	exited: number | undefined;
 }
 
+/** When this Mac stays awake with nobody at it, and how long it lets a phone in. */
+export interface AwaySettings {
+	/** Stay awake while a session is at work. */
+	whileWorking: boolean;
+	/** Stay awake on battery too, for a session or a phone. */
+	onBattery: boolean;
+	/** Keep the display on while staying awake. */
+	display: boolean;
+	/** Hours after the person's last message from which a session at work keeps nothing awake any more. */
+	workHours: number;
+	/** Hours without a phone or a session at work after which phone access ends. */
+	phoneHours: number;
+}
+
+/** A phone that may connect while phone access is on. */
+export interface PairedPhone {
+	/** Its public key. */
+	id: string;
+	name: string;
+	connected: boolean;
+}
+
+/** Whether this Mac stays awake now, and the phones it lets in. */
+export interface AwayState {
+	settings: AwaySettings;
+	/** Something keeps it awake now. */
+	awake: boolean;
+	onBattery: boolean;
+	/**
+	 * Phone access while it is on: when it ends (none while a phone is connected or a session is at work), and whether
+	 * this Mac stays awake for it on battery whatever the setting says.
+	 */
+	access: { until: number | undefined; battery: boolean } | undefined;
+	phones: PairedPhone[];
+}
+
 /** Methods the server answers itself. */
 export interface ServerMethods {
 	/** Facts about this installation. */
@@ -426,6 +462,15 @@ export interface ServerMethods {
 	/** `global.changelog` without the whole text, which is long: what a page asks as it starts. */
 	"global.changelogUnseen": { params: null; result: { unseen: string | undefined; recorded: boolean } };
 
+	"away.state": { params: null; result: AwayState };
+	"away.set": { params: Partial<AwaySettings>; result: null };
+	/** Let the paired phones in; `battery` keeps this Mac awake for them on battery this once. */
+	"phone.allow": { params: { battery: boolean }; result: null };
+	"phone.end": { params: null; result: null };
+	/** A link that pairs the first phone that opens it, until `until`. */
+	"phone.pair": { params: null; result: { link: string; until: number } };
+	"phone.forget": { params: { id: string }; result: null };
+
 	/** The names of the folders in a folder, hidden ones last, for the folder picker. `~` is the person's home. */
 	"fs.folders": { params: { path: string }; result: { path: string; parent: string | undefined; folders: string[] } };
 	/** Files and folders under `cwd` matching what was typed after `@`, best first, as paths from `cwd`. */
@@ -479,6 +524,7 @@ export interface Events {
 	"global.login": { flow: string; event: LoginEvent };
 	/** Settings, sign-ins or the model list changed; re-read what you show of them. */
 	"global.changed": { what: "settings" | "auth" | "models" | "keybindings" | "mcp" };
+	"away.changed": AwayState;
 	/** A terminal of `session` opened or was closed: list them again. */
 	"pty.changed": { session: string };
 	"pty.data": { id: string; data: string };

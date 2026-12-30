@@ -268,8 +268,29 @@
 	color: var(--semantic-color-icon-negative);
 }
 
-.status > svg {
+.status svg {
 	flex: none;
+}
+
+/* "Offline", which tries again when pressed: as tall as a finger needs. */
+.retry {
+	--app-region: no-drag;
+	display: flex;
+	align-items: center;
+	gap: inherit;
+	min-block-size: var(--semantic-dimension-size-large);
+	padding: 0;
+	border: none;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	pointer-events: auto;
+}
+
+.retry:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
 }
 
 .statusLabel {

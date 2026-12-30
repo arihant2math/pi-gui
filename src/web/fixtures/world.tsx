@@ -36,5 +36,5 @@ export function FixtureWorld({
 
 /** `server` as a socket that stays in `state`. */
 function stuck(server: FakeServer, state: ConnectionState): Connection {
-	return { ...server, state: () => state, subscribe: () => () => {}, onReconnect: () => () => {} };
+	return { ...server, state: () => state, subscribe: () => () => {}, onReconnect: () => () => {}, retry: () => {} };
 }

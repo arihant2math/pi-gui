@@ -1,7 +1,7 @@
 // From Pi Roam (apps/roam/plugins/chrome/connection.tsx), reading this page's socket.
 //
 // The page's connection to its server, shown only while it isn't connected: "Connecting…" while a first socket
-// opens, "Offline" while the page waits to try again; nothing while connected (`ConnectionStatus`, in the title row).
+// opens, "Offline" while the page waits to try again, which a press does at once; nothing while connected (`ConnectionStatus`, in the title row).
 // A server started anew takes nothing from a page loaded before: that is said in the main area's top with Reload,
 // which leads to how to open it again (`ServerRestarted`).
 
@@ -14,14 +14,16 @@ import styles from "./frame.module.css";
 import { messages } from "./messages.ts";
 
 /** The socket whose state the frame shows; none on the fixture page, which reads as connected. */
-export const ConnectionContext = createContext<Pick<Connection, "state" | "subscribe"> | undefined>(undefined);
+export const ConnectionContext = createContext<
+	Pick<Connection, "state" | "subscribe" | "onReconnect" | "retry"> | undefined
+>(undefined);
 
 const SHOWN = {
 	connecting: { text: messages.connecting, Icon: CloudSyncIcon },
 	waiting: { text: messages.offline, Icon: CloudOffIcon },
 } as const;
 
-const quiet = { state: (): ConnectionState => "connected", subscribe: () => () => {} };
+const quiet: Pick<Connection, "state" | "subscribe"> = { state: () => "connected", subscribe: () => () => {} };
 
 /** The state of the frame's socket, followed. */
 function useConnectionState(): ConnectionState {
@@ -32,7 +34,14 @@ function useConnectionState(): ConnectionState {
 /** Keep the live region mounted and empty until a disconnect, so its first change is announced too. */
 export function ConnectionStatus() {
 	const state = useConnectionState();
+	const retry = use(ConnectionContext)?.retry;
 	const shown = state === "connected" || state === "refused" ? undefined : SHOWN[state];
+	const content = shown && (
+		<>
+			<shown.Icon />
+			<span className={styles.statusLabel}>{shown.text}</span>
+		</>
+	);
 	return (
 		<output
 			aria-label={shown?.text}
@@ -40,8 +49,13 @@ export function ConnectionStatus() {
 			className={styles.status}
 			data-connection={shown === undefined ? undefined : state}
 		>
-			{shown && <shown.Icon />}
-			{shown && <span className={styles.statusLabel}>{shown.text}</span>}
+			{state === "waiting" ? (
+				<button className={styles.retry} onClick={retry} title={messages.tryAgain} type="button">
+					{content}
+				</button>
+			) : (
+				content
+			)}
 		</output>
 	);
 }

@@ -16,6 +16,12 @@ import { tellTakenOutput } from "./terminal/taken-output.ts";
 import { connect } from "./transport/socket.ts";
 
 const connection = connect(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+// Back in sight or on a network again, the page doesn't sit out the wait for its next try. The iPhone app says `online`
+// too, once its way to the Mac is back (ios/Sources/PageView.swift).
+addEventListener("online", connection.retry);
+document.addEventListener("visibilitychange", () => {
+	if (!document.hidden) connection.retry();
+});
 const router = historyRouter();
 startHostBridge(router);
 tellTakenOutput(connection);

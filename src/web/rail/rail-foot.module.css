@@ -1,7 +1,7 @@
 /* From Pi Roam (apps/roam/plugins/coding/coding.module.css, the rail foot's rules): the Inbox and the things switch
  * are left out.
  *
- * The rail's foot (rail-foot.tsx): the Pi mark, Collapse and Settings in a row under a hairline that spans the rail;
+ * The rail's foot (rail-foot.tsx): the Pi mark, Collapse, the phone button and Settings in a row under a hairline that spans the rail;
  * a column in the collapsed rail. Its glyphs stand in the rows' columns. Elanor's tokens only. */
 
 /* Align the glyphs with the rows, discounting the space on either side of an icon inside its button. */
@@ -61,7 +61,7 @@
 	color: var(--semantic-color-icon-primary);
 }
 
-/* Set the mark a medium gap apart from the controls, and push Settings to the end. */
+/* Set the mark a medium gap apart from the controls, and push what follows to the end. */
 .foot[data-form="sidebar"] .collapse {
 	margin-inline-start: calc(var(--semantic-dimension-space-gap-medium) - var(--semantic-dimension-space-gap-small));
 	margin-inline-end: auto;
