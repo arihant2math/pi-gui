@@ -1,6 +1,6 @@
 // A session's pane grid (after Pi Roam's `PaneLayout`, apps/roam/plugins/layout/pane-layout.tsx, and its coding app's
 // session area): the conversation first, titled "Chat" and never closed, and beside it the registered views the
-// session has open. Its form is the viewport's: splits and tabs from 48rem, one pane at a time under chips on a
+// session has open, each reached from the window's title row (view-bar.tsx). Its form is the viewport's: splits and tabs from 48rem, one pane at a time under chips on a
 // phone; both show the same tree, kept per session on this device.
 
 import { memo, type ReactNode, useEffect, useMemo, useRef } from "react";
@@ -16,10 +16,11 @@ import { PaneSplits } from "./pane-splits.tsx";
 import { type Panes, PanesContext, type PaneTarget, paneView, usePaneTargets } from "./panes.ts";
 import { CONVERSATION, paneId, panesInSight, viewOf } from "./session-layout.ts";
 import styles from "./session-panes.module.css";
-import { groupOf, groupsOf, type PaneGroupId, type PaneId, panesOf, zoomedGroup } from "./tree.ts";
+import { groupsOf, type PaneGroupId, type PaneId, panesOf, zoomedGroup } from "./tree.ts";
 import { useFocusFollows } from "./use-focus-follows.ts";
 import { usePaneCommands } from "./use-pane-commands.ts";
 import { useSessionLayout } from "./use-session-layout.ts";
+import { ViewBar } from "./view-bar.tsx";
 import { showGrid } from "./window-state.ts";
 
 /**
@@ -82,21 +83,18 @@ function Grid({ session, conversation }: { session: string; conversation: ReactN
 		[open, close],
 	);
 	const kinds = new Set(order.map((pane) => viewOf(pane).kind));
-	// The conversation's band spreads the views out: a session with nothing else open has the room, and a view opens
-	// beside its group whichever is pressed.
-	const chat = groupOf(tree, CONVERSATION)?.paneGroup;
 	const groupEnd = (group: PaneGroupId) => (
 		<AddView
 			onAdd={(kind, target) => open(paneId(kind, target), group)}
 			open={kinds}
 			panes={order}
-			spread={!narrow && group === chat}
 			targets={targets}
 		/>
 	);
 	const Form = narrow ? PaneChips : PaneSplits;
 	return (
 		<PanesContext value={api}>
+			{narrow ? null : <ViewBar layout={layout} targets={targets} />}
 			<div className={styles.grid} data-form={narrow ? "chips" : "splits"} data-pane-grid="" ref={root}>
 				<Form elementOf={elementOf} groupEnd={groupEnd} layout={layout} mounted={mounted} panes={panes} />
 				{/* After the form: a body holds its panes' elements before the panes' own effects run. */}

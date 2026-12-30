@@ -16,6 +16,8 @@ export const messages = {
 	tabActions: "Tab actions",
 	// The "+" after a group's tabs.
 	addView: "Add a view",
+	// The session's views in the window's title row.
+	views: "Views",
 	focusLeft: "Focus the pane to the left",
 	focusRight: "Focus the pane to the right",
 	focusUp: "Focus the pane above",

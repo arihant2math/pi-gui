@@ -16,8 +16,6 @@
 	--tab-edge: var(--semantic-color-border-secondary);
 
 	background: var(--semantic-color-background-surface);
-	/* What ends the tabs follows the band's width (add-view.module.css). */
-	container-type: inline-size;
 	display: flex;
 	flex: none;
 	/* A stacking context of its own: the foot's hairline (`::after`) lies over the band's background and under the
@@ -224,13 +222,13 @@
 	inline-size: var(--semantic-dimension-border-width-medium);
 }
 
-/* The "+" right after the tabs, in the room left to ⋯ at the band's end. */
+/* The "+" right after the tabs; ⋯ pushed to the band's end. */
 .end {
 	align-items: center;
 	align-self: center;
 	display: flex;
-	flex: 1 0 auto;
-	margin-inline-start: var(--semantic-dimension-space-padding-x-small);
+	flex: none;
+	margin-inline: var(--semantic-dimension-space-padding-x-small) auto;
 }
 
 .menu {

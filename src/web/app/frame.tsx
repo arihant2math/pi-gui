@@ -4,12 +4,13 @@
 // The page's frame: keeps the main area mounted across desktop and phone layouts. On a desktop the rail is a sidebar
 // that can be resized and collapsed (collapsed, it stays mounted and only hidden, so its folds and scroll position
 // wait for its return); on a phone it is a drawer behind ☰. While the rail is out of view the title row names the
-// screen; with the rail showing, its selected row does.
+// screen; with the rail showing, its selected row does. At the row's end stand the tools of the screen shown
+// (`TitleTools`), over everything the screen shows.
 
 import { MenuIcon } from "@earendil-works/elanor-icons-react/menu";
 import { IconButton, Sidebar } from "@earendil-works/elanor-react";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { type CSSProperties, createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { defineCommand, useCommand } from "../commands/commands.ts";
 import { OpenMenu } from "../commands/menu.tsx";
 import { openMenu } from "../commands/menu-store.ts";
@@ -30,6 +31,15 @@ const collapsedStore = stored("pi-gui.rail-collapsed", false, (raw) => (typeof r
 
 /** Show or hide the sidebar: collapses or expands it on a desktop, opens or closes the drawer on a phone. */
 export const ToggleRail = defineCommand({ id: "toggle-rail", title: messages.toggleRail });
+
+/** The end of the title row of the frame around; outside a frame, none. */
+const ToolsContext = createContext<HTMLElement | null>(null);
+
+/** Draws the tools of the screen shown at the end of the frame's title row; outside a frame, nothing. */
+export function TitleTools({ children }: { children: ReactNode }): ReactNode {
+	const row = use(ToolsContext);
+	return row === null ? null : createPortal(children, row);
+}
 
 /** The frame: the rail and the main area by the viewport. */
 export function AppFrame({
@@ -53,6 +63,7 @@ export function AppFrame({
 	const [collapsed, setCollapsed] = useStored(collapsedStore);
 	const [drawerOpen, setDrawerOpen] = useState(false);
 	const railOpen = useRef<HTMLButtonElement>(null);
+	const [tools, setTools] = useState<HTMLElement | null>(null);
 	const place = usePlace();
 	// Going somewhere from the drawer closes it; widened past the phone's form, it closes too.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the place is what closes it
@@ -94,10 +105,13 @@ export function AppFrame({
 						</IconButton>
 					) : null}
 					{hidden && title !== undefined ? <span className={styles.title}>{title}</span> : null}
+					<div className={styles.tools} ref={setTools} />
 					<ConnectionStatus />
 				</div>
 				<ServerRestarted />
-				<div className={styles.screen}>{children}</div>
+				<div className={styles.screen}>
+					<ToolsContext value={tools}>{children}</ToolsContext>
+				</div>
 			</main>
 			{narrow ? (
 				<Drawer.Root onOpenChange={setDrawerOpen} open={drawerOpen} swipeDirection="left">

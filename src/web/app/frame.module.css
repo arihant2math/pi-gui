@@ -9,7 +9,8 @@
  * (`--app-region: drag`), and content keeps clear of the window's own controls. The two rows read as the window's one
  * bar, as Pi Roam's in its apps: a hairline at their foot across the window, which the rail's edge starts from. In a
  * browser the properties are absent and every rule falls back: no bar, and the row has no height unless it has
- * something to say (the screen's title while the rail is out of view). Elanor's tokens only, but the 44 px touch
+ * something to say (the screen's title while the rail is out of view, the screen's tools). Elanor's tokens only, but
+ * the 44 px touch
  * target. */
 
 .frame {
@@ -201,6 +202,19 @@
 	--bar-padding: var(--semantic-dimension-space-padding-x-small);
 }
 
+/* The tools of the screen shown (`TitleTools`), at the row's end, the connection's state after them: they take
+ * presses, and where the host gives no titlebar area the row is as tall as they need. */
+.tools {
+	--app-region: no-drag;
+	display: flex;
+	flex: none;
+	margin-inline-start: auto;
+}
+
+.titleRow:has(> .tools:not(:empty)) {
+	block-size: var(--top-row);
+}
+
 /* The screen's name in the row: one line, giving way to the row's controls. */
 .title {
 	flex: 0 1 auto;
@@ -252,7 +266,6 @@
 	position: static;
 	flex: none;
 	block-size: auto;
-	margin-inline-start: auto;
 	margin-right: max(
 		0px,
 		calc(100% - var(--titlebar-area-x, 0px) - var(--titlebar-area-width, 100%) - var(--bar-padding))

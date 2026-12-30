@@ -1,0 +1,14 @@
+/* A session's views in the window's title row (view-bar.tsx): Elanor's icon buttons, quiet until hovered as a band's
+   tabs are; the button of a view in sight keeps its pressed fill and full strength. Elanor's tokens only. */
+.bar {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.bar > [data-icon-button]:not(:hover, :focus-visible, [data-popup-open], [data-view-shown]) {
+	color: var(--semantic-color-icon-secondary);
+}
+
+.bar > [data-view-shown]:not(:hover)::before {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}

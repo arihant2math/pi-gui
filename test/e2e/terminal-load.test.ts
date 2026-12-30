@@ -48,7 +48,8 @@ test("a terminal opened in a session loads its WebAssembly and draws the shell",
 	await page.keyboard.type("Hello");
 	await page.keyboard.press("Enter");
 	await page.waitForURL(/\/s\//);
-	await page.locator("[data-pane-add-view=terminal]").click();
+	await page.locator("[data-pane-add]").first().click();
+	await page.locator("[data-pane-add-item^=terminal]").first().click();
 	const asked = page.waitForResponse(/\.wasm$/);
 	await page.locator("[data-terminals-new]").click();
 	assert.match(new URL((await asked).url()).pathname, /^\/assets\//);
