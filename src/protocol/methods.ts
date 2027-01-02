@@ -64,6 +64,12 @@ export interface ModelInfo extends ModelRef {
 	cost: { input: number; output: number; cacheRead: number; cacheWrite: number };
 }
 
+/** Where a session is shared: an artifact on Radius, or a secret gist on GitHub. */
+export type ShareDestination = "radius" | "gist";
+
+/** Who can open a session shared on Radius: the members of the person's organization, or anyone with the link. */
+export type ShareVisibility = "organization" | "public";
+
 /** A provider and how the person is signed in to it. */
 export interface ProviderInfo {
 	id: string;
@@ -263,7 +269,14 @@ export interface SessionMethods {
 	 * folder; without one the file goes into that folder under the name pi gives it.
 	 */
 	"session.export": { params: { session: string; format: "html" | "jsonl"; path?: string }; result: { path: string } };
-	"session.share": { params: { session: string }; result: { url: string } };
+	/**
+	 * Upload the session and answer the address of its page. Without a `destination` pi's setting decides; `visibility`
+	 * is for Radius, the organization when left out.
+	 */
+	"session.share": {
+		params: { session: string; destination?: ShareDestination; visibility?: ShareVisibility };
+		result: { url: string; destination: ShareDestination };
+	};
 	"session.systemPrompt": { params: { session: string }; result: { text: string } };
 	/** Reload settings, extensions, skills, prompts, themes and context files. */
 	"session.reload": { params: { session: string }; result: null };

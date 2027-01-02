@@ -318,3 +318,28 @@ test("a trust decision made in Settings reaches an open session, and takes its q
 		await host.stop();
 	}
 });
+
+test("one extension loads out of a package in a folder, without the package's others", async () => {
+	const host = await startHost({
+		prepare: ({ agentDir }) => {
+			const files = ["./fuel-meter/index.ts", "./other/index.ts"];
+			const folder = join(agentDir, "..", "pip");
+			for (const file of files) {
+				mkdirSync(dirname(join(folder, file)), { recursive: true });
+				writeFileSync(
+					join(folder, file),
+					`export default (pi) => pi.registerCommand(${JSON.stringify(file)}, { handler: async () => {} });`,
+				);
+			}
+			writeFileSync(join(folder, "package.json"), JSON.stringify({ name: "pip", pi: { extensions: files } }));
+			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ packages: ["../pip"] }));
+		},
+	});
+	try {
+		const { state } = await host.request("session.snapshot", {});
+		const names = state.commands.map(({ name }) => name).filter((name) => name.endsWith("index.ts"));
+		assert.deepEqual(names, ["./fuel-meter/index.ts"]);
+	} finally {
+		await host.stop();
+	}
+});

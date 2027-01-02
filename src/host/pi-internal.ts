@@ -4,7 +4,7 @@
 // can read. Each is typed here by what pi-gui uses of it, because the export map hides the declarations too.
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { Api, AuthResult, Model } from "@earendil-works/pi-ai";
 import {
 	type AgentSession,
 	type KeybindingsManager,
@@ -147,6 +147,16 @@ export const { McpServerConnection, createDefaultTransport } = await load<{
 	createDefaultTransport: McpTransportFactory;
 }>("./extensions/mcp/runtime.js", { McpServerConnection: "function", createDefaultTransport: "function" });
 if (typeof McpServerConnection.prototype.changed !== "function") throw changed("McpServerConnection.changed");
+
+/** Writes the session's current branch, its system prompt and its tools, as Radius shows a shared session. */
+export const { exportSessionForShare } = await load<{
+	exportSessionForShare(path: string, session: AgentSession): void;
+}>("./modes/interactive/session-share.js", { exportSessionForShare: "function" });
+
+/** The key or token in a provider's sign-in, also where it is kept as a header. */
+export const { getAuthCredential } = await load<{
+	getAuthCredential(auth: AuthResult | undefined): string | undefined;
+}>("./cli/auth-command.js", { getAuthCredential: "function" });
 
 /** How pi opens an address in the person's browser. */
 export const { openBrowser } = await load<{ openBrowser(target: string): void }>("./utils/open-browser.js", {

@@ -1,7 +1,7 @@
 // After Pi Roam's rail row (apps/roam/plugins/coding/rail-row-view.tsx): one session's line on the rail's row grid.
 // Its name is a link to the session over the whole line; at its end its time, or its status mark in the time's
 // place, and on a desktop ⋯ in the same cell while the line is hovered or focused. The row's menu is the rail's one
-// menu, opened for this row; what the menu starts (a rename, an export, a delete) happens in place here.
+// menu, opened for this row; what the menu starts (a rename, a share, an export, a delete) happens in place here.
 
 import { CheckIcon } from "@earendil-works/elanor-icons-react/check";
 import { MoreHorizIcon } from "@earendil-works/elanor-icons-react/more-horiz";
@@ -20,9 +20,10 @@ import { RenameField } from "./rail-rename.tsx";
 import { orNotice, type SessionActions } from "./session-actions.ts";
 import { SessionExport } from "./session-export.tsx";
 import { SessionMark } from "./session-mark.tsx";
+import { SessionShare } from "./session-share.tsx";
 
 /** What a row's menu started and the row now shows in place. */
-export type RowAct = "rename" | "export" | "delete";
+export type RowAct = "rename" | "share" | "export" | "delete";
 
 /** What the rail's rows share: its one menu, and the act in progress at one of them. */
 export interface RowsShared {
@@ -96,7 +97,7 @@ export const SessionRow = memo(function SessionRow({
 	);
 });
 
-/** What a row's Delete… and Export… open at it, and where its focus goes when the row does. */
+/** What a row's Delete…, Share… and Export… open at it, and where its focus goes when the row does. */
 export function RowActPopovers({
 	row,
 	act,
@@ -117,7 +118,7 @@ export function RowActPopovers({
 	useLayoutEffect(() => {
 		const line = anchor.current;
 		return () => {
-			const asked = act === "delete" || act === "export";
+			const asked = act !== undefined && act !== "rename";
 			if (!asked && !line?.contains(document.activeElement)) return;
 			const links = linksAround(line);
 			passFocus(() => (line?.isConnected ? [] : links));
@@ -133,6 +134,16 @@ export function RowActPopovers({
 				open
 				text={messages.deleteText}
 				title={messages.deleteTitle(name)}
+			/>
+		);
+	if (act === "share")
+		return (
+			<SessionShare
+				anchor={anchor.current}
+				name={name}
+				onClose={onActEnd}
+				preferred={() => actions.shareDestination(row.cwd)}
+				share={(destination, visibility) => actions.share(row.id, destination, visibility)}
 			/>
 		);
 	if (act === "export")

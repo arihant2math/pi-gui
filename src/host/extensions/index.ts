@@ -3,7 +3,7 @@
 // Nothing the person installed or a project brings is loaded as an extension; skills, prompts, themes and context
 // files still come from pi's settings and packages. A feature adds its folder and one line to `features`.
 
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import {
 	createMcpExtension,
 	createToolSearchExtension,
@@ -35,6 +35,9 @@ const PI_BUILTIN = {
 /** Packages of the person's pi install whose extensions load unchanged, where pi's settings have them on. */
 const ALLOWED_PACKAGES = ["pi-web-access", "pi-ghostty"];
 
+/** Single extensions that load out of a package the person's settings name by its folder; its others stay out. */
+const ALLOWED_FILES = [{ name: "fuel-meter", file: join("pip", "fuel-meter", "index.ts") }];
+
 // pi installs the packages its settings name when they are missing, as it resolves them. pi-gui only uses what pi has
 // installed, so a missing package is skipped, as pi skips it offline. The resource loader has no option for this; the
 // package manager it calls does.
@@ -62,9 +65,16 @@ async function choose(cwd: string, agentDir: string, settingsManager: SettingsMa
 		const files = on.flatMap(({ path, metadata }) => (metadata.packageRoot === folder ? [path] : []));
 		return { name, folder, files };
 	});
+	const single = ALLOWED_FILES.flatMap(({ name, file }) => {
+		const found = on.find(
+			({ path, metadata: { scope, packageRoot } }) =>
+				scope === "user" && packageRoot !== undefined && relative(dirname(packageRoot), path) === file,
+		);
+		return found ? [{ name, folder: dirname(found.path), files: [found.path] }] : [];
+	});
 	return {
 		builtin: names.filter((name) => on.some(({ path }) => path === `builtin:${name}`)),
-		packages: packages.filter(({ files }) => files.length > 0),
+		packages: [...packages.filter(({ files }) => files.length > 0), ...single],
 	};
 }
 

@@ -73,10 +73,16 @@ export const messages = {
 	importFolderGone: (folder: string) => `The session's folder isn't here: ${folder}`,
 	importInto: (folder: string) => `Import into ${folder}`,
 
-	share: "Share session as a private gist",
-	shareSlash: "Share the session as a private GitHub gist",
-	sharing: "Creating a private gist…",
-	shared: (url: string) => `Shared at ${url}`,
+	share: "Share session",
+	shareSlash: "Share the session by a link",
+	shareRadius: "Your Radius organization can open it",
+	shareGist: "Anyone with the link can open it",
+	noSuchDestination: (typed: string) => `A session can't be shared to “${typed}”. Use radius or gist.`,
+	sharing: "Sharing the session…",
+	shared: {
+		radius: (url: string) => `Shared with your Radius organization at ${url}`,
+		gist: (url: string) => `Shared with anyone who has the link, at ${url}`,
+	},
 	copyLink: "Copy link",
 
 	reload: "Reload settings, skills, prompts and context files",

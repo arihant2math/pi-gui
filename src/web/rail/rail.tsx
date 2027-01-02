@@ -1,8 +1,8 @@
 // After Pi Roam's rail (apps/roam/plugins/coding/rail-view.tsx): the same on a desktop sidebar and in a phone's
 // drawer. New and Search, then Recent and the projects; or, where the person chose it, the thread list (threads.tsx)
 // under the project it shows. The rows share one menu (right click on a row, its ⋯, or Shift+F10 or the ContextMenu
-// key on it; on a phone ⋯ opens it as a sheet from the bottom): Rename, Fork, Export…, Copy path, and apart from them
-// Delete…; what an item starts happens in place at the row.
+// key on it; on a phone ⋯ opens it as a sheet from the bottom): Rename, Fork, Share…, Export…, Copy path, and
+// apart from them Delete…; what an item starts happens in place at the row.
 
 import { AddIcon } from "@earendil-works/elanor-icons-react/add";
 import { CallSplitIcon } from "@earendil-works/elanor-icons-react/call-split";
@@ -12,6 +12,7 @@ import { DeleteIcon } from "@earendil-works/elanor-icons-react/delete";
 import { DownloadIcon } from "@earendil-works/elanor-icons-react/download";
 import { EditIcon } from "@earendil-works/elanor-icons-react/edit";
 import { SearchIcon } from "@earendil-works/elanor-icons-react/search";
+import { ShareIcon } from "@earendil-works/elanor-icons-react/share";
 import { UndoIcon } from "@earendil-works/elanor-icons-react/undo";
 import { Button, ButtonLink, type ContextMenuRootChangeEventDetails, Stack } from "@earendil-works/elanor-react";
 import {
@@ -329,6 +330,7 @@ function rowItems(row: RailSession, actions: SessionActions, start: (act: RowAct
 			Icon: CallSplitIcon,
 			run: run(`${messages.fork} “${name}”`, () => actions.fork(row.id)),
 		},
+		{ title: messages.share, Icon: ShareIcon, run: () => start("share") },
 		{ title: messages.export, Icon: DownloadIcon, run: () => start("export") },
 		{
 			title: messages.copyPath,

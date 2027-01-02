@@ -1,7 +1,8 @@
-// What a session row's menu does, as calls to the server. An act on a session nobody has open (a fork, an export)
-// needs its host: the session is opened for the act and closed after it.
+// What a session row's menu does, as calls to the server. An act on a session nobody has open (a fork, an export,
+// a share) needs its host: the session is opened for the act and closed after it.
 
 import { useMemo } from "react";
+import type { ShareDestination, ShareVisibility } from "../../protocol/methods.ts";
 import { hrefOf, useRouter } from "../app/router.ts";
 import { messages as noticeMessages } from "../notices/messages.ts";
 import { errorText, notify } from "../notices/notices.ts";
@@ -16,6 +17,10 @@ export interface SessionActions {
 	fork(session: string): Promise<void>;
 	/** Writes the session to a file; answers the file's path. */
 	exportTo(session: string, format: "html" | "jsonl"): Promise<string>;
+	/** Where pi shares a session of the folder `cwd` unless told otherwise: its setting, and for `auto` the sign-ins. */
+	shareDestination(cwd: string): Promise<ShareDestination>;
+	/** Uploads the session; answers its link. */
+	share(session: string, destination: ShareDestination, visibility: ShareVisibility): Promise<string>;
 	/** Puts the session away as done for now, or brings it back. */
 	settle(session: string, settled: boolean): Promise<void>;
 	/** Deletes the session; the start screen shows if it was the one showing. */
@@ -50,6 +55,20 @@ export function useSessionActions(): SessionActions {
 				}),
 			exportTo: (session, format) =>
 				withHost(session, async () => (await server.call("session.export", { session, format })).path),
+			shareDestination: async (cwd) => {
+				const [{ merged }, providers] = await Promise.all([
+					server.call("global.settings", { cwd }),
+					server.call("global.providers", null),
+				]);
+				const { sessionShareDestination: set } = merged;
+				if (set === "radius" || set === "gist") return set;
+				return providers.some(({ id, auth }) => id === "radius" && auth !== "none") ? "radius" : "gist";
+			},
+			share: (session, destination, visibility) =>
+				withHost(
+					session,
+					async () => (await server.call("session.share", { session, destination, visibility })).url,
+				),
 			settle: async (session, settled) => {
 				await server.call("sessions.settle", { session, settled });
 			},

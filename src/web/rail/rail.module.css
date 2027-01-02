@@ -465,7 +465,10 @@
 	color: var(--semantic-color-text-negative);
 }
 
-/* Export's popover (session-export.tsx): its title, the format, where the file went, its buttons at the end. */
+/*
+ * The popovers of Export and Share (session-export.tsx, session-share.tsx): a title, the choices, where the file or the
+ * page is, the buttons at the end.
+ */
 .export {
 	display: flex;
 	flex-direction: column;

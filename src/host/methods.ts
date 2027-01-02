@@ -274,7 +274,7 @@ export function ownMethods(host: Host): Omit<SessionHandlers, FeatureMethod> {
 			return { path: resolve(written) };
 		},
 
-		"session.share": async () => ({ url: await share(host.session) }),
+		"session.share": (params) => share(host.session, params),
 
 		"session.systemPrompt": () => ({ text: host.session.systemPrompt }),
 
